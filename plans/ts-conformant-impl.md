@@ -207,7 +207,9 @@ The repository exists only locally. Pushing at phase gates and reading CI needs 
 - **`mpmath` installs in the venv and can compute the distance to the boundary for D9**. If not, write `float-last-unit` exceptions into `divergences.yaml` by hand and ask for confirmation in §10.
 - **With TypeScript 7, `tsc --noEmit` works alongside `vitest` and `tsx`**. If not, pin the latest TypeScript 5.
 - **`@noble/hashes`'s synchronous `sha256` works under ESM**. If not, write a pure TS SHA-256 and verify it with the NIST test vectors.
-- **Double-precision build values** (arc areas, net interior areas, azimuths) computed with TS `Math` equal the reference implementation's (Python `math`). Cases that differ go into `divergences.yaml` per D9 (SPEC 3.6 allows a difference in the last unit).
+- **Double-precision build values** (arc areas, net interior areas, azimuths) computed with TS `Math` equal the reference implementation's (Python `math`). **Checked in P2-2: it does not hold.** Over 200,000 random arguments, V8's `Math.sin`, `asin`, `atan2`, and `hypot` differ from Python in the last unit for 3–34% of inputs. `src/core/geom/float.ts` therefore uses correctly rounded (double-double) trigonometry and CPython's `vector_norm` procedure for `hypot`/`dist` (0 mismatches with Python). A difference remains only where glibc itself is not correctly rounded (about 0.15% of arguments); the fixtures record the correctly rounded value at those sites and the comparison accepts it automatically as `float-last-unit` (D9).
+- **Arc polylines in exact predicates** (P2-2): arc approximation points are snapped to a 1/1024 mm grid and fed to the exact predicates; the approximation tolerance is 0.5 − 1/1024 mm so the total stays within 0.5 mm (S55). Points are computed from the endpoint with the smaller coordinates, so the spaces on both sides of an arc edge share the same polyline and only touch (S54).
+- **Quarter-turn transforms** (P2-2): `transformVector` rotates by 90° multiples exactly (swap and negate); the reference uses `cos`/`sin`, which leaves a 6e-17 error. This can matter only on an exact 8-direction boundary (S62).
 
 ---
 

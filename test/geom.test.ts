@@ -118,8 +118,8 @@ describe("exact overlap and containment (S54)", () => {
     expect(overlaps([square(0, 0, 1000)], [b])).toBe(true);
   });
 
-  it("an intersection area is exact, not a floating-point approximation", () => {
-    // Two triangles whose intersection is 1000/1001 mm2 (fixture geom_overlap/random-0006).
+  it("an overlap of 1000/1001 mm2 is an overlap", () => {
+    // The reference's shapely area is 0.999..., below its 1 mm2 threshold (fixture geom_overlap/random-0006).
     const fixture = JSON.parse(readFileSync(join(ROOT, "conformance/fixtures/geom_overlap/random-0006.json"), "utf8"));
     const a = ring(fixture.input.a);
     const b = ring(fixture.input.b);

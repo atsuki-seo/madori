@@ -10,314 +10,45 @@
 #   ts:        what the TypeScript implementation does
 #   test:      name of the TypeScript test that checks the spec-conformant behavior
 #
-# float-last-unit differences are accepted automatically when the fixture's float_check lists a site
-# within tolerance, so they need no entry. An entry of that type needs only `case`.
-- case: geom_edge_points/random-0002.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0004.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0014.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0032.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0042.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0051.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/test_build-0001.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_offset/random-0023.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
+# float-last-unit differences need no entry: the comparison accepts them when the fixture's float_check
+# lists a rounding site within tolerance (`near`), or when the result equals the reference algorithm run
+# with correctly rounded trigonometry (`correctly_rounded`). An entry of that type needs only `case`.
 - case: geom_overlap/case-geom-overlap_triangle_half.json
   type: spec-governs
   spec: "8.2"
   reference: overlap false (area > 1 mm2)
   ts: overlap true (area > 0, SPEC 8.2 sets no threshold)
   test: test/geom.test.ts > a triangular overlap of 0.5 mm2 is an overlap
-- case: geom_overlap/random-0001.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 1361171.6653777303 (floating point)
-  ts: exact intersection area 19008762307/13965 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0002.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 460354.65912934707 (floating point)
-  ts: exact intersection area 18081331532437/39276960 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0005.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 3.992015968063873 (floating point)
-  ts: exact intersection area 2000/501 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
 - case: geom_overlap/random-0006.json
   type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 0.9990009990010549 (floating point); overlap false (area > 1 mm2)
-  ts: exact intersection area 1000/1001 mm2; overlap true (area > 0, SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0007.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 10371768.99496241 (floating point)
-  ts: exact intersection area 17941034148641/1729795 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
 - case: geom_overlap/random-0013.json
   type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 0.9990009990010549 (floating point); overlap false (area > 1 mm2)
-  ts: exact intersection area 1000/1001 mm2; overlap true (area > 0, SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0016.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 20357898.249978766 (floating point)
-  ts: exact intersection area 331760045882989/16296380 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0017.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 2003889.16017101 (floating point)
-  ts: exact intersection area 61106423715787/30493914 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0018.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 15663334.249087606 (floating point)
-  ts: exact intersection area 508581444898303009865/32469551936423 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0028.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 9761451.249495313 (floating point)
-  ts: exact intersection area 306641973558901/31413564 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
 - case: geom_overlap/random-0029.json
   type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 0.9990009990010549 (floating point); overlap false (area > 1 mm2)
-  ts: exact intersection area 1000/1001 mm2; overlap true (area > 0, SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0038.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 1121662.5056332343 (floating point)
-  ts: exact intersection area 30564181616/27249 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0039.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8.973080757727075 (floating point)
-  ts: exact intersection area 9000/1003 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0040.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 3.9920159680639244 (floating point)
-  ts: exact intersection area 2000/501 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
 - case: geom_overlap/random-0044.json
   type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 0.9990009990010549 (floating point); overlap false (area > 1 mm2)
-  ts: exact intersection area 1000/1001 mm2; overlap true (area > 0, SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0045.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8.973080757727075 (floating point)
-  ts: exact intersection area 9000/1003 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0046.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 12851206.000634115 (floating point)
-  ts: exact intersection area 20266351863/1577 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0049.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8885802.500865052 (floating point)
-  ts: exact intersection area 10271987691/1156 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0052.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 3632849.249526291 (floating point)
-  ts: exact intersection area 30675779063/8444 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0055.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 2133467.4981290926 (floating point)
-  ts: exact intersection area 4561353511/2138 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0058.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 3778443.99915326 (floating point)
-  ts: exact intersection area 4462342363/1181 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0060.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8429525.833528724 (floating point)
-  ts: exact intersection area 7190385536/853 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0062.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 24204488.500381604 (floating point)
-  ts: exact intersection area 253711448461/10482 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
 - case: geom_overlap/random-0063.json
   type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 0.999000999000998 (floating point); overlap false (area > 1 mm2)
-  ts: exact intersection area 1000/1001 mm2; overlap true (area > 0, SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0064.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 4104427.151242502 (floating point)
-  ts: exact intersection area 9579732971/2334 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0065.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8.97308075772682 (floating point)
-  ts: exact intersection area 9000/1003 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0068.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 30016330.497934982 (floating point)
-  ts: exact intersection area 72358266788237/2410630 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0069.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 13530931.250193648 (floating point)
-  ts: exact intersection area 17468432244/1291 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0072.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 10360701.036697248 (floating point)
-  ts: exact intersection area 1129316413/109 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0075.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 13525605.9168094 (floating point)
-  ts: exact intersection area 568562370319/42036 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0079.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 2539845.8443457945 (floating point)
-  ts: exact intersection area 54352701069/21400 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0081.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8.973080757726734 (floating point)
-  ts: exact intersection area 9000/1003 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0082.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 16161295.7495019 (floating point)
-  ts: exact intersection area 522576984899353/32335092 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0083.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 9916926.74834847 (floating point)
-  ts: exact intersection area 48037593169/4844 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0084.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 6529201.000190549 (floating point)
-  ts: exact intersection area 34265246849/5248 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0087.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 18703.864139833036 (floating point)
-  ts: exact intersection area 2509310413/134160 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0088.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 1957863.3304093566 (floating point)
-  ts: exact intersection area 669589259/342 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0095.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 22758152.99990668 (floating point)
-  ts: exact intersection area 243876367547/10716 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0096.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 8281739.998997996 (floating point)
-  ts: exact intersection area 8265176519/998 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0097.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 12458114.83397436 (floating point)
-  ts: exact intersection area 19434659141/1560 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0098.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 1484097.5008250824 (floating point)
-  ts: exact intersection area 1798726171/1212 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
-- case: geom_overlap/random-0099.json
-  type: spec-governs
-  spec: "3.6, 8.2"
-  reference: shapely intersection area 1241414.9920283312 (floating point)
-  ts: exact intersection area 87986528975/70876 mm2
-  test: test/geom.test.ts > an intersection area is exact, not a floating-point approximation
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.999000999000998 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
 - case: to_json/random-0050.json
   type: spec-governs
   spec: "5.3, 3.6"

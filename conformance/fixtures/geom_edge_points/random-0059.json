@@ -293,5 +293,8 @@
     1760
    ]
   ]
+ },
+ "float_check": {
+  "correctly_rounded": []
  }
 }

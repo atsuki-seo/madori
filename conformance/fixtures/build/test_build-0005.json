@@ -1576,6 +1576,7 @@
   "exact_boundary_sites": 0,
   "min_margin": "0.102632",
   "near": [],
-  "reference_matches_exact": true
+  "reference_matches_exact": true,
+  "correctly_rounded": []
  }
 }

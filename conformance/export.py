@@ -191,6 +191,35 @@ def load_mp_geom(tools):
     return mod
 
 
+def correctly_rounded_math():
+    import mpmath
+
+    def rounded(f):
+        def g(*a):
+            with mpmath.workprec(300):
+                return float(f(*(mpmath.mpf(x) for x in a)))
+        return g
+
+    shim = types.SimpleNamespace(**{k: getattr(math, k) for k in dir(math) if not k.startswith("_")})
+    for name in ("sin", "cos", "asin", "acos", "atan2"):
+        setattr(shim, name, rounded(getattr(mpmath, name)))
+    return shim
+
+
+def same_value(a, b):
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return a == b
+    return type(a) is type(b) and a == b
+
+
+def value_differences(ref, other, path=()):
+    if isinstance(ref, list) and isinstance(other, list) and len(ref) == len(other):
+        return [d for i, (r, o) in enumerate(zip(ref, other)) for d in value_differences(r, o, path + (i,))]
+    if isinstance(ref, dict) and isinstance(other, dict) and ref.keys() == other.keys():
+        return [d for k in ref for d in value_differences(ref[k], other[k], path + (k,))]
+    return [] if same_value(ref, other) else [{"path": list(path), "value": other}]
+
+
 def summarize_sites(mp_geom, sites, matches):
     eps = mp_geom.eps
     exact = [s for s in sites if s[2] < eps]
@@ -223,6 +252,7 @@ class Recorder:
         self.per_case_titles = None
         self.default_P = copy.deepcopy(self.B.P)
         self.mp_geom = load_mp_geom(Path(self.G.__file__).resolve().parent)
+        self.cr_math = correctly_rounded_math()
 
     def context(self):
         if self.test_file is None:
@@ -288,7 +318,8 @@ class Recorder:
         self.depth += 1
         exc, result = None, None
         try:
-            pristine = copy.deepcopy((args, kwargs)) if kind in ("validate", "build", "geom_offset") else None
+            pristine = (copy.deepcopy((args, kwargs))
+                        if kind in ("validate", "build", "geom_offset", "geom_edge_points") else None)
             snap = PRE[kind](self, args, kwargs)
             self.reads = {} if kind in ("evaluate", "changes") else None
             try:
@@ -306,6 +337,12 @@ class Recorder:
                 extra = {"float_check": self.float_check_build(fn, pristine, expect)}
             if exc is None and kind == "geom_offset":
                 extra = {"float_check": self.float_check_offset(pristine, result)}
+            if exc is None and kind == "geom_edge_points":
+                extra = {"float_check": {}}
+            if exc is None and kind in ("build", "geom_offset", "geom_edge_points"):
+                a, k = pristine
+                extra["float_check"]["correctly_rounded"] = self.correctly_rounded(
+                    lambda: OUT[kind](self, fn(*copy.deepcopy(a), **copy.deepcopy(k))), expect["ok"])
             self.add(kind, inp, expect, extra)
         finally:
             self.depth -= 1
@@ -342,6 +379,16 @@ class Recorder:
         finally:
             B.derive_unit, sites, mpg.sites = orig_derive, mpg.sites, None
         return summarize_sites(mpg, sites, dumps(got) == dumps(expect))
+
+    def correctly_rounded(self, run, ref_ok):
+        # glibc's sin, cos, asin, acos and atan2 miss the correctly rounded double for some arguments, and SPEC
+        # 3.6 lets a conforming implementation differ there in the last unit, so record what the reference
+        # algorithm gives with correctly rounded ones wherever that differs (plan D9).
+        saved, self.G.math = self.G.math, self.cr_math
+        try:
+            return value_differences(ref_ok, run())
+        finally:
+            self.G.math = saved
 
     def float_check_offset(self, pristine, result):
         mpg = self.mp_geom
@@ -757,13 +804,19 @@ def gen_random(rec):
 def add_geom_area(rec, ring):
     G = rec.G
     parts = [((x, y), s) for x, y, s in ring]
-    try:
+
+    def run():
         signed = G.ring_signed_area(parts)
-        expect = {"ok": {"signed_area": enc(signed), "area_mm2": G.round_half_up(abs(signed))}}
+        return {"signed_area": enc(signed), "area_mm2": G.round_half_up(abs(signed))}
+
+    try:
+        expect = {"ok": run()}
     except Exception as e:
         rec.add("geom_area", {"ring": enc(ring)}, {"error": rec.error(e)})
         return
-    rec.add("geom_area", {"ring": enc(ring)}, expect, {"float_check": rec.float_check_ring(ring)})
+    check = rec.float_check_ring(ring)
+    check["correctly_rounded"] = rec.correctly_rounded(run, expect["ok"])
+    rec.add("geom_area", {"ring": enc(ring)}, expect, {"float_check": check})
 
 
 def add_geom_overlap(rec, a, b):
@@ -771,9 +824,8 @@ def add_geom_overlap(rec, a, b):
     pa, pb = Polygon(a), Polygon(b)
     try:
         area = pa.intersection(pb).area
-        expect = {"ok": {"intersection_area": enc(float(area)), "overlap": bool(area > 1),
-                         "a_contains_b": bool(pa.buffer(0.5).contains(pb)), "a_valid": bool(pa.is_valid),
-                         "b_valid": bool(pb.is_valid)}}
+        expect = {"ok": {"overlap": bool(area > 1), "a_contains_b": bool(pa.buffer(0.5).contains(pb)),
+                         "a_valid": bool(pa.is_valid), "b_valid": bool(pb.is_valid)}}
     except Exception as e:
         expect = {"error": rec.error(e)}
     rec.add("geom_overlap", {"a": enc([list(p) for p in a]), "b": enc([list(p) for p in b])}, expect)

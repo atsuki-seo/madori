@@ -43,7 +43,7 @@ Each file is a JSON object with these fields, in this order:
 | `claims` | cases only | Spec item IDs (`S1`...) from `plans/ts-conformant-impl.md` that the case exercises |
 | `input` | always | Arguments; shape depends on `kind` |
 | `expect` | always | `{"ok": <value>}` or `{"error": <error>}` |
-| `float_check` | `build`, `geom_area`, `geom_offset` with `ok` | Double-precision rounding check (see "float_check") |
+| `float_check` | `build`, `geom_area`, `geom_offset`, `geom_edge_points` with `ok` | Double-precision check (see "float_check") |
 
 ## Values
 
@@ -99,7 +99,7 @@ Unless stated, `path` in an input is the evaluator path argument (an array, `[]`
 | `geom_offset` | `geom.offset_ring_area(steps, interior_left)` | `{steps, interior_left}`; each step is `[[px, py], [qx, qy], sagitta or 0, thickness]` | `{"area": float, "outline": [[x, y], ...]}` |
 | `geom_edge_points` | `geom.edge_points(p, q, sagitta)` | `{p, q, sagitta, arc_tol_mm}` | Array of points from `p` to `q` |
 | `geom_area` | `geom.ring_signed_area` and `geom.round_half_up` | `{ring}`; each item is `[x, y, sagitta]`, the sagitta belonging to the edge to the next point (positive bulges left) | `{"signed_area": float, "area_mm2": round_half_up(abs(signed_area))}` |
-| `geom_overlap` | shapely, as `validate.py` uses it | `{a, b}`; two rings of integer points | `{"intersection_area", "overlap" (area > 1), "a_contains_b" (a.buffer(0.5).contains(b)), "a_valid", "b_valid"}` |
+| `geom_overlap` | shapely, as `validate.py` uses it | `{a, b}`; two rings of integer points | `{"overlap" (intersection area > 1), "a_contains_b" (a.buffer(0.5).contains(b)), "a_valid", "b_valid"}` |
 
 Details:
 
@@ -123,6 +123,9 @@ Details:
   current fixture depends on it, so no fixture carries the field today.
 - `geom_edge_points`: `arc_tol_mm` is the reference's `geom.ARC_TOL_MM` at the call (0.5, or 0.001 in
   the one call recorded from `test_build.py`).
+- `geom_overlap`: only the tests' outcomes are recorded. The intersection area is not: SPEC 8.2 defines
+  whether two regions overlap, not the area, and shapely's floating-point area differs from the exact one
+  in the last digits.
 
 ## Recording
 
@@ -179,7 +182,8 @@ Fixed seed `20261218`:
 
 SPEC 3.6 lets the last unit of a value that involves trigonometry or square roots differ between
 implementations only when the mathematical value lies within double-precision error of a rounding
-boundary. `float_check` measures that distance (plan decision D9).
+boundary. `float_check` measures that distance (plan decision D9), and records where the reference's
+result depends on its C library's trigonometry (`correctly_rounded`).
 
 For `build`, `export.py` builds the document a second time with `spec/tools/geom.py` evaluated over
 50-digit `mpmath` numbers (decimal inputs such as `north_deg: 157.54` are read as their decimal value)
@@ -195,6 +199,7 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
 | `dir8_deg` | facing bearing, degrees | 22.5 + 45k | 1e-9 |
 
 `geom_area` has one `area_mm2` site and `geom_offset` one `inner_area_mm2` site (the area itself).
+`geom_edge_points` has no rounding site, so its `float_check` holds only `correctly_rounded`.
 
 ```json
 "float_check": {
@@ -202,7 +207,8 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
   "exact_boundary_sites": 1,
   "min_margin": "0.45",
   "near": [],
-  "reference_matches_exact": true
+  "reference_matches_exact": true,
+  "correctly_rounded": [{"path": ["outline", 27, 0], "value": -190.3687543002461}]
 }
 ```
 
@@ -215,6 +221,14 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
   significant digits). A mismatch in such a fixture may be a `float-last-unit` exception (D9).
 - `reference_matches_exact`: whether the reference's double-precision result equals the result of the
   50-digit run (for `build`, the whole output; for `geom_area` and `geom_offset`, the rounded area).
+- `correctly_rounded`: the reference's C library (glibc) returns the double next to the correctly
+  rounded one for some arguments of `sin`, `cos`, `asin`, `acos`, and `atan2`. `export.py` runs the same
+  call again with those five functions in `spec/tools/geom.py` replaced by correctly rounded ones (`mpmath`
+  at 300 bits, rounded once to the nearest double) and lists every place where that run's `expect.ok`
+  differs from the reference's, as `{path, value}`: `path` is the array of keys and indices into
+  `expect.ok`, `value` that run's value there (encoded as in "Values"). The list is empty when the two
+  runs agree, which is almost always. Places are as deep as the two values share a shape; where the
+  shapes differ (an array of another length), `value` is the whole subtree.
 
 ## Hand-written cases
 
@@ -276,10 +290,15 @@ The runner decodes both sides and compares them in the units of plan decision D1
 "As data" ignores object key order, compares array order, and compares numbers by rational value (`1`,
 `1.0`, and `{"$frac": "1/1"}` are equal). Messages are never compared.
 
-A fixture whose `float_check.near` is non-empty also passes when the only differences are in numbers or
-strings (kind `float-last-unit`, plan D9). `near` does not say where a rounding site lands in the
-output, so the whole case is accepted, but a difference in shape (a missing key, a different array
-length, a number against `null`) still fails.
+A case whose only differences are accepted by one of these rules also passes, as kind `float-last-unit`
+(plan D9):
+
+- A fixture whose `float_check.near` is non-empty accepts differences in numbers or strings. `near` does
+  not say where a rounding site lands in the output, so the whole case is accepted, but a difference in
+  shape (a missing key, a different array length, a number against `null`) still fails.
+- A difference at or under a `float_check.correctly_rounded` path is accepted when the result's value at
+  that path equals the listed `value`. A value equal to neither the reference's nor the listed one still
+  fails.
 
 `conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
 document instead of the reference. Each entry needs `case` (the fixture path relative to

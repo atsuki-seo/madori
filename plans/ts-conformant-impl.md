@@ -715,7 +715,7 @@ Claude is responsible up to the machine-checkable goals. The user checks the fol
 
 Write only these four kinds of entries. Facts learned during implementation go directly into §3, §4, and §5.
 
-- Start of scope: (written in P0-2, with the reference test baselines 90, 80, 31 on one line)
+- Start of scope: `8966cf3` on `ts-impl` (from `main` at `f2a0247`). Reference baselines: `test_eval.py` 90 passed / 0 failed with 98/98 codes, `test_rules.py` 80/80, `test_build.py` 31/31; TS test count N0 = 0
 - Phase gates: (in P1-G through P5-G, the pushed SHA and the CI run ID)
 - Changed outputs: none (`spec/` is not changed)
 - End: (written in P6-4)

@@ -69,7 +69,7 @@ gate_runner_selftest() {
 # Report only until the adapters exist: it fails only when the runner cannot produce a report.
 # Fixture kinds whose implementation is finished; the conformance gate fails on any failure in them.
 # Extended at each phase gate until it becomes "all" (P5-G).
-REQUIRED_KINDS="expr,to_json"
+REQUIRED_KINDS="expr,to_json,geom_area,geom_offset,geom_edge_points,geom_overlap"
 
 gate_conformance_report() {
   mkdir -p .cache

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/madori.schema.json",
+  "title": "madori 1.0 — 展開結果",
+  "type": "object",
+  "properties": {
+    "madori": {
+      "const": "1.0",
+      "description": "規格の版"
+    },
+    "listing": {
+      "$ref": "listing.schema.json#/$defs/listing",
+      "description": "取引条件"
+    },
+    "site": {
+      "$ref": "site.schema.json#/$defs/site",
+      "description": "敷地"
+    },
+    "buildings": {
+      "type": "array",
+      "items": {
+        "$ref": "building.schema.json#/$defs/building"
+      },
+      "minItems": 1,
+      "description": "建物"
+    },
+    "provenance": {
+      "$ref": "core.schema.json#/$defs/provenance",
+      "description": "来歴(評価器が書く)"
+    }
+  },
+  "required": [
+    "madori",
+    "buildings"
+  ],
+  "additionalProperties": false
+}

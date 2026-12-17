@@ -1,0 +1,1872 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/equipment.schema.json",
+  "title": "madori 1.0 / equipment — 設備・取付方法・電気回路",
+  "$defs": {
+    "mount_wall": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "wall"
+        },
+        "edge": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "取り付ける辺のid"
+        },
+        "face": {
+          "type": "string",
+          "description": "設備が面する空間のid、または exterior"
+        },
+        "offset_mm": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "edge.from から設備の中心まで(円弧は弧に沿った長さ)"
+        },
+        "height_mm": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "レベルの床から設備の中心まで"
+        }
+      },
+      "required": [
+        "kind",
+        "edge",
+        "face",
+        "offset_mm"
+      ],
+      "additionalProperties": false,
+      "description": "壁付き。辺の上の位置と床からの高さで決まる"
+    },
+    "mount_ceiling": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "ceiling"
+        },
+        "space": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "設備がある空間のid"
+        },
+        "at": {
+          "$ref": "core.schema.json#/$defs/point",
+          "description": "天井の位置(平面座標)"
+        }
+      },
+      "required": [
+        "kind",
+        "space",
+        "at"
+      ],
+      "additionalProperties": false,
+      "description": "天井付き。平面上の位置で決まる"
+    },
+    "mount_floor": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "floor"
+        },
+        "space": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "設備がある空間のid"
+        },
+        "at": {
+          "$ref": "core.schema.json#/$defs/point",
+          "description": "床の位置(平面座標)"
+        }
+      },
+      "required": [
+        "kind",
+        "space",
+        "at"
+      ],
+      "additionalProperties": false,
+      "description": "床置き。平面上の位置で決まる"
+    },
+    "mount_space": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "space"
+        },
+        "space": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "設備がある空間のid"
+        }
+      },
+      "required": [
+        "kind",
+        "space"
+      ],
+      "additionalProperties": false,
+      "description": "部屋にあるが位置を持たない(不明を含む)"
+    },
+    "mount_unit": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "unit"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "住戸全体(24時間換気・宅配ボックスなど)。unit_type.equipment にだけ書く"
+    },
+    "equipment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "outlet",
+            "switch",
+            "distribution_board",
+            "light",
+            "optical_outlet",
+            "telephone_outlet",
+            "tv_outlet",
+            "lan_outlet",
+            "multimedia_outlet",
+            "aircon",
+            "aircon_sleeve",
+            "outdoor_unit",
+            "ventilation_fan",
+            "ventilation_24h",
+            "air_inlet",
+            "floor_heating",
+            "bathroom_dryer",
+            "heater",
+            "kerosene_tank",
+            "water_heater",
+            "water_heater_remote",
+            "dishwasher",
+            "water_purifier",
+            "gas_outlet",
+            "faucet",
+            "fire_alarm",
+            "gas_alarm",
+            "intercom",
+            "security_camera",
+            "evacuation_hatch",
+            "drying_rack"
+          ],
+          "enumDescriptions": [
+            "コンセント",
+            "スイッチ",
+            "分電盤",
+            "照明",
+            "光コンセント",
+            "電話用アウトレット",
+            "テレビ端子",
+            "LANコンセント",
+            "マルチメディアコンセント",
+            "エアコン",
+            "エアコン用スリーブ",
+            "室外機置場",
+            "換気扇",
+            "24時間換気システム",
+            "給気口",
+            "床暖房",
+            "浴室暖房乾燥機",
+            "暖房機",
+            "灯油タンク",
+            "給湯器",
+            "給湯リモコン",
+            "食器洗乾燥機",
+            "浄水器",
+            "ガス栓",
+            "水栓",
+            "住宅用火災警報器",
+            "ガス警報器",
+            "インターホン",
+            "防犯カメラ",
+            "避難ハッチ",
+            "物干し"
+          ],
+          "x-labels-ja": {
+            "outlet": "コンセント",
+            "switch": "スイッチ",
+            "distribution_board": "分電盤",
+            "light": "照明",
+            "optical_outlet": "光コンセント",
+            "telephone_outlet": "電話用アウトレット",
+            "tv_outlet": "テレビ端子",
+            "lan_outlet": "LANコンセント",
+            "multimedia_outlet": "マルチメディアコンセント",
+            "aircon": "エアコン",
+            "aircon_sleeve": "エアコン用スリーブ",
+            "outdoor_unit": "室外機置場",
+            "ventilation_fan": "換気扇",
+            "ventilation_24h": "24時間換気システム",
+            "air_inlet": "給気口",
+            "floor_heating": "床暖房",
+            "bathroom_dryer": "浴室暖房乾燥機",
+            "heater": "暖房機",
+            "kerosene_tank": "灯油タンク",
+            "water_heater": "給湯器",
+            "water_heater_remote": "給湯リモコン",
+            "dishwasher": "食器洗乾燥機",
+            "water_purifier": "浄水器",
+            "gas_outlet": "ガス栓",
+            "faucet": "水栓",
+            "fire_alarm": "住宅用火災警報器",
+            "gas_alarm": "ガス警報器",
+            "intercom": "インターホン",
+            "security_camera": "防犯カメラ",
+            "evacuation_hatch": "避難ハッチ",
+            "drying_rack": "物干し"
+          },
+          "description": "設備の種類"
+        },
+        "mount": {
+          "oneOf": [
+            {
+              "$ref": "equipment.schema.json#/$defs/mount_wall"
+            },
+            {
+              "$ref": "equipment.schema.json#/$defs/mount_ceiling"
+            },
+            {
+              "$ref": "equipment.schema.json#/$defs/mount_floor"
+            },
+            {
+              "$ref": "equipment.schema.json#/$defs/mount_space"
+            },
+            {
+              "$ref": "equipment.schema.json#/$defs/mount_unit"
+            }
+          ],
+          "description": "取付方法"
+        },
+        "status": {
+          "$ref": "core.schema.json#/$defs/status",
+          "description": "状態"
+        },
+        "optional_price_yen": {
+          "$ref": "core.schema.json#/$defs/yen",
+          "description": "有償オプションの価格(円)"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "位置を持たない取付(space/unit)のときだけ"
+        },
+        "circuit": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "つながる分電盤の回路のid"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "スイッチが操作する設備のid"
+        },
+        "group": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "3路・4路スイッチの組のid(同じ組のスイッチは同じものを操作する)"
+        },
+        "spec": {
+          "type": "object",
+          "description": "種類ごとの仕様"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "mount"
+      ],
+      "additionalProperties": false,
+      "description": "設備",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "gangs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6,
+                    "description": "口数"
+                  },
+                  "grounding": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "e",
+                      "et",
+                      "eet"
+                    ],
+                    "enumDescriptions": [
+                      "なし",
+                      "接地極付(E)",
+                      "接地端子付(ET)",
+                      "接地極・接地端子付(EET)"
+                    ],
+                    "x-labels-ja": {
+                      "none": "なし",
+                      "e": "接地極付(E)",
+                      "et": "接地端子付(ET)",
+                      "eet": "接地極・接地端子付(EET)"
+                    }
+                  },
+                  "waterproof": {
+                    "type": "boolean",
+                    "description": "防雨形(WP)"
+                  },
+                  "voltage": {
+                    "enum": [
+                      100,
+                      200
+                    ],
+                    "description": "電圧(V)"
+                  },
+                  "ampere": {
+                    "enum": [
+                      15,
+                      20,
+                      30
+                    ],
+                    "description": "定格電流(A)"
+                  },
+                  "usb": {
+                    "type": "boolean",
+                    "description": "USB給電口付き"
+                  },
+                  "locking": {
+                    "type": "boolean",
+                    "description": "抜け止め(LK)"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "aircon",
+                      "kitchen",
+                      "washer",
+                      "refrigerator",
+                      "microwave",
+                      "ev"
+                    ],
+                    "enumDescriptions": [
+                      "一般",
+                      "エアコン用",
+                      "キッチン用",
+                      "洗濯機用",
+                      "冷蔵庫用",
+                      "電子レンジ用",
+                      "EV充電用"
+                    ],
+                    "x-labels-ja": {
+                      "general": "一般",
+                      "aircon": "エアコン用",
+                      "kitchen": "キッチン用",
+                      "washer": "洗濯機用",
+                      "refrigerator": "冷蔵庫用",
+                      "microwave": "電子レンジ用",
+                      "ev": "EV充電用"
+                    }
+                  }
+                },
+                "required": [
+                  "gangs"
+                ],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "floor",
+                      "ceiling",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            },
+            "required": [
+              "spec"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "switch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "ways": {
+                    "enum": [
+                      1,
+                      3,
+                      4
+                    ],
+                    "description": "1=片切, 3=3路, 4=4路"
+                  },
+                  "gangs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "口数"
+                  },
+                  "pilot_lamp": {
+                    "type": "boolean",
+                    "description": "位置表示灯(H)"
+                  },
+                  "indicator_lamp": {
+                    "type": "boolean",
+                    "description": "確認表示灯(L)"
+                  },
+                  "dimmer": {
+                    "type": "boolean",
+                    "description": "調光器付き"
+                  },
+                  "motion_sensor": {
+                    "type": "boolean",
+                    "description": "人感センサー付き"
+                  }
+                },
+                "required": [
+                  "ways"
+                ],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            },
+            "required": [
+              "spec"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "distribution_board"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "contract_ampere": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "契約電流(A)"
+                  },
+                  "circuits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "core.schema.json#/$defs/id",
+                          "description": "識別子"
+                        },
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "番号"
+                        },
+                        "voltage": {
+                          "enum": [
+                            100,
+                            200
+                          ],
+                          "description": "電圧(V)"
+                        },
+                        "ampere": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "定格電流(A)"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[^{}]*$",
+                          "description": "表示用の自由記述。計算には使わない"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "number",
+                        "voltage",
+                        "ampere"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "uniqueItems": true,
+                    "description": "分岐回路"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "light"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ceiling_socket",
+                      "ceiling_light",
+                      "downlight",
+                      "pendant",
+                      "bracket",
+                      "spot",
+                      "foot"
+                    ],
+                    "enumDescriptions": [
+                      "引掛シーリング(器具なし)",
+                      "シーリングライト",
+                      "ダウンライト",
+                      "ペンダント",
+                      "ブラケット",
+                      "スポットライト",
+                      "足元灯"
+                    ],
+                    "x-labels-ja": {
+                      "ceiling_socket": "引掛シーリング(器具なし)",
+                      "ceiling_light": "シーリングライト",
+                      "downlight": "ダウンライト",
+                      "pendant": "ペンダント",
+                      "bracket": "ブラケット",
+                      "spot": "スポットライト",
+                      "foot": "足元灯"
+                    },
+                    "description": "種類"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "ceiling",
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "optical_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "telephone_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tv_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "bands": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "terrestrial",
+                        "bs",
+                        "cs",
+                        "catv",
+                        "4k8k"
+                      ],
+                      "enumDescriptions": [
+                        "地デジ",
+                        "BS",
+                        "CS",
+                        "CATV",
+                        "4K8K"
+                      ],
+                      "x-labels-ja": {
+                        "terrestrial": "地デジ",
+                        "bs": "BS",
+                        "cs": "CS",
+                        "catv": "CATV",
+                        "4k8k": "4K8K"
+                      }
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "対応する放送"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lan_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "cat5e",
+                      "cat6",
+                      "cat6a"
+                    ],
+                    "enumDescriptions": [
+                      "Cat5e",
+                      "Cat6",
+                      "Cat6A"
+                    ],
+                    "x-labels-ja": {
+                      "cat5e": "Cat5e",
+                      "cat6": "Cat6",
+                      "cat6a": "Cat6A"
+                    },
+                    "description": "カテゴリー"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "multimedia_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "aircon"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "capacity_kw": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "冷房能力(kW)"
+                  },
+                  "rated_room_jo": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "適用畳数の目安"
+                  },
+                  "voltage": {
+                    "enum": [
+                      100,
+                      200
+                    ],
+                    "description": "電圧(V)"
+                  },
+                  "width_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "幅(mm)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "aircon_sleeve"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "diameter_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "直径(mm)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "outdoor_unit"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "floor",
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ventilation_fan"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "ceiling",
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ventilation_24h"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "unit"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "air_inlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "floor_heating"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "hot_water",
+                      "electric"
+                    ],
+                    "enumDescriptions": [
+                      "温水式",
+                      "電気式"
+                    ],
+                    "x-labels-ja": {
+                      "hot_water": "温水式",
+                      "electric": "電気式"
+                    },
+                    "description": "種類"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "bathroom_dryer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "heating": {
+                    "type": "boolean",
+                    "description": "暖房機能付き"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "ceiling",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "heater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ff",
+                      "wood_stove",
+                      "pellet_stove",
+                      "panel",
+                      "storage"
+                    ],
+                    "enumDescriptions": [
+                      "FF式暖房機",
+                      "薪ストーブ",
+                      "ペレットストーブ",
+                      "パネルヒーター",
+                      "蓄熱暖房機"
+                    ],
+                    "x-labels-ja": {
+                      "ff": "FF式暖房機",
+                      "wood_stove": "薪ストーブ",
+                      "pellet_stove": "ペレットストーブ",
+                      "panel": "パネルヒーター",
+                      "storage": "蓄熱暖房機"
+                    },
+                    "description": "種類"
+                  },
+                  "fuel": {
+                    "type": "string",
+                    "enum": [
+                      "kerosene",
+                      "gas",
+                      "electric",
+                      "wood",
+                      "pellet"
+                    ],
+                    "enumDescriptions": [
+                      "灯油",
+                      "ガス",
+                      "電気",
+                      "薪",
+                      "ペレット"
+                    ],
+                    "x-labels-ja": {
+                      "kerosene": "灯油",
+                      "gas": "ガス",
+                      "electric": "電気",
+                      "wood": "薪",
+                      "pellet": "ペレット"
+                    },
+                    "description": "燃料"
+                  },
+                  "width_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "幅(mm)"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            },
+            "required": [
+              "spec"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "kerosene_tank"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "capacity_l": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "容量(L)"
+                  },
+                  "central_supply": {
+                    "type": "boolean",
+                    "description": "集中給油方式"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "water_heater"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "gas",
+                      "eco_cute",
+                      "electric",
+                      "kerosene",
+                      "hybrid"
+                    ],
+                    "enumDescriptions": [
+                      "ガス",
+                      "エコキュート",
+                      "電気温水器",
+                      "石油",
+                      "ハイブリッド"
+                    ],
+                    "x-labels-ja": {
+                      "gas": "ガス",
+                      "eco_cute": "エコキュート",
+                      "electric": "電気温水器",
+                      "kerosene": "石油",
+                      "hybrid": "ハイブリッド"
+                    },
+                    "description": "種類"
+                  },
+                  "capacity_go": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "号数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "water_heater_remote"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "dishwasher"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "built_in": {
+                    "type": "boolean",
+                    "description": "ビルトイン"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "water_purifier"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "faucet_integrated",
+                      "undersink"
+                    ],
+                    "enumDescriptions": [
+                      "水栓一体型",
+                      "ビルトイン"
+                    ],
+                    "x-labels-ja": {
+                      "faucet_integrated": "水栓一体型",
+                      "undersink": "ビルトイン"
+                    },
+                    "description": "種類"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gas_outlet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "faucet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "fire_alarm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "sensor": {
+                    "type": "string",
+                    "enum": [
+                      "smoke",
+                      "heat"
+                    ],
+                    "enumDescriptions": [
+                      "煙式",
+                      "熱式"
+                    ],
+                    "x-labels-ja": {
+                      "smoke": "煙式",
+                      "heat": "熱式"
+                    },
+                    "description": "感知方式"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "ceiling",
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gas_alarm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "intercom"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "master",
+                      "entrance"
+                    ],
+                    "enumDescriptions": [
+                      "親機",
+                      "玄関子機"
+                    ],
+                    "x-labels-ja": {
+                      "master": "親機",
+                      "entrance": "玄関子機"
+                    },
+                    "description": "役割"
+                  },
+                  "tv_monitor": {
+                    "type": "boolean",
+                    "description": "画面付き"
+                  },
+                  "recording": {
+                    "type": "boolean",
+                    "description": "録画機能付き"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "security_camera"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wall",
+                      "ceiling",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "evacuation_hatch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "floor",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "drying_rack"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ceiling_pole",
+                      "wall_arm",
+                      "balcony_bracket"
+                    ],
+                    "enumDescriptions": [
+                      "天井付けポール",
+                      "壁付けアーム",
+                      "物干し金物"
+                    ],
+                    "x-labels-ja": {
+                      "ceiling_pole": "天井付けポール",
+                      "wall_arm": "壁付けアーム",
+                      "balcony_bracket": "物干し金物"
+                    },
+                    "description": "種類"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              },
+              "mount": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "ceiling",
+                      "wall",
+                      "space"
+                    ],
+                    "description": "種類"
+                  }
+                },
+                "description": "取付方法"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "optional"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "optional_price_yen"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "switch"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "controls"
+                  ]
+                },
+                {
+                  "required": [
+                    "group"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "outlet",
+                  "light",
+                  "aircon",
+                  "ventilation_fan",
+                  "ventilation_24h",
+                  "floor_heating",
+                  "bathroom_dryer",
+                  "heater",
+                  "water_heater",
+                  "dishwasher",
+                  "intercom",
+                  "security_camera",
+                  "fire_alarm",
+                  "gas_alarm",
+                  "water_heater_remote"
+                ]
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "circuit"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

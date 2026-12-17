@@ -1,0 +1,3909 @@
+# mansion.src.yaml の展開結果（評価器が生成。手で編集しない）
+madori: '1.0'
+buildings:
+- id: bldg
+  name: パークテラス南台
+  kind: mansion
+  structure: rc
+  floors_above: 10
+  total_units: 90
+  built: 2019-03
+  amenities:
+  - auto_lock
+  - delivery_box
+  - elevator
+  - bicycle_parking
+  north_deg: 0
+  floors:
+  - id: bf1
+    number: 1
+    elevation_mm: 0
+    nodes:
+      h1: [0, 0]
+      h2: [36400, 0]
+      h3: [36400, 8780]
+      e1: [16380, 8780]
+      e2: [18200, 8780]
+      h4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: hw1
+      from: h1
+      to: h2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: hv1
+      from: h2
+      to: h3
+      kind: virtual
+    - id: hw2
+      from: h3
+      to: e2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: hv2
+      from: e1
+      to: e2
+      kind: virtual
+    - id: hw3
+      from: e1
+      to: h4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: hw4
+      from: h4
+      to: h1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw0
+      from: s1
+      to: h2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: h3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: hall
+      kind: common_hall
+      name: エントランスホール
+      boundary:
+      - h1
+      - h2
+      - h3
+      - e2
+      - e1
+      - h4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - h3
+      - h2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+    openings:
+    - id: entrance
+      edge: hw1
+      kind: door
+      offset_mm: 17000
+      width_mm: 1800
+      height_mm: 2400
+      door:
+        leaf: double
+        into: hall
+        role: entrance
+  - id: bf2
+    number: 2
+    elevation_mm: 2900
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf3
+    number: 3
+    elevation_mm: 5800
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf4
+    number: 4
+    elevation_mm: 8700
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf5
+    number: 5
+    elevation_mm: 11600
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf6
+    number: 6
+    elevation_mm: 14500
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf7
+    number: 7
+    elevation_mm: 17400
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf8
+    number: 8
+    elevation_mm: 20300
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf9
+    number: 9
+    elevation_mm: 23200
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  - id: bf10
+    number: 10
+    elevation_mm: 26100
+    nodes:
+      c1: [0, 7280]
+      c2: [36400, 7280]
+      c3: [36400, 8780]
+      e2: [18200, 8780]
+      e1: [16380, 8780]
+      c4: [0, 8780]
+      s1: [36400, -1000]
+      s2: [38220, -1000]
+      s3: [38220, 8780]
+      e3: [18200, 10600]
+      e4: [16380, 10600]
+    edges:
+    - id: cv1
+      from: c1
+      to: c2
+      kind: virtual
+    - id: cv2
+      from: c2
+      to: c3
+      kind: virtual
+    - id: cr1
+      from: c3
+      to: e2
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cv3
+      from: e1
+      to: e2
+      kind: virtual
+    - id: cr2
+      from: e1
+      to: c4
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: cr3
+      from: c4
+      to: c1
+      kind: railing
+      railing:
+        height_mm: 1100
+        type: parapet
+    - id: sv0
+      from: s1
+      to: c2
+      kind: virtual
+    - id: sw1
+      from: s1
+      to: s2
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw2
+      from: s2
+      to: s3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: sw3
+      from: s3
+      to: c3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew1
+      from: e2
+      to: e3
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew2
+      from: e3
+      to: e4
+      kind: wall
+      wall:
+        thickness_mm: 200
+    - id: ew3
+      from: e4
+      to: e1
+      kind: wall
+      wall:
+        thickness_mm: 200
+    spaces:
+    - id: corridor
+      kind: common_corridor
+      name: 外廊下
+      boundary:
+      - c1
+      - c2
+      - c3
+      - e2
+      - e1
+      - c4
+    - id: stairs_c
+      kind: common_stairs
+      name: 共用階段
+      boundary:
+      - s1
+      - s2
+      - s3
+      - c3
+      - c2
+    - id: ev
+      kind: elevator
+      name: エレベーター
+      boundary:
+      - e1
+      - e2
+      - e3
+      - e4
+  unit_types:
+  - id: type_1k
+    name: 1Kタイプ
+    equipment:
+    - id: vent24
+      type: ventilation_24h
+      mount:
+        kind: unit
+      circuit: c1
+    levels:
+    - id: lv
+      name: 室内
+      kind: storey
+      order: 0
+      default_ceiling_height_mm: 2450
+      nodes:
+        a: [0, 0]
+        b: [3640, 0]
+        c: [3640, 3640]
+        j: [2730, 6370]
+        k: [3640, 6370]
+        n: [2730, 7280]
+        o: [3640, 7280]
+        p: [0, -1000]
+        q: [3640, -1000]
+        core_e: [0, 3640]
+        core_d: [1820, 3640]
+        core_g: [1820, 5005]
+        core_f: [0, 5005]
+        core_i: [1820, 6370]
+        core_h: [0, 6370]
+        core_mm: [1820, 7280]
+        core_l: [0, 7280]
+      edges:
+      - id: w_ab
+        from: a
+        to: b
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_bc
+        from: b
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_dc
+        from: core_d
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: w_ea
+        from: core_e
+        to: a
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_mn
+        from: core_mm
+        to: n
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: v_nj
+        from: n
+        to: j
+        kind: virtual
+      - id: v_jk
+        from: j
+        to: k
+        kind: virtual
+      - id: w_no
+        from: n
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_ko
+        from: k
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_ck
+        from: c
+        to: k
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: r_pq
+        from: p
+        to: q
+        kind: railing
+        railing:
+          height_mm: 1100
+          type: parapet
+      - id: r_qb
+        from: q
+        to: b
+        kind: railing
+      - id: r_ap
+        from: a
+        to: p
+        kind: railing
+      - id: core_w_de
+        from: core_d
+        to: core_e
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_dg
+        from: core_d
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_fg
+        from: core_f
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_ef
+        from: core_e
+        to: core_f
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_fh
+        from: core_f
+        to: core_h
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_gi
+        from: core_g
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hi
+        from: core_h
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hl
+        from: core_h
+        to: core_l
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_im
+        from: core_i
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_lm
+        from: core_l
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 150
+      spaces:
+      - id: room
+        kind: western
+        name: 洋室
+        boundary:
+        - a
+        - b
+        - c
+        - core_d
+        - core_e
+        floor_finish: flooring
+      - id: kitchen
+        kind: k
+        name: キッチン
+        boundary:
+        - core_d
+        - c
+        - k
+        - j
+        - n
+        - core_mm
+        - core_i
+        - core_g
+        floor_finish: flooring
+      - id: genkan
+        kind: entrance
+        name: 玄関
+        boundary:
+        - j
+        - k
+        - o
+        - n
+        floor_offset_mm: -100
+        floor_finish: tile
+      - id: balcony
+        kind: balcony
+        name: バルコニー
+        boundary:
+        - p
+        - q
+        - b
+        - a
+        spec:
+          partition_board: true
+      - id: core_bath
+        kind: bathroom
+        name: 浴室
+        boundary:
+        - core_e
+        - core_d
+        - core_g
+        - core_f
+        ceiling:
+          height_mm: 2200
+      - id: core_wash
+        kind: washroom
+        name: 洗面所
+        boundary:
+        - core_f
+        - core_g
+        - core_i
+        - core_h
+        ceiling:
+          height_mm: 2200
+      - id: core_wc
+        kind: toilet
+        name: トイレ
+        boundary:
+        - core_h
+        - core_i
+        - core_mm
+        - core_l
+        ceiling:
+          height_mm: 2200
+      openings:
+      - id: win_s
+        edge: w_ab
+        kind: window
+        offset_mm: 300
+        width_mm: 3040
+        height_mm: 2000
+        window:
+          style: sliding
+          sill_mm: 0
+          glazing: double
+          accessories:
+          - screen
+      - id: door_k
+        edge: w_dc
+        kind: sliding_door
+        offset_mm: 300
+        width_mm: 1200
+        height_mm: 2000
+        sliding_door:
+          style: double
+          role: interior
+      - id: door_entr
+        edge: w_no
+        kind: door
+        offset_mm: 50
+        width_mm: 800
+        height_mm: 2000
+        door:
+          leaf: single
+          into: exterior
+          hinge: to
+          role: entrance
+      - id: core_fold_bath
+        edge: core_w_fg
+        kind: folding_door
+        offset_mm: 400
+        width_mm: 800
+        height_mm: 1900
+        folding_door:
+          into: core_bath
+          panels: 2
+      - id: core_door_wash
+        edge: core_w_gi
+        kind: door
+        offset_mm: 300
+        width_mm: 700
+        height_mm: 2000
+        door:
+          leaf: single
+          into: core_wash
+          hinge: from
+          role: interior
+      - id: core_door_wc
+        edge: core_w_im
+        kind: door
+        offset_mm: 100
+        width_mm: 650
+        height_mm: 2000
+        door:
+          leaf: single
+          into: kitchen
+          hinge: from
+          role: interior
+      fixtures:
+      - id: counter
+        kind: kitchen_counter
+        space: kitchen
+        center: [3340, 5000]
+        size:
+          width_mm: 1800
+          depth_mm: 600
+        front_deg: 180
+        spec:
+          layout: i
+          style: wall_facing
+      - id: hob
+        kind: cooktop
+        space: kitchen
+        center: [3340, 5450]
+        size:
+          width_mm: 450
+          depth_mm: 500
+        front_deg: 180
+        spec:
+          fuel: ih
+          burners: 2
+      - id: fridge
+        kind: refrigerator_space
+        space: kitchen
+        center: [2200, 6825]
+        size:
+          width_mm: 600
+          depth_mm: 650
+        front_deg: 0
+      - id: core_vanity
+        kind: vanity
+        space: core_wash
+        center: [300, 5687]
+        size:
+          width_mm: 750
+          depth_mm: 500
+        front_deg: 0
+      - id: core_washer
+        kind: washer_space
+        space: core_wash
+        center: [1350, 5687]
+        size:
+          width_mm: 640
+          depth_mm: 640
+        front_deg: 0
+        spec:
+          pan: true
+      - id: core_toilet
+        kind: toilet
+        space: core_wc
+        center: [350, 6825]
+        size:
+          width_mm: 400
+          depth_mm: 650
+        front_deg: 0
+        spec:
+          warm_water_washing: true
+      - id: core_ub_tub
+        kind: bathtub
+        space: core_bath
+        center: [910, 4040]
+        size:
+          width_mm: 1100
+          depth_mm: 700
+        front_deg: 90
+        spec:
+          reheating: true
+      equipment:
+      - id: board
+        type: distribution_board
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 450
+          height_mm: 1800
+        spec:
+          contract_ampere: 30
+          circuits:
+          - id: c1
+            number: 1
+            voltage: 100
+            ampere: 15
+            label: 照明・換気
+          - id: c2
+            number: 2
+            voltage: 100
+            ampere: 20
+            label: 洋室コンセント
+          - id: c3
+            number: 3
+            voltage: 100
+            ampere: 20
+            label: キッチン
+          - id: c4
+            number: 4
+            voltage: 100
+            ampere: 20
+            label: エアコン専用
+      - id: out_w1
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 900
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: out_w2
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2700
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: tv1
+        type: tv_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 1800
+          height_mm: 250
+        spec:
+          bands:
+          - terrestrial
+          - bs
+          - cs
+      - id: opt1
+        type: optical_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2150
+          height_mm: 250
+      - id: ac
+        type: aircon
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 910
+          height_mm: 2100
+        spec:
+          capacity_kw: 2.2
+          rated_room_jo: 6
+          voltage: 100
+          width_mm: 800
+      - id: out_ac
+        type: outlet
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 1550
+          height_mm: 2000
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: aircon
+      - id: light_w
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [1820, 1820]
+        spec:
+          kind: ceiling_socket
+      - id: sw_w
+        type: switch
+        controls:
+        - light_w
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3300
+          height_mm: 1200
+        spec:
+          ways: 1
+      - id: alarm_w
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [900, 2800]
+        spec:
+          sensor: smoke
+      - id: dl_k
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2730, 4800]
+        spec:
+          kind: downlight
+      - id: sw_k1
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 750
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: sw_k2
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3000
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: out_k
+        type: outlet
+        circuit: c3
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 1200
+          height_mm: 1100
+        spec:
+          gangs: 2
+          grounding: e
+          voltage: 100
+          purpose: kitchen
+      - id: intercom
+        type: intercom
+        circuit: c1
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 2550
+          height_mm: 1400
+        spec:
+          role: master
+          tv_monitor: true
+      - id: alarm_k
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2200, 4300]
+        spec:
+          sensor: heat
+      - id: out_bal
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ab
+          face: balcony
+          offset_mm: 3450
+          height_mm: 300
+        spec:
+          gangs: 1
+          grounding: e
+          waterproof: true
+          voltage: 100
+      - id: od_unit
+        type: outdoor_unit
+        mount:
+          kind: floor
+          space: balcony
+          at: [3000, -500]
+      - id: core_fan_wc
+        type: ventilation_fan
+        mount:
+          kind: ceiling
+          space: core_wc
+          at: [1300, 6825]
+      - id: core_out_wash
+        type: outlet
+        mount:
+          kind: wall
+          edge: core_w_fh
+          face: core_wash
+          offset_mm: 1000
+          height_mm: 1100
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: washer
+      - id: core_remote
+        type: water_heater_remote
+        mount:
+          kind: wall
+          edge: core_w_fg
+          face: core_bath
+          offset_mm: 1500
+          height_mm: 1100
+      - id: core_ub_dryer
+        type: bathroom_dryer
+        mount:
+          kind: ceiling
+          space: core_bath
+          at: [910, 4640]
+        spec:
+          heating: true
+  - id: type_1k__corner_outlet
+    name: 1Kタイプ
+    equipment:
+    - id: vent24
+      type: ventilation_24h
+      mount:
+        kind: unit
+      circuit: c1
+    levels:
+    - id: lv
+      name: 室内
+      kind: storey
+      order: 0
+      default_ceiling_height_mm: 2450
+      nodes:
+        a: [0, 0]
+        b: [3640, 0]
+        c: [3640, 3640]
+        j: [2730, 6370]
+        k: [3640, 6370]
+        n: [2730, 7280]
+        o: [3640, 7280]
+        p: [0, -1000]
+        q: [3640, -1000]
+        core_e: [0, 3640]
+        core_d: [1820, 3640]
+        core_g: [1820, 5005]
+        core_f: [0, 5005]
+        core_i: [1820, 6370]
+        core_h: [0, 6370]
+        core_mm: [1820, 7280]
+        core_l: [0, 7280]
+      edges:
+      - id: w_ab
+        from: a
+        to: b
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_bc
+        from: b
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_dc
+        from: core_d
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: w_ea
+        from: core_e
+        to: a
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_mn
+        from: core_mm
+        to: n
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: v_nj
+        from: n
+        to: j
+        kind: virtual
+      - id: v_jk
+        from: j
+        to: k
+        kind: virtual
+      - id: w_no
+        from: n
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_ko
+        from: k
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_ck
+        from: c
+        to: k
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: r_pq
+        from: p
+        to: q
+        kind: railing
+        railing:
+          height_mm: 1100
+          type: parapet
+      - id: r_qb
+        from: q
+        to: b
+        kind: railing
+      - id: r_ap
+        from: a
+        to: p
+        kind: railing
+      - id: core_w_de
+        from: core_d
+        to: core_e
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_dg
+        from: core_d
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_fg
+        from: core_f
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_ef
+        from: core_e
+        to: core_f
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_fh
+        from: core_f
+        to: core_h
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_gi
+        from: core_g
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hi
+        from: core_h
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hl
+        from: core_h
+        to: core_l
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_im
+        from: core_i
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_lm
+        from: core_l
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 150
+      spaces:
+      - id: room
+        kind: western
+        name: 洋室
+        boundary:
+        - a
+        - b
+        - c
+        - core_d
+        - core_e
+        floor_finish: flooring
+      - id: kitchen
+        kind: k
+        name: キッチン
+        boundary:
+        - core_d
+        - c
+        - k
+        - j
+        - n
+        - core_mm
+        - core_i
+        - core_g
+        floor_finish: flooring
+      - id: genkan
+        kind: entrance
+        name: 玄関
+        boundary:
+        - j
+        - k
+        - o
+        - n
+        floor_offset_mm: -100
+        floor_finish: tile
+      - id: balcony
+        kind: balcony
+        name: バルコニー
+        boundary:
+        - p
+        - q
+        - b
+        - a
+        spec:
+          partition_board: true
+      - id: core_bath
+        kind: bathroom
+        name: 浴室
+        boundary:
+        - core_e
+        - core_d
+        - core_g
+        - core_f
+        ceiling:
+          height_mm: 2200
+      - id: core_wash
+        kind: washroom
+        name: 洗面所
+        boundary:
+        - core_f
+        - core_g
+        - core_i
+        - core_h
+        ceiling:
+          height_mm: 2200
+      - id: core_wc
+        kind: toilet
+        name: トイレ
+        boundary:
+        - core_h
+        - core_i
+        - core_mm
+        - core_l
+        ceiling:
+          height_mm: 2200
+      openings:
+      - id: win_s
+        edge: w_ab
+        kind: window
+        offset_mm: 300
+        width_mm: 3040
+        height_mm: 2000
+        window:
+          style: sliding
+          sill_mm: 0
+          glazing: double
+          accessories:
+          - screen
+      - id: door_k
+        edge: w_dc
+        kind: sliding_door
+        offset_mm: 300
+        width_mm: 1200
+        height_mm: 2000
+        sliding_door:
+          style: double
+          role: interior
+      - id: door_entr
+        edge: w_no
+        kind: door
+        offset_mm: 50
+        width_mm: 800
+        height_mm: 2000
+        door:
+          leaf: single
+          into: exterior
+          hinge: to
+          role: entrance
+      - id: core_fold_bath
+        edge: core_w_fg
+        kind: folding_door
+        offset_mm: 400
+        width_mm: 800
+        height_mm: 1900
+        folding_door:
+          into: core_bath
+          panels: 2
+      - id: core_door_wash
+        edge: core_w_gi
+        kind: door
+        offset_mm: 300
+        width_mm: 700
+        height_mm: 2000
+        door:
+          leaf: single
+          into: core_wash
+          hinge: from
+          role: interior
+      - id: core_door_wc
+        edge: core_w_im
+        kind: door
+        offset_mm: 100
+        width_mm: 650
+        height_mm: 2000
+        door:
+          leaf: single
+          into: kitchen
+          hinge: from
+          role: interior
+      fixtures:
+      - id: counter
+        kind: kitchen_counter
+        space: kitchen
+        center: [3340, 5000]
+        size:
+          width_mm: 1800
+          depth_mm: 600
+        front_deg: 180
+        spec:
+          layout: i
+          style: wall_facing
+      - id: hob
+        kind: cooktop
+        space: kitchen
+        center: [3340, 5450]
+        size:
+          width_mm: 450
+          depth_mm: 500
+        front_deg: 180
+        spec:
+          fuel: ih
+          burners: 2
+      - id: fridge
+        kind: refrigerator_space
+        space: kitchen
+        center: [2200, 6825]
+        size:
+          width_mm: 600
+          depth_mm: 650
+        front_deg: 0
+      - id: core_vanity
+        kind: vanity
+        space: core_wash
+        center: [300, 5687]
+        size:
+          width_mm: 750
+          depth_mm: 500
+        front_deg: 0
+      - id: core_washer
+        kind: washer_space
+        space: core_wash
+        center: [1350, 5687]
+        size:
+          width_mm: 640
+          depth_mm: 640
+        front_deg: 0
+        spec:
+          pan: true
+      - id: core_toilet
+        kind: toilet
+        space: core_wc
+        center: [350, 6825]
+        size:
+          width_mm: 400
+          depth_mm: 650
+        front_deg: 0
+        spec:
+          warm_water_washing: true
+      - id: core_ub_tub
+        kind: bathtub
+        space: core_bath
+        center: [910, 4040]
+        size:
+          width_mm: 1100
+          depth_mm: 700
+        front_deg: 90
+        spec:
+          reheating: true
+      equipment:
+      - id: board
+        type: distribution_board
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 450
+          height_mm: 1800
+        spec:
+          contract_ampere: 30
+          circuits:
+          - id: c1
+            number: 1
+            voltage: 100
+            ampere: 15
+            label: 照明・換気
+          - id: c2
+            number: 2
+            voltage: 100
+            ampere: 20
+            label: 洋室コンセント
+          - id: c3
+            number: 3
+            voltage: 100
+            ampere: 20
+            label: キッチン
+          - id: c4
+            number: 4
+            voltage: 100
+            ampere: 20
+            label: エアコン専用
+      - id: out_w1
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 900
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: out_w2
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2700
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: tv1
+        type: tv_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 1800
+          height_mm: 250
+        spec:
+          bands:
+          - terrestrial
+          - bs
+          - cs
+      - id: opt1
+        type: optical_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2150
+          height_mm: 250
+      - id: ac
+        type: aircon
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 910
+          height_mm: 2100
+        spec:
+          capacity_kw: 2.2
+          rated_room_jo: 6
+          voltage: 100
+          width_mm: 800
+      - id: out_ac
+        type: outlet
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 1550
+          height_mm: 2000
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: aircon
+      - id: light_w
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [1820, 1820]
+        spec:
+          kind: ceiling_socket
+      - id: sw_w
+        type: switch
+        controls:
+        - light_w
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3300
+          height_mm: 1200
+        spec:
+          ways: 1
+      - id: alarm_w
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [900, 2800]
+        spec:
+          sensor: smoke
+      - id: dl_k
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2730, 4800]
+        spec:
+          kind: downlight
+      - id: sw_k1
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 750
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: sw_k2
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3000
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: out_k
+        type: outlet
+        circuit: c3
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 1200
+          height_mm: 1100
+        spec:
+          gangs: 2
+          grounding: e
+          voltage: 100
+          purpose: kitchen
+      - id: intercom
+        type: intercom
+        circuit: c1
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 2550
+          height_mm: 1400
+        spec:
+          role: master
+          tv_monitor: true
+      - id: alarm_k
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2200, 4300]
+        spec:
+          sensor: heat
+      - id: out_bal
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ab
+          face: balcony
+          offset_mm: 3450
+          height_mm: 300
+        spec:
+          gangs: 1
+          grounding: e
+          waterproof: true
+          voltage: 100
+      - id: od_unit
+        type: outdoor_unit
+        mount:
+          kind: floor
+          space: balcony
+          at: [3000, -500]
+      - id: core_fan_wc
+        type: ventilation_fan
+        mount:
+          kind: ceiling
+          space: core_wc
+          at: [1300, 6825]
+      - id: core_out_wash
+        type: outlet
+        mount:
+          kind: wall
+          edge: core_w_fh
+          face: core_wash
+          offset_mm: 1000
+          height_mm: 1100
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: washer
+      - id: core_remote
+        type: water_heater_remote
+        mount:
+          kind: wall
+          edge: core_w_fg
+          face: core_bath
+          offset_mm: 1500
+          height_mm: 1100
+      - id: core_ub_dryer
+        type: bathroom_dryer
+        mount:
+          kind: ceiling
+          space: core_bath
+          at: [910, 4640]
+        spec:
+          heating: true
+      - id: out_w3
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: core_w_ef
+          face: core_bath
+          offset_mm: 700
+          height_mm: 1100
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+  - id: type_1k__corner_outlet__top_dryer
+    name: 1Kタイプ
+    equipment:
+    - id: vent24
+      type: ventilation_24h
+      mount:
+        kind: unit
+      circuit: c1
+    levels:
+    - id: lv
+      name: 室内
+      kind: storey
+      order: 0
+      default_ceiling_height_mm: 2450
+      nodes:
+        a: [0, 0]
+        b: [3640, 0]
+        c: [3640, 3640]
+        j: [2730, 6370]
+        k: [3640, 6370]
+        n: [2730, 7280]
+        o: [3640, 7280]
+        p: [0, -1000]
+        q: [3640, -1000]
+        core_e: [0, 3640]
+        core_d: [1820, 3640]
+        core_g: [1820, 5005]
+        core_f: [0, 5005]
+        core_i: [1820, 6370]
+        core_h: [0, 6370]
+        core_mm: [1820, 7280]
+        core_l: [0, 7280]
+      edges:
+      - id: w_ab
+        from: a
+        to: b
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_bc
+        from: b
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_dc
+        from: core_d
+        to: c
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: w_ea
+        from: core_e
+        to: a
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_mn
+        from: core_mm
+        to: n
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: v_nj
+        from: n
+        to: j
+        kind: virtual
+      - id: v_jk
+        from: j
+        to: k
+        kind: virtual
+      - id: w_no
+        from: n
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 150
+      - id: w_ko
+        from: k
+        to: o
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: w_ck
+        from: c
+        to: k
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: r_pq
+        from: p
+        to: q
+        kind: railing
+        railing:
+          height_mm: 1100
+          type: parapet
+      - id: r_qb
+        from: q
+        to: b
+        kind: railing
+      - id: r_ap
+        from: a
+        to: p
+        kind: railing
+      - id: core_w_de
+        from: core_d
+        to: core_e
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_dg
+        from: core_d
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_fg
+        from: core_f
+        to: core_g
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_ef
+        from: core_e
+        to: core_f
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_fh
+        from: core_f
+        to: core_h
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_gi
+        from: core_g
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hi
+        from: core_h
+        to: core_i
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_hl
+        from: core_h
+        to: core_l
+        kind: wall
+        wall:
+          thickness_mm: 180
+      - id: core_w_im
+        from: core_i
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 100
+      - id: core_w_lm
+        from: core_l
+        to: core_mm
+        kind: wall
+        wall:
+          thickness_mm: 150
+      spaces:
+      - id: room
+        kind: western
+        name: 洋室
+        boundary:
+        - a
+        - b
+        - c
+        - core_d
+        - core_e
+        floor_finish: flooring
+      - id: kitchen
+        kind: k
+        name: キッチン
+        boundary:
+        - core_d
+        - c
+        - k
+        - j
+        - n
+        - core_mm
+        - core_i
+        - core_g
+        floor_finish: flooring
+      - id: genkan
+        kind: entrance
+        name: 玄関
+        boundary:
+        - j
+        - k
+        - o
+        - n
+        floor_offset_mm: -100
+        floor_finish: tile
+      - id: balcony
+        kind: balcony
+        name: バルコニー
+        boundary:
+        - p
+        - q
+        - b
+        - a
+        spec:
+          partition_board: true
+      - id: core_bath
+        kind: bathroom
+        name: 浴室
+        boundary:
+        - core_e
+        - core_d
+        - core_g
+        - core_f
+        ceiling:
+          height_mm: 2200
+      - id: core_wash
+        kind: washroom
+        name: 洗面所
+        boundary:
+        - core_f
+        - core_g
+        - core_i
+        - core_h
+        ceiling:
+          height_mm: 2200
+      - id: core_wc
+        kind: toilet
+        name: トイレ
+        boundary:
+        - core_h
+        - core_i
+        - core_mm
+        - core_l
+        ceiling:
+          height_mm: 2200
+      openings:
+      - id: win_s
+        edge: w_ab
+        kind: window
+        offset_mm: 300
+        width_mm: 3040
+        height_mm: 2000
+        window:
+          style: sliding
+          sill_mm: 0
+          glazing: double
+          accessories:
+          - screen
+      - id: door_k
+        edge: w_dc
+        kind: sliding_door
+        offset_mm: 300
+        width_mm: 1200
+        height_mm: 2000
+        sliding_door:
+          style: double
+          role: interior
+      - id: door_entr
+        edge: w_no
+        kind: door
+        offset_mm: 50
+        width_mm: 800
+        height_mm: 2000
+        door:
+          leaf: single
+          into: exterior
+          hinge: to
+          role: entrance
+      - id: core_fold_bath
+        edge: core_w_fg
+        kind: folding_door
+        offset_mm: 400
+        width_mm: 800
+        height_mm: 1900
+        folding_door:
+          into: core_bath
+          panels: 2
+      - id: core_door_wash
+        edge: core_w_gi
+        kind: door
+        offset_mm: 300
+        width_mm: 700
+        height_mm: 2000
+        door:
+          leaf: single
+          into: core_wash
+          hinge: from
+          role: interior
+      - id: core_door_wc
+        edge: core_w_im
+        kind: door
+        offset_mm: 100
+        width_mm: 650
+        height_mm: 2000
+        door:
+          leaf: single
+          into: kitchen
+          hinge: from
+          role: interior
+      fixtures:
+      - id: counter
+        kind: kitchen_counter
+        space: kitchen
+        center: [3340, 5000]
+        size:
+          width_mm: 1800
+          depth_mm: 600
+        front_deg: 180
+        spec:
+          layout: i
+          style: wall_facing
+      - id: hob
+        kind: cooktop
+        space: kitchen
+        center: [3340, 5450]
+        size:
+          width_mm: 450
+          depth_mm: 500
+        front_deg: 180
+        spec:
+          fuel: ih
+          burners: 2
+      - id: fridge
+        kind: refrigerator_space
+        space: kitchen
+        center: [2200, 6825]
+        size:
+          width_mm: 600
+          depth_mm: 650
+        front_deg: 0
+      - id: core_vanity
+        kind: vanity
+        space: core_wash
+        center: [300, 5687]
+        size:
+          width_mm: 750
+          depth_mm: 500
+        front_deg: 0
+      - id: core_washer
+        kind: washer_space
+        space: core_wash
+        center: [1350, 5687]
+        size:
+          width_mm: 640
+          depth_mm: 640
+        front_deg: 0
+        spec:
+          pan: true
+      - id: core_toilet
+        kind: toilet
+        space: core_wc
+        center: [350, 6825]
+        size:
+          width_mm: 400
+          depth_mm: 650
+        front_deg: 0
+        spec:
+          warm_water_washing: true
+      - id: core_ub_tub
+        kind: bathtub
+        space: core_bath
+        center: [910, 4040]
+        size:
+          width_mm: 1100
+          depth_mm: 700
+        front_deg: 90
+        spec:
+          reheating: true
+      equipment:
+      - id: board
+        type: distribution_board
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 450
+          height_mm: 1800
+        spec:
+          contract_ampere: 30
+          circuits:
+          - id: c1
+            number: 1
+            voltage: 100
+            ampere: 15
+            label: 照明・換気
+          - id: c2
+            number: 2
+            voltage: 100
+            ampere: 20
+            label: 洋室コンセント
+          - id: c3
+            number: 3
+            voltage: 100
+            ampere: 20
+            label: キッチン
+          - id: c4
+            number: 4
+            voltage: 100
+            ampere: 20
+            label: エアコン専用
+      - id: out_w1
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 900
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: out_w2
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2700
+          height_mm: 250
+        spec:
+          gangs: 2
+          grounding: none
+          voltage: 100
+      - id: tv1
+        type: tv_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 1800
+          height_mm: 250
+        spec:
+          bands:
+          - terrestrial
+          - bs
+          - cs
+      - id: opt1
+        type: optical_outlet
+        mount:
+          kind: wall
+          edge: w_ea
+          face: room
+          offset_mm: 2150
+          height_mm: 250
+      - id: ac
+        type: aircon
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 910
+          height_mm: 2100
+        spec:
+          capacity_kw: 2.2
+          rated_room_jo: 6
+          voltage: 100
+          width_mm: 800
+      - id: out_ac
+        type: outlet
+        circuit: c4
+        mount:
+          kind: wall
+          edge: core_w_de
+          face: room
+          offset_mm: 1550
+          height_mm: 2000
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: aircon
+      - id: light_w
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [1820, 1820]
+        spec:
+          kind: ceiling_socket
+      - id: sw_w
+        type: switch
+        controls:
+        - light_w
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3300
+          height_mm: 1200
+        spec:
+          ways: 1
+      - id: alarm_w
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: room
+          at: [900, 2800]
+        spec:
+          sensor: smoke
+      - id: dl_k
+        type: light
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2730, 4800]
+        spec:
+          kind: downlight
+      - id: sw_k1
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_ko
+          face: genkan
+          offset_mm: 750
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: sw_k2
+        type: switch
+        controls:
+        - dl_k
+        group: g_hall
+        mount:
+          kind: wall
+          edge: w_bc
+          face: room
+          offset_mm: 3000
+          height_mm: 1200
+        spec:
+          ways: 3
+      - id: out_k
+        type: outlet
+        circuit: c3
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 1200
+          height_mm: 1100
+        spec:
+          gangs: 2
+          grounding: e
+          voltage: 100
+          purpose: kitchen
+      - id: intercom
+        type: intercom
+        circuit: c1
+        mount:
+          kind: wall
+          edge: w_ck
+          face: kitchen
+          offset_mm: 2550
+          height_mm: 1400
+        spec:
+          role: master
+          tv_monitor: true
+      - id: alarm_k
+        type: fire_alarm
+        circuit: c1
+        mount:
+          kind: ceiling
+          space: kitchen
+          at: [2200, 4300]
+        spec:
+          sensor: heat
+      - id: out_bal
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: w_ab
+          face: balcony
+          offset_mm: 3450
+          height_mm: 300
+        spec:
+          gangs: 1
+          grounding: e
+          waterproof: true
+          voltage: 100
+      - id: od_unit
+        type: outdoor_unit
+        mount:
+          kind: floor
+          space: balcony
+          at: [3000, -500]
+      - id: core_fan_wc
+        type: ventilation_fan
+        mount:
+          kind: ceiling
+          space: core_wc
+          at: [1300, 6825]
+      - id: core_out_wash
+        type: outlet
+        mount:
+          kind: wall
+          edge: core_w_fh
+          face: core_wash
+          offset_mm: 1000
+          height_mm: 1100
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+          purpose: washer
+      - id: core_remote
+        type: water_heater_remote
+        mount:
+          kind: wall
+          edge: core_w_fg
+          face: core_bath
+          offset_mm: 1500
+          height_mm: 1100
+      - id: core_ub_dryer
+        type: bathroom_dryer
+        mount:
+          kind: ceiling
+          space: core_bath
+          at: [910, 4640]
+        spec:
+          heating: true
+      - id: out_w3
+        type: outlet
+        circuit: c2
+        mount:
+          kind: wall
+          edge: core_w_ef
+          face: core_bath
+          offset_mm: 700
+          height_mm: 1100
+        spec:
+          gangs: 1
+          grounding: e
+          voltage: 100
+      - id: dry1
+        type: drying_rack
+        mount:
+          kind: ceiling
+          space: room
+          at: [1820, 600]
+        spec:
+          kind: ceiling_pole
+  units:
+  - id: u201
+    room_number: '201'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u202
+    room_number: '202'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u203
+    room_number: '203'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u204
+    room_number: '204'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u205
+    room_number: '205'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u206
+    room_number: '206'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u207
+    room_number: '207'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u208
+    room_number: '208'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u209
+    room_number: '209'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u210
+    room_number: '210'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf2
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u301
+    room_number: '301'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u302
+    room_number: '302'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u303
+    room_number: '303'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u304
+    room_number: '304'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u305
+    room_number: '305'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u306
+    room_number: '306'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u307
+    room_number: '307'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u308
+    room_number: '308'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u309
+    room_number: '309'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u310
+    room_number: '310'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf3
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u401
+    room_number: '401'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u402
+    room_number: '402'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u403
+    room_number: '403'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u404
+    room_number: '404'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u405
+    room_number: '405'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u406
+    room_number: '406'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u407
+    room_number: '407'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u408
+    room_number: '408'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u409
+    room_number: '409'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u410
+    room_number: '410'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf4
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u501
+    room_number: '501'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u502
+    room_number: '502'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u503
+    room_number: '503'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u504
+    room_number: '504'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u505
+    room_number: '505'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u506
+    room_number: '506'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u507
+    room_number: '507'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u508
+    room_number: '508'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u509
+    room_number: '509'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u510
+    room_number: '510'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf5
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u601
+    room_number: '601'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u602
+    room_number: '602'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u603
+    room_number: '603'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u604
+    room_number: '604'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u605
+    room_number: '605'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u606
+    room_number: '606'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u607
+    room_number: '607'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u608
+    room_number: '608'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u609
+    room_number: '609'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u610
+    room_number: '610'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf6
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u701
+    room_number: '701'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u702
+    room_number: '702'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u703
+    room_number: '703'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u704
+    room_number: '704'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u705
+    room_number: '705'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u706
+    room_number: '706'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u707
+    room_number: '707'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u708
+    room_number: '708'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u709
+    room_number: '709'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u710
+    room_number: '710'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf7
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u801
+    room_number: '801'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u802
+    room_number: '802'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u803
+    room_number: '803'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u804
+    room_number: '804'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u805
+    room_number: '805'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u806
+    room_number: '806'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u807
+    room_number: '807'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u808
+    room_number: '808'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u809
+    room_number: '809'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u810
+    room_number: '810'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf8
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u901
+    room_number: '901'
+    type: type_1k__corner_outlet
+    mirror: false
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u902
+    room_number: '902'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u903
+    room_number: '903'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u904
+    room_number: '904'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u905
+    room_number: '905'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u906
+    room_number: '906'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u907
+    room_number: '907'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u908
+    room_number: '908'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u909
+    room_number: '909'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u910
+    room_number: '910'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf9
+      rotation_deg: 0
+      origin: [36400, 0]
+  - id: u1001
+    room_number: '1001'
+    type: type_1k__corner_outlet__top_dryer
+    mirror: false
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [0, 0]
+  - id: u1002
+    room_number: '1002'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u1003
+    room_number: '1003'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [7280, 0]
+  - id: u1004
+    room_number: '1004'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u1005
+    room_number: '1005'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [14560, 0]
+  - id: u1006
+    room_number: '1006'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u1007
+    room_number: '1007'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [21840, 0]
+  - id: u1008
+    room_number: '1008'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u1009
+    room_number: '1009'
+    type: type_1k
+    mirror: false
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [29120, 0]
+  - id: u1010
+    room_number: '1010'
+    type: type_1k
+    mirror: true
+    placement:
+      floor: bf10
+      rotation_deg: 0
+      origin: [36400, 0]
+listing:
+  title: パークテラス南台 503
+  target:
+    kind: unit
+    ref: u503
+  transaction: rent
+  rent:
+    rent_yen: 89000
+    management_fee_yen: 8000
+    deposit:
+      months: 1
+    key_money:
+      months: 1
+    contract:
+      kind: ordinary
+      term_months: 24
+    available:
+      kind: immediate
+  address:
+    prefecture: 神奈川県
+    municipality: 横浜市港北区
+  access:
+  - line: 東急東横線
+    station: 日吉
+    walk_min: 8
+provenance:
+  evaluator:
+    name: madori-reference-evaluator
+    version: '0.1'
+  source_sha256: c2efa8c0c277bf1d05c2e02f8b2368851c002d329f5250751c71f6ed96124367
+  params:
+    as_of: '2026-12-14'
+    corridor: 1500
+    m: 910
+    d: 7280
+    kitchen: ih
+    per_floor: 10
+    storey_height: 2900
+    top: 10
+    w: 3640
+  imports:
+    mx: a15c71db556559353433e64528d28a9f1bd13733b61e58a32a12f796fcedfe37
+  rules_applied:
+    corner_outlet:
+    - u201
+    - u301
+    - u401
+    - u501
+    - u601
+    - u701
+    - u801
+    - u901
+    - u1001
+    top_dryer:
+    - u1001

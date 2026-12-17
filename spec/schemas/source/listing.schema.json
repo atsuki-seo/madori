@@ -1,0 +1,1326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/source/listing.schema.json",
+  "title": "madori 1.0 記述(補完用) / listing",
+  "$defs": {
+    "amount": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "金額(円)"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "yen"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "months": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "multipleOf": 0.5,
+                  "description": "賃料の何か月分か(0.5刻み)"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "months"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "円か、賃料の何か月分か。どちらか一方"
+    },
+    "availability": {
+      "description": "入居・引渡しの時期",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "immediate"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "negotiable"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "date"
+            },
+            "date": {
+              "$ref": "core.schema.json#/$defs/date",
+              "description": "日付"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "kind",
+            "date"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "month"
+            },
+            "year_month": {
+              "$ref": "core.schema.json#/$defs/year_month",
+              "description": "年月"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "kind",
+            "year_month"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "listing": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}]*$",
+              "description": "表示用の自由記述。計算には使わない"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "string",
+              "pattern": "[{]",
+              "description": "テンプレート"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "unit",
+                    "building"
+                  ],
+                  "enumDescriptions": [
+                    "住戸",
+                    "建物"
+                  ],
+                  "x-labels-ja": {
+                    "unit": "住戸",
+                    "building": "建物"
+                  },
+                  "description": "種類"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "ref": {
+              "$ref": "core.schema.json#/$defs/id",
+              "description": "対象の住戸または建物のid"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "additionalProperties": false,
+          "description": "取引の対象(住戸か建物)"
+        },
+        "transaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "rent",
+                "sale"
+              ],
+              "enumDescriptions": [
+                "賃貸",
+                "売買"
+              ],
+              "x-labels-ja": {
+                "rent": "賃貸",
+                "sale": "売買"
+              },
+              "description": "賃貸か売買か"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "string",
+              "pattern": "[{]",
+              "description": "テンプレート"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "sale": {
+          "type": "object",
+          "properties": {
+            "price_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "価格(円)"
+            },
+            "price_tax": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "included",
+                    "excluded",
+                    "not_applicable"
+                  ],
+                  "enumDescriptions": [
+                    "税込",
+                    "税別",
+                    "非課税"
+                  ],
+                  "x-labels-ja": {
+                    "included": "税込",
+                    "excluded": "税別",
+                    "not_applicable": "非課税"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "condition": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "used"
+                  ],
+                  "enumDescriptions": [
+                    "新築",
+                    "中古"
+                  ],
+                  "x-labels-ja": {
+                    "new": "新築",
+                    "used": "中古"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "handover": {
+              "$ref": "listing.schema.json#/$defs/availability",
+              "description": "引渡し時期"
+            },
+            "management_fee_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "管理費(円/月)"
+            },
+            "repair_reserve_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "修繕積立金(円/月)"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "price_yen",
+            "condition"
+          ],
+          "additionalProperties": false,
+          "description": "売買の条件"
+        },
+        "rent": {
+          "type": "object",
+          "properties": {
+            "rent_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "賃料(円/月)"
+            },
+            "management_fee_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "管理費(円/月)"
+            },
+            "common_fee_yen": {
+              "$ref": "core.schema.json#/$defs/yen",
+              "description": "共益費(円/月)"
+            },
+            "deposit": {
+              "$ref": "listing.schema.json#/$defs/amount",
+              "description": "敷金"
+            },
+            "key_money": {
+              "$ref": "listing.schema.json#/$defs/amount",
+              "description": "礼金"
+            },
+            "renewal_fee": {
+              "$ref": "listing.schema.json#/$defs/amount",
+              "description": "更新料"
+            },
+            "contract": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "ordinary",
+                        "fixed_term"
+                      ],
+                      "enumDescriptions": [
+                        "普通借家",
+                        "定期借家"
+                      ],
+                      "x-labels-ja": {
+                        "ordinary": "普通借家",
+                        "fixed_term": "定期借家"
+                      },
+                      "description": "種類"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^=",
+                      "description": "式"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "[{]",
+                      "description": "テンプレート"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "cases"
+                      ],
+                      "properties": {
+                        "cases": {
+                          "type": "array"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "term_months": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "契約期間(か月)"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^=",
+                      "description": "式"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "cases"
+                      ],
+                      "properties": {
+                        "cases": {
+                          "type": "array"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "repeat": {
+                  "description": "繰り返し: {変数: \"a..b\"} または その配列"
+                },
+                "when": {
+                  "description": "条件(式)。偽ならこの要素を作らない"
+                }
+              },
+              "required": [
+                "kind",
+                "term_months"
+              ],
+              "additionalProperties": false,
+              "description": "契約形態と期間"
+            },
+            "available": {
+              "$ref": "listing.schema.json#/$defs/availability",
+              "description": "入居可能時期"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "rent_yen"
+          ],
+          "additionalProperties": false,
+          "description": "賃貸の条件"
+        },
+        "address": {
+          "type": "object",
+          "properties": {
+            "postal_code": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{3}-[0-9]{4}$",
+                  "description": "郵便番号"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "prefecture": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "北海道",
+                    "青森県",
+                    "岩手県",
+                    "宮城県",
+                    "秋田県",
+                    "山形県",
+                    "福島県",
+                    "茨城県",
+                    "栃木県",
+                    "群馬県",
+                    "埼玉県",
+                    "千葉県",
+                    "東京都",
+                    "神奈川県",
+                    "新潟県",
+                    "富山県",
+                    "石川県",
+                    "福井県",
+                    "山梨県",
+                    "長野県",
+                    "岐阜県",
+                    "静岡県",
+                    "愛知県",
+                    "三重県",
+                    "滋賀県",
+                    "京都府",
+                    "大阪府",
+                    "兵庫県",
+                    "奈良県",
+                    "和歌山県",
+                    "鳥取県",
+                    "島根県",
+                    "岡山県",
+                    "広島県",
+                    "山口県",
+                    "徳島県",
+                    "香川県",
+                    "愛媛県",
+                    "高知県",
+                    "福岡県",
+                    "佐賀県",
+                    "長崎県",
+                    "熊本県",
+                    "大分県",
+                    "宮崎県",
+                    "鹿児島県",
+                    "沖縄県"
+                  ],
+                  "description": "都道府県(JIS X 0401 の名前)"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "municipality": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^{}]*$",
+                  "description": "表示用の自由記述。計算には使わない"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "town": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^{}]*$",
+                  "description": "表示用の自由記述。計算には使わない"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "rest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^{}]*$",
+                  "description": "表示用の自由記述。計算には使わない"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "lg_code": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{6}$",
+                  "description": "全国地方公共団体コード(6桁)。外部データへのリンクで、計算には使わない"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "prefecture",
+            "municipality"
+          ],
+          "additionalProperties": false,
+          "description": "所在地"
+        },
+        "access": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "line": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^{}]*$",
+                    "description": "表示用の自由記述。計算には使わない"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "[{]",
+                    "description": "テンプレート"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "station": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^{}]*$",
+                    "description": "表示用の自由記述。計算には使わない"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "[{]",
+                    "description": "テンプレート"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "walk_min": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "徒歩(分)"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "bus": {
+                "type": "object",
+                "properties": {
+                  "ride_min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "バスの乗車時間(分)"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^=",
+                        "description": "式"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "cases"
+                        ],
+                        "properties": {
+                          "cases": {
+                            "type": "array"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "stop": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[^{}]*$",
+                        "description": "表示用の自由記述。計算には使わない"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^=",
+                        "description": "式"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "[{]",
+                        "description": "テンプレート"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "cases"
+                        ],
+                        "properties": {
+                          "cases": {
+                            "type": "array"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "repeat": {
+                    "description": "繰り返し: {変数: \"a..b\"} または その配列"
+                  },
+                  "when": {
+                    "description": "条件(式)。偽ならこの要素を作らない"
+                  }
+                },
+                "required": [
+                  "ride_min",
+                  "stop"
+                ],
+                "additionalProperties": false,
+                "description": "バスを使う場合"
+              },
+              "repeat": {
+                "description": "繰り返し: {変数: \"a..b\"} または その配列"
+              },
+              "when": {
+                "description": "条件(式)。偽ならこの要素を作らない"
+              }
+            },
+            "required": [
+              "station",
+              "walk_min"
+            ],
+            "additionalProperties": false
+          },
+          "description": "交通"
+        },
+        "conditions": {
+          "type": "object",
+          "properties": {
+            "pets": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "musical_instruments": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "office_use": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "roommates": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "children": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "elderly": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "allowed",
+                    "negotiable",
+                    "prohibited"
+                  ],
+                  "enumDescriptions": [
+                    "可",
+                    "相談",
+                    "不可"
+                  ],
+                  "x-labels-ja": {
+                    "allowed": "可",
+                    "negotiable": "相談",
+                    "prohibited": "不可"
+                  }
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "string",
+                  "pattern": "[{]",
+                  "description": "テンプレート"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "入居条件"
+        },
+        "remarks": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^{}]*$",
+                "description": "表示用の自由記述。計算には使わない"
+              },
+              {
+                "type": "string",
+                "pattern": "^=",
+                "description": "式"
+              },
+              {
+                "type": "string",
+                "pattern": "[{]",
+                "description": "テンプレート"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "cases"
+                ],
+                "properties": {
+                  "cases": {
+                    "type": "array"
+                  }
+                }
+              }
+            ]
+          },
+          "description": "備考(表示専用)"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        },
+        "repeat": {
+          "description": "繰り返し: {変数: \"a..b\"} または その配列"
+        },
+        "when": {
+          "description": "条件(式)。偽ならこの要素を作らない"
+        }
+      },
+      "required": [
+        "transaction",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "取引条件",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "transaction": {
+                "const": "rent"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "rent"
+            ],
+            "not": {
+              "required": [
+                "sale"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transaction": {
+                "const": "sale"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sale"
+            ],
+            "not": {
+              "required": [
+                "rent"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

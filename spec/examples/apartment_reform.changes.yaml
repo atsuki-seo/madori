@@ -1,0 +1,16 @@
+# 変更文書の例: アパートの 1K タイプを改修する(展開結果に対する差分)。
+# 適用すると examples/build/apartment.resolved.yaml になる。基準が書き換わっていれば SHA-256 が合わず適用されない。
+madori_changes: "1.0"
+base: {path: apartment.yaml, sha256: 6e87afff65c7f54ec7da155984e021891db3f3dd7efa961594e7ca6c6a7609fe}
+changes:
+  - {op: set, target: type_1k/room, path: floor_finish, value: tatami}           # 洋室の床を畳に
+  - {op: set, target: type_1k/room, path: kind, value: japanese}
+  - op: add                                                                       # 東の壁にコンセントを追加
+    parent: type_1k/lv
+    collection: equipment
+    value: {id: out_w3, type: outlet, mount: {kind: wall, edge: e_bc, face: room, offset_mm: 1500, height_mm: 250},
+            spec: {gangs: 2, grounding: e, voltage: 100}}
+  - {op: remove, target: type_1k/out_w2}                                         # 古いコンセントを撤去
+  - op: replace                                                                   # 天井照明をシーリングライトに取り替える(id は同じ)
+    target: type_1k/light_w
+    value: {id: light_w, type: light, circuit: c1, mount: {kind: ceiling, space: room, at: [1820, 1820]}, spec: {kind: ceiling_light}}

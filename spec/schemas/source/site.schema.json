@@ -1,0 +1,633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/source/site.schema.json",
+  "title": "madori 1.0 記述(補完用) / site",
+  "$defs": {
+    "site": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "registered_area_m2": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "登記面積(㎡)"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "boundary": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/point"
+          },
+          "minItems": 3,
+          "description": "敷地の形(敷地座標, mm)"
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 20,
+                  "maximum": 46,
+                  "description": "緯度(度)"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "lon": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 122,
+                  "maximum": 154,
+                  "description": "経度(度)"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^=",
+                  "description": "式"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "cases"
+                  ],
+                  "properties": {
+                    "cases": {
+                      "type": "array"
+                    }
+                  }
+                }
+              ]
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [
+            "lat",
+            "lon"
+          ],
+          "additionalProperties": false,
+          "description": "代表点の緯度経度(JGD2011, EPSG:6668, 度)"
+        },
+        "land_category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "residential",
+                "field",
+                "paddy",
+                "forest",
+                "miscellaneous",
+                "other"
+              ],
+              "enumDescriptions": [
+                "宅地",
+                "畑",
+                "田",
+                "山林",
+                "雑種地",
+                "その他"
+              ],
+              "x-labels-ja": {
+                "residential": "宅地",
+                "field": "畑",
+                "paddy": "田",
+                "forest": "山林",
+                "miscellaneous": "雑種地",
+                "other": "その他"
+              },
+              "description": "地目"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "string",
+              "pattern": "[{]",
+              "description": "テンプレート"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "rights": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ownership",
+                "leasehold_old",
+                "leasehold",
+                "fixed_term_leasehold"
+              ],
+              "enumDescriptions": [
+                "所有権",
+                "旧法借地権",
+                "普通借地権",
+                "定期借地権"
+              ],
+              "x-labels-ja": {
+                "ownership": "所有権",
+                "leasehold_old": "旧法借地権",
+                "leasehold": "普通借地権",
+                "fixed_term_leasehold": "定期借地権"
+              },
+              "description": "土地の権利"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "string",
+              "pattern": "[{]",
+              "description": "テンプレート"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "zoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "low_rise_1",
+                "low_rise_2",
+                "mid_high_1",
+                "mid_high_2",
+                "residential_1",
+                "residential_2",
+                "quasi_residential",
+                "rural_residential",
+                "neighborhood_commercial",
+                "commercial",
+                "quasi_industrial",
+                "industrial",
+                "exclusive_industrial",
+                "none"
+              ],
+              "enumDescriptions": [
+                "第一種低層住居専用地域",
+                "第二種低層住居専用地域",
+                "第一種中高層住居専用地域",
+                "第二種中高層住居専用地域",
+                "第一種住居地域",
+                "第二種住居地域",
+                "準住居地域",
+                "田園住居地域",
+                "近隣商業地域",
+                "商業地域",
+                "準工業地域",
+                "工業地域",
+                "工業専用地域",
+                "指定なし"
+              ],
+              "x-labels-ja": {
+                "low_rise_1": "第一種低層住居専用地域",
+                "low_rise_2": "第二種低層住居専用地域",
+                "mid_high_1": "第一種中高層住居専用地域",
+                "mid_high_2": "第二種中高層住居専用地域",
+                "residential_1": "第一種住居地域",
+                "residential_2": "第二種住居地域",
+                "quasi_residential": "準住居地域",
+                "rural_residential": "田園住居地域",
+                "neighborhood_commercial": "近隣商業地域",
+                "commercial": "商業地域",
+                "quasi_industrial": "準工業地域",
+                "industrial": "工業地域",
+                "exclusive_industrial": "工業専用地域",
+                "none": "指定なし"
+              },
+              "description": "用途地域"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "string",
+              "pattern": "[{]",
+              "description": "テンプレート"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "building_coverage_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "建ぺい率(%)"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "floor_area_ratio_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "description": "容積率(%)"
+            },
+            {
+              "type": "string",
+              "pattern": "^=",
+              "description": "式"
+            },
+            {
+              "type": "object",
+              "required": [
+                "cases"
+              ],
+              "properties": {
+                "cases": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "roads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "boundary_edge": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "boundary の i 番目の点から i+1 番目の点への辺"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "private",
+                      "designated",
+                      "article42_2"
+                    ],
+                    "enumDescriptions": [
+                      "公道",
+                      "私道",
+                      "位置指定道路",
+                      "2項道路"
+                    ],
+                    "x-labels-ja": {
+                      "public": "公道",
+                      "private": "私道",
+                      "designated": "位置指定道路",
+                      "article42_2": "2項道路"
+                    },
+                    "description": "種類"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "[{]",
+                    "description": "テンプレート"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "width_mm": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "幅(mm)"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "frontage_mm": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "接道の長さ(mm)"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "setback_required": {
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "セットバックが必要"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "repeat": {
+                "description": "繰り返し: {変数: \"a..b\"} または その配列"
+              },
+              "when": {
+                "description": "条件(式)。偽ならこの要素を作らない"
+              }
+            },
+            "required": [
+              "boundary_edge",
+              "kind",
+              "width_mm",
+              "frontage_mm"
+            ],
+            "additionalProperties": false
+          },
+          "description": "接道"
+        },
+        "parking": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "core.schema.json#/$defs/id",
+                "description": "識別子"
+              },
+              "spaces": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "空間"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "roofed": {
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "屋根付き"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^=",
+                    "description": "式"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "cases"
+                    ],
+                    "properties": {
+                      "cases": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              },
+              "boundary": {
+                "type": "array",
+                "items": {
+                  "$ref": "core.schema.json#/$defs/point"
+                },
+                "minItems": 3,
+                "description": "外周のノード(順に)"
+              },
+              "repeat": {
+                "description": "繰り返し: {変数: \"a..b\"} または その配列"
+              },
+              "when": {
+                "description": "条件(式)。偽ならこの要素を作らない"
+              }
+            },
+            "required": [
+              "id",
+              "spaces"
+            ],
+            "additionalProperties": false
+          },
+          "description": "駐車場"
+        },
+        "external_ids": {
+          "type": "object",
+          "properties": {
+            "fudosan_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "core.schema.json#/$defs/fudosan_id"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "筆ごとの不動産ID"
+            },
+            "repeat": {
+              "description": "繰り返し: {変数: \"a..b\"} または その配列"
+            },
+            "when": {
+              "description": "条件(式)。偽ならこの要素を作らない"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "外部の識別子(参照のみ)"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        },
+        "repeat": {
+          "description": "繰り返し: {変数: \"a..b\"} または その配列"
+        },
+        "when": {
+          "description": "条件(式)。偽ならこの要素を作らない"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "敷地"
+    }
+  }
+}

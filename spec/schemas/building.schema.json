@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/building.schema.json",
+  "title": "madori 1.0 / building — 建物・建物の階・間取りタイプ・住戸・屋根",
+  "$defs": {
+    "unit_type": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/level"
+          },
+          "minItems": 1,
+          "description": "レベル"
+        },
+        "equipment": {
+          "type": "array",
+          "items": {
+            "$ref": "equipment.schema.json#/$defs/equipment"
+          },
+          "description": "住戸全体の設備(mount: unit)"
+        },
+        "layouts": {
+          "type": "array",
+          "items": {
+            "$ref": "layout.schema.json#/$defs/layout"
+          },
+          "description": "家具配置の提案"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "levels"
+      ],
+      "additionalProperties": false,
+      "description": "間取りタイプ(形と設備)"
+    },
+    "placement": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "order 0 のレベルを置く建物の階のid"
+        },
+        "origin": {
+          "$ref": "core.schema.json#/$defs/point",
+          "description": "住戸の原点を置く、建物座標の点"
+        },
+        "rotation_deg": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "description": "反転の後に、反時計回りに回す角度"
+        }
+      },
+      "required": [
+        "floor",
+        "origin",
+        "rotation_deg"
+      ],
+      "additionalProperties": false,
+      "description": "建物の階への住戸の配置"
+    },
+    "unit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "room_number": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "部屋番号(表示用。例: 203)"
+        },
+        "type": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "間取りタイプのid"
+        },
+        "mirror": {
+          "type": "boolean",
+          "description": "true で間取りタイプを左右反転 (x→-x)"
+        },
+        "placement": {
+          "$ref": "building.schema.json#/$defs/placement",
+          "description": "配置"
+        },
+        "floor": {
+          "type": "integer",
+          "not": {
+            "const": 0
+          },
+          "description": "order 0 のレベルが何階か(地下は負数)。配置を書いた場合は書かない"
+        },
+        "north_deg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "反転後の住戸の図の +y を0°として時計回りに真北の方向。配置を書いた場合は書かない"
+        },
+        "corner": {
+          "type": "boolean",
+          "description": "角部屋。配置を書いた場合は書かない(計算で出す)"
+        },
+        "registered_area_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "登記面積(内法)"
+        },
+        "gas": {
+          "type": "string",
+          "enum": [
+            "city_gas",
+            "lp_gas",
+            "none"
+          ],
+          "enumDescriptions": [
+            "都市ガス",
+            "プロパンガス",
+            "なし(オール電化)"
+          ],
+          "x-labels-ja": {
+            "city_gas": "都市ガス",
+            "lp_gas": "プロパンガス",
+            "none": "なし(オール電化)"
+          },
+          "description": "ガスの種類"
+        },
+        "external_ids": {
+          "type": "object",
+          "properties": {
+            "fudosan_id": {
+              "$ref": "core.schema.json#/$defs/fudosan_id",
+              "description": "住戸の不動産ID"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "外部の識別子(参照のみ)"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "mirror"
+      ],
+      "additionalProperties": false,
+      "description": "住戸(間取りタイプの実体)",
+      "if": {
+        "required": [
+          "placement"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "floor"
+              ]
+            },
+            {
+              "required": [
+                "north_deg"
+              ]
+            },
+            {
+              "required": [
+                "corner"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "floor",
+          "north_deg"
+        ]
+      }
+    },
+    "building_floor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "number": {
+          "type": "integer",
+          "not": {
+            "const": 0
+          },
+          "description": "階数(地下は負数)"
+        },
+        "elevation_mm": {
+          "type": "integer",
+          "description": "建物の基準(±0)からこの階の床までの高さ"
+        },
+        "nodes": {
+          "$ref": "core.schema.json#/$defs/nodes",
+          "description": "ノード(id → 座標)"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/edge"
+          },
+          "description": "辺"
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/space"
+          },
+          "description": "空間"
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/opening"
+          },
+          "description": "共用部の開口"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "elevation_mm",
+        "nodes",
+        "edges",
+        "spaces"
+      ],
+      "additionalProperties": false,
+      "description": "建物の階。共用部と外形を建物座標で書く"
+    },
+    "roof": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "$ref": "core.schema.json#/$defs/nodes",
+          "description": "ノード(id → 座標)"
+        },
+        "planes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "core.schema.json#/$defs/id",
+                "description": "識別子"
+              },
+              "boundary": {
+                "$ref": "core.schema.json#/$defs/id_list",
+                "description": "外周のノード(順に)"
+              },
+              "heights": {
+                "$ref": "core.schema.json#/$defs/heights",
+                "description": "建物の基準(±0)からの高さ。境界のすべてのノード"
+              }
+            },
+            "required": [
+              "id",
+              "boundary",
+              "heights"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "description": "屋根面"
+        }
+      },
+      "required": [
+        "nodes",
+        "planes"
+      ],
+      "additionalProperties": false,
+      "description": "屋根面。建物座標(建物の階が無い一戸建ては住戸の座標)"
+    },
+    "building": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "mansion",
+            "apartment",
+            "detached",
+            "terraced",
+            "townhouse",
+            "other"
+          ],
+          "enumDescriptions": [
+            "マンション",
+            "アパート",
+            "一戸建て",
+            "テラスハウス",
+            "タウンハウス",
+            "その他"
+          ],
+          "x-labels-ja": {
+            "mansion": "マンション",
+            "apartment": "アパート",
+            "detached": "一戸建て",
+            "terraced": "テラスハウス",
+            "townhouse": "タウンハウス",
+            "other": "その他"
+          },
+          "description": "建物の種類"
+        },
+        "structure": {
+          "type": "string",
+          "enum": [
+            "rc",
+            "src",
+            "s",
+            "lgs",
+            "w",
+            "cb",
+            "other"
+          ],
+          "enumDescriptions": [
+            "鉄筋コンクリート造(RC)",
+            "鉄骨鉄筋コンクリート造(SRC)",
+            "鉄骨造(S)",
+            "軽量鉄骨造",
+            "木造",
+            "ブロック造",
+            "その他"
+          ],
+          "x-labels-ja": {
+            "rc": "鉄筋コンクリート造(RC)",
+            "src": "鉄骨鉄筋コンクリート造(SRC)",
+            "s": "鉄骨造(S)",
+            "lgs": "軽量鉄骨造",
+            "w": "木造",
+            "cb": "ブロック造",
+            "other": "その他"
+          },
+          "description": "構造"
+        },
+        "floors_above": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "地上階数"
+        },
+        "floors_below": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "地下階数"
+        },
+        "total_units": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "総戸数"
+        },
+        "built": {
+          "$ref": "core.schema.json#/$defs/year_month",
+          "description": "築年月"
+        },
+        "amenities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "auto_lock",
+              "delivery_box",
+              "elevator",
+              "bicycle_parking",
+              "motorcycle_parking",
+              "parking",
+              "garbage_station_24h",
+              "security_camera",
+              "internet_free",
+              "resident_manager"
+            ],
+            "enumDescriptions": [
+              "オートロック",
+              "宅配ボックス",
+              "エレベーター",
+              "駐輪場",
+              "バイク置場",
+              "駐車場",
+              "24時間ゴミ出し可",
+              "防犯カメラ",
+              "インターネット無料",
+              "管理人常駐"
+            ],
+            "x-labels-ja": {
+              "auto_lock": "オートロック",
+              "delivery_box": "宅配ボックス",
+              "elevator": "エレベーター",
+              "bicycle_parking": "駐輪場",
+              "motorcycle_parking": "バイク置場",
+              "parking": "駐車場",
+              "garbage_station_24h": "24時間ゴミ出し可",
+              "security_camera": "防犯カメラ",
+              "internet_free": "インターネット無料",
+              "resident_manager": "管理人常駐"
+            }
+          },
+          "uniqueItems": true,
+          "description": "共用設備"
+        },
+        "north_deg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "建物座標の +y を0°として時計回りに真北の方向。建物の階を書く場合は必須"
+        },
+        "placement": {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "$ref": "core.schema.json#/$defs/point",
+              "description": "敷地座標での建物の原点"
+            },
+            "rotation_deg": {
+              "enum": [
+                0,
+                90,
+                180,
+                270
+              ],
+              "description": "反時計回りの回転(0/90/180/270)"
+            }
+          },
+          "required": [
+            "origin",
+            "rotation_deg"
+          ],
+          "additionalProperties": false,
+          "description": "敷地座標での建物の位置"
+        },
+        "floors": {
+          "type": "array",
+          "items": {
+            "$ref": "building.schema.json#/$defs/building_floor"
+          },
+          "minItems": 1,
+          "description": "建物の階"
+        },
+        "roof": {
+          "$ref": "building.schema.json#/$defs/roof",
+          "description": "屋根"
+        },
+        "unit_types": {
+          "type": "array",
+          "items": {
+            "$ref": "building.schema.json#/$defs/unit_type"
+          },
+          "minItems": 1,
+          "description": "間取りタイプ"
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "$ref": "building.schema.json#/$defs/unit"
+          },
+          "minItems": 1,
+          "description": "住戸"
+        },
+        "external_ids": {
+          "type": "object",
+          "properties": {
+            "fudosan_id": {
+              "$ref": "core.schema.json#/$defs/fudosan_id",
+              "description": "建物の不動産ID"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "外部の識別子(参照のみ)"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "structure",
+        "floors_above",
+        "built",
+        "unit_types",
+        "units"
+      ],
+      "additionalProperties": false,
+      "description": "建物",
+      "if": {
+        "required": [
+          "floors"
+        ]
+      },
+      "then": {
+        "required": [
+          "north_deg"
+        ]
+      }
+    }
+  }
+}

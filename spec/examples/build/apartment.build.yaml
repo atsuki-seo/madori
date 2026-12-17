@@ -1,0 +1,684 @@
+# apartment.yaml のビルド結果（build.py が生成。手で編集しない）
+build:
+  generator:
+    name: madori-reference
+    version: '0.2'
+  ruleset:
+    id: jp-fair-display
+    version: '1.1'
+  source: apartment.yaml
+  madori: '1.0'
+units:
+- unit: u201
+  room_number: '201'
+  type: type_1k
+  mirror: false
+  layout:
+    habitable: 1
+    service: 0
+    kitchen:
+      type: K
+      declared: K
+      spaces: [kitchen]
+      jo: 3.5
+    code: 1K
+  area:
+    basis: wall_center
+    floor_area_mm2: 26499200
+    floor_area_m2: 26.4992
+    inner_floor_area_mm2: 23636300
+    tsubo: 8.01
+    outdoor_mm2: 3640000
+    excluded_mm2: 6624800
+    by_level:
+    - level: lv
+      kind: storey
+      floor_number: 2
+      elevation_mm: 0
+      area_mm2: 26499200
+    - level: lv_loft
+      kind: mezzanine
+      floor_number: null
+      elevation_mm: 2250
+      area_mm2: 0
+  floors:
+    storeys:
+    - level: lv
+      number: 2
+    top_floor: true
+  facing:
+    bearing_deg: 180.0
+    dir8: S
+    opening: win_s
+  corner:
+    value: true
+    source: derived
+    exposures:
+    - bearing_deg: 180
+      length_mm: 3640
+    - bearing_deg: 270
+      length_mm: 7280
+  beyond:
+  - edge: e_bc
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ea
+    level: lv
+    value: outdoor
+    source: derived
+  - edge: e_ef
+    level: lv
+    value: outdoor
+    source: derived
+  - edge: e_fh
+    level: lv
+    value: outdoor
+    source: derived
+  - edge: e_hl
+    level: lv
+    value: outdoor
+    source: derived
+  - edge: e_lm
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_mn
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_no
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_ko
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ck
+    level: lv
+    value: other_unit
+    source: derived
+  spaces:
+  - space: room
+    level: lv
+    kind: western
+    area_mm2: 13249600
+    area_m2: 13.2496
+    jo: 8.1
+    counted_in_floor_area: true
+    inner_area_mm2: 12161900
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 3600
+      max_mm: 3600
+  - space: bath
+    level: lv
+    kind: bathroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wash
+    level: lv
+    kind: washroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wc
+    level: lv
+    kind: toilet
+    area_mm2: 1656200
+    area_m2: 1.6562
+    jo: 1.0
+    counted_in_floor_area: true
+    inner_area_mm2: 1318800
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: kitchen
+    level: lv
+    kind: k
+    area_mm2: 5796700
+    area_m2: 5.7967
+    jo: 3.5
+    counted_in_floor_area: true
+    inner_area_mm2: 5220500
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: genkan
+    level: lv
+    kind: entrance
+    area_mm2: 828100
+    area_m2: 0.8281
+    jo: 0.5
+    counted_in_floor_area: true
+    inner_area_mm2: 684700
+    floor_offset_mm: -150
+    ceiling_height:
+      min_mm: 2550
+      max_mm: 2550
+  - space: balcony
+    level: lv
+    kind: balcony
+    area_mm2: 3640000
+    area_m2: 3.64
+    jo: 2.2
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height: null
+  - space: loft
+    level: lv_loft
+    kind: loft
+    area_mm2: 6624800
+    area_m2: 6.6248
+    jo: 4.0
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 1300
+      max_mm: 1300
+  connections:
+  - via: door_k
+    kind: sliding_door
+    between: [kitchen, room]
+  - via: fold_bath
+    kind: folding_door
+    between: [wash, bath]
+  - via: door_wash
+    kind: door
+    between: [wash, kitchen]
+  - via: door_wc
+    kind: door
+    between: [wc, kitchen]
+  - via: door_entr
+    kind: door
+    between: [exterior, genkan]
+  - via: e_nj
+    kind: virtual
+    between: [genkan, kitchen]
+  - via: e_jk
+    kind: virtual
+    between: [genkan, kitchen]
+  features:
+  - code: separate_bath_toilet
+  - code: loft
+  - code: reheating
+  - code: independent_vanity
+  - code: indoor_washer_space
+  - code: warm_water_toilet_seat
+  - code: ih_cooktop
+  - code: bs_cs
+  - code: optical_outlet
+  - code: tv_intercom
+  - code: ventilation_24h
+  - code: aircon
+    count: 1
+  - code: corner_unit
+  - code: top_floor
+  - code: bicycle_parking
+    source: building
+  - code: delivery_box
+    source: building
+  left_behind: []
+- unit: u202
+  room_number: '202'
+  type: type_1k
+  mirror: true
+  layout:
+    habitable: 1
+    service: 0
+    kitchen:
+      type: K
+      declared: K
+      spaces: [kitchen]
+      jo: 3.5
+    code: 1K
+  area:
+    basis: wall_center
+    floor_area_mm2: 26499200
+    floor_area_m2: 26.4992
+    inner_floor_area_mm2: 23636300
+    tsubo: 8.01
+    outdoor_mm2: 3640000
+    excluded_mm2: 6624800
+    by_level:
+    - level: lv
+      kind: storey
+      floor_number: 2
+      elevation_mm: 0
+      area_mm2: 26499200
+    - level: lv_loft
+      kind: mezzanine
+      floor_number: null
+      elevation_mm: 2250
+      area_mm2: 0
+  floors:
+    storeys:
+    - level: lv
+      number: 2
+    top_floor: true
+  facing:
+    bearing_deg: 180.0
+    dir8: S
+    opening: win_s
+  corner:
+    value: false
+    source: derived
+    exposures:
+    - bearing_deg: 180
+      length_mm: 3640
+  beyond:
+  - edge: e_bc
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ea
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ef
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_fh
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_hl
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_lm
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_mn
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_no
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_ko
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ck
+    level: lv
+    value: other_unit
+    source: derived
+  spaces:
+  - space: room
+    level: lv
+    kind: western
+    area_mm2: 13249600
+    area_m2: 13.2496
+    jo: 8.1
+    counted_in_floor_area: true
+    inner_area_mm2: 12161900
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 3600
+      max_mm: 3600
+  - space: bath
+    level: lv
+    kind: bathroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wash
+    level: lv
+    kind: washroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wc
+    level: lv
+    kind: toilet
+    area_mm2: 1656200
+    area_m2: 1.6562
+    jo: 1.0
+    counted_in_floor_area: true
+    inner_area_mm2: 1318800
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: kitchen
+    level: lv
+    kind: k
+    area_mm2: 5796700
+    area_m2: 5.7967
+    jo: 3.5
+    counted_in_floor_area: true
+    inner_area_mm2: 5220500
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: genkan
+    level: lv
+    kind: entrance
+    area_mm2: 828100
+    area_m2: 0.8281
+    jo: 0.5
+    counted_in_floor_area: true
+    inner_area_mm2: 684700
+    floor_offset_mm: -150
+    ceiling_height:
+      min_mm: 2550
+      max_mm: 2550
+  - space: balcony
+    level: lv
+    kind: balcony
+    area_mm2: 3640000
+    area_m2: 3.64
+    jo: 2.2
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height: null
+  - space: loft
+    level: lv_loft
+    kind: loft
+    area_mm2: 6624800
+    area_m2: 6.6248
+    jo: 4.0
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 1300
+      max_mm: 1300
+  connections:
+  - via: door_k
+    kind: sliding_door
+    between: [kitchen, room]
+  - via: fold_bath
+    kind: folding_door
+    between: [wash, bath]
+  - via: door_wash
+    kind: door
+    between: [wash, kitchen]
+  - via: door_wc
+    kind: door
+    between: [wc, kitchen]
+  - via: door_entr
+    kind: door
+    between: [exterior, genkan]
+  - via: e_nj
+    kind: virtual
+    between: [genkan, kitchen]
+  - via: e_jk
+    kind: virtual
+    between: [genkan, kitchen]
+  features:
+  - code: separate_bath_toilet
+  - code: loft
+  - code: reheating
+  - code: independent_vanity
+  - code: indoor_washer_space
+  - code: warm_water_toilet_seat
+  - code: ih_cooktop
+  - code: bs_cs
+  - code: optical_outlet
+  - code: tv_intercom
+  - code: ventilation_24h
+  - code: aircon
+    count: 1
+  - code: top_floor
+  - code: bicycle_parking
+    source: building
+  - code: delivery_box
+    source: building
+  left_behind: []
+- unit: u203
+  room_number: '203'
+  type: type_1k
+  mirror: false
+  layout:
+    habitable: 1
+    service: 0
+    kitchen:
+      type: K
+      declared: K
+      spaces: [kitchen]
+      jo: 3.5
+    code: 1K
+  area:
+    basis: wall_center
+    floor_area_mm2: 26499200
+    floor_area_m2: 26.4992
+    inner_floor_area_mm2: 23636300
+    tsubo: 8.01
+    outdoor_mm2: 3640000
+    excluded_mm2: 6624800
+    by_level:
+    - level: lv
+      kind: storey
+      floor_number: 2
+      elevation_mm: 0
+      area_mm2: 26499200
+    - level: lv_loft
+      kind: mezzanine
+      floor_number: null
+      elevation_mm: 2250
+      area_mm2: 0
+  floors:
+    storeys:
+    - level: lv
+      number: 2
+    top_floor: true
+  facing:
+    bearing_deg: 180.0
+    dir8: S
+    opening: win_s
+  corner:
+    value: false
+    source: derived
+    exposures:
+    - bearing_deg: 180
+      length_mm: 3640
+  beyond:
+  - edge: e_bc
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_ea
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_ef
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_fh
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_hl
+    level: lv
+    value: other_unit
+    source: derived
+  - edge: e_lm
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_mn
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_no
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_ko
+    level: lv
+    value: common_area
+    source: derived
+  - edge: e_ck
+    level: lv
+    value: common_area
+    source: derived
+  spaces:
+  - space: room
+    level: lv
+    kind: western
+    area_mm2: 13249600
+    area_m2: 13.2496
+    jo: 8.1
+    counted_in_floor_area: true
+    inner_area_mm2: 12161900
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 3600
+      max_mm: 3600
+  - space: bath
+    level: lv
+    kind: bathroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wash
+    level: lv
+    kind: washroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: 2125200
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: wc
+    level: lv
+    kind: toilet
+    area_mm2: 1656200
+    area_m2: 1.6562
+    jo: 1.0
+    counted_in_floor_area: true
+    inner_area_mm2: 1318800
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: kitchen
+    level: lv
+    kind: k
+    area_mm2: 5796700
+    area_m2: 5.7967
+    jo: 3.5
+    counted_in_floor_area: true
+    inner_area_mm2: 5220500
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: genkan
+    level: lv
+    kind: entrance
+    area_mm2: 828100
+    area_m2: 0.8281
+    jo: 0.5
+    counted_in_floor_area: true
+    inner_area_mm2: 684700
+    floor_offset_mm: -150
+    ceiling_height:
+      min_mm: 2550
+      max_mm: 2550
+  - space: balcony
+    level: lv
+    kind: balcony
+    area_mm2: 3640000
+    area_m2: 3.64
+    jo: 2.2
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height: null
+  - space: loft
+    level: lv_loft
+    kind: loft
+    area_mm2: 6624800
+    area_m2: 6.6248
+    jo: 4.0
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 1300
+      max_mm: 1300
+  connections:
+  - via: door_k
+    kind: sliding_door
+    between: [kitchen, room]
+  - via: fold_bath
+    kind: folding_door
+    between: [wash, bath]
+  - via: door_wash
+    kind: door
+    between: [wash, kitchen]
+  - via: door_wc
+    kind: door
+    between: [wc, kitchen]
+  - via: door_entr
+    kind: door
+    between: [exterior, genkan]
+  - via: e_nj
+    kind: virtual
+    between: [genkan, kitchen]
+  - via: e_jk
+    kind: virtual
+    between: [genkan, kitchen]
+  features:
+  - code: separate_bath_toilet
+  - code: loft
+  - code: reheating
+  - code: independent_vanity
+  - code: indoor_washer_space
+  - code: warm_water_toilet_seat
+  - code: ih_cooktop
+  - code: bs_cs
+  - code: optical_outlet
+  - code: tv_intercom
+  - code: ventilation_24h
+  - code: aircon
+    count: 1
+  - code: top_floor
+  - code: bicycle_parking
+    source: building
+  - code: delivery_box
+    source: building
+  left_behind: []
+issues: []

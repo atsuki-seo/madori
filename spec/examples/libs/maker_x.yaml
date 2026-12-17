@@ -1,0 +1,17 @@
+# 外部ライブラリの例: メーカーのユニットバス(部品だけを持つ)。ライブラリの部品は文書のパラメータを見ない。
+madori_library: "1.0"
+components:
+  unit_bath:
+    params:
+      space: {}                    # 置く浴室の id(必須)
+      size: {default: "1216"}      # 呼び寸法
+    fixtures:
+      - id: tub
+        kind: bathtub
+        space: "{space}"
+        center: [0, 0]
+        size: {width_mm: '=if(size == "1616", 1500, 1100)', depth_mm: 700}
+        front_deg: 90
+        spec: {reheating: true}
+    equipment:
+      - {id: dryer, type: bathroom_dryer, mount: {kind: ceiling, space: "{space}", at: [0, 600]}, spec: {heating: true}}

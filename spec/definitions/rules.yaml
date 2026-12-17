@@ -1,0 +1,101 @@
+# 規則の一覧(定義元)。規格書の規則表はここから生成し、ツールの実装・テストとの対応も検査する。
+# stage: evaluate(記述の評価) / schema(書式) / validate(展開結果の検証) / change(変更文書) / derive(導出の注記)
+# severity: error(不適合) / warning(適合だが確認が必要) / info(参考)
+- {code: EVL-01, stage: evaluate, severity: error, text: 式の構文が正しい}
+- {code: EVL-02, stage: evaluate, severity: error, text: 式やテンプレートで使う名前が定義されている}
+- {code: EVL-03, stage: evaluate, severity: error, text: 値の型が合っている（長さは整数、数は有限小数、条件は真偽値、テンプレートに入る値は整数か文字列）}
+- {code: EVL-04, stage: evaluate, severity: error, text: パラメータどうしの参照が循環していない}
+- {code: EVL-05, stage: evaluate, severity: error, text: cases には else があり、値が必ず決まる}
+- {code: EVL-06, stage: evaluate, severity: error, text: "繰り返しの範囲が整数で、展開する要素の数が上限（10万）以下"}
+- {code: EVL-07, stage: evaluate, severity: error, text: テンプレートの書き方が正しい（波括弧の対応、書式指定）}
+- {code: EVL-08, stage: evaluate, severity: error, text: 部品が存在し、パラメータが過不足なく、取り込みが循環していない}
+- {code: EVL-09, stage: evaluate, severity: error, text: 外部ライブラリが存在し、SHA-256 が一致する}
+- {code: EVL-10, stage: evaluate, severity: error, text: 規則が、自分の条件が読む値の計算に使われる種類の要素を追加しない}
+- {code: EVL-11, stage: evaluate, severity: error, text: 日付の関数を使うときは、パラメータ as_of（基準日）がある}
+- {code: EVL-12, stage: evaluate, severity: error, text: repeat・when・cases・include などの予約語を、決められた場所だけで使う}
+- {code: EVL-13, stage: evaluate, severity: error, text: 規則が追加する内容は、パラメータだけを参照する（住戸ごとの値を参照しない）}
+- {code: EVL-14, stage: evaluate, severity: error, text: 選択肢のあるパラメータの値が、選択肢のどれかである}
+- {code: EVL-15, stage: evaluate, severity: error, text: 規則の条件に、不明（null）の値を使わない}
+- {code: EVL-16, stage: evaluate, severity: error, text: 規則を適用する前の展開結果が、検証を通る}
+- {code: EVL-17, stage: evaluate, severity: error, text: 展開や部品の取り込みで作ったノードの id が重複しない}
+- {code: SCH-01, stage: schema, severity: error, text: 展開結果が JSON Schema に適合する（未定義の項目、語彙にない値、型違い、排他の項目、計算で出す値の入力を含む）}
+- {code: ID-01, stage: validate, severity: error, text: id がそのスコープの中で一意で、exterior ではない}
+- {code: REF-01, stage: validate, severity: error, text: 参照先が存在する}
+- {code: REF-02, stage: validate, severity: error, text: 参照先が正しい種類である}
+- {code: REF-03, stage: validate, severity: error, text: 辺・境界・屋根が使うノードが存在する}
+- {code: GEO-01, stage: validate, severity: error, text: 辺の長さが0でない}
+- {code: GEO-02, stage: validate, severity: error, text: 同じノードの組を結ぶ辺は1本だけ}
+- {code: GEO-03, stage: validate, severity: error, text: ノードが辺の途中に無い（T字の点では辺を分ける）}
+- {code: GEO-04, stage: validate, severity: error, text: 辺どうしがノード以外で交差・重複しない}
+- {code: GEO-05, stage: validate, severity: error, text: 空間の境界が辺でつながって閉じ、自己交差しない}
+- {code: GEO-06, stage: validate, severity: error, text: 1本の辺の同じ側に接する空間は1つだけ}
+- {code: GEO-07, stage: validate, severity: error, text: 空間どうしが重ならない}
+- {code: GEO-08, stage: validate, severity: warning, text: どの空間の境界でもない辺がある}
+- {code: ARC-01, stage: validate, severity: error, text: 円弧は半円まで（矢高の絶対値が弦の長さの半分以下）}
+- {code: EDG-01, stage: validate, severity: error, text: 仮想境界は両側に空間がある（建物の階では、片側が住戸で覆われていればよい）}
+- {code: EDG-02, stage: validate, severity: error, text: 両側に空間がある壁に beyond を書かない（片側に空間が無い壁で beyond が無い場合は警告）}
+- {code: EDG-03, stage: validate, severity: warning, text: 屋内・共用部の空間に接していない壁がある}
+- {code: EDG-04, stage: validate, severity: error, text: 住戸の屋内の空間に接する辺を手すりにしない}
+- {code: EDG-05, stage: validate, severity: error, text: 屋内と屋外（または共用部）の間を仮想境界にしない}
+- {code: EDG-06, stage: validate, severity: error, text: 穴の外周は壁にする}
+- {code: OPN-01, stage: validate, severity: error, text: 開口は壁の上にある}
+- {code: OPN-02, stage: validate, severity: error, text: 開口が辺の長さに収まる}
+- {code: OPN-03, stage: validate, severity: error, text: 同じ辺の開口どうしが重ならない}
+- {code: OPN-04, stage: validate, severity: error, text: 開く先が、その辺に接する空間（片側が無い場合は exterior）である}
+- {code: OPN-05, stage: validate, severity: error, text: 片開き・親子ドアには吊元があり、両開きドアには無い}
+- {code: OPN-06, stage: validate, severity: error, text: 開口の上端が、接する空間の天井を超えない}
+- {code: FIX-01, stage: validate, severity: error, text: 器具が自分の空間に収まる}
+- {code: FIX-02, stage: validate, severity: error, text: 位置を持つ器具を「なし」にしない}
+- {code: EQP-01, stage: validate, severity: error, text: 壁付きの設備は、壁の辺の上にあり、その辺に接する空間（または exterior）に面し、辺の長さに収まる}
+- {code: EQP-02, stage: validate, severity: error, text: 壁付きの設備が、開口の範囲（横位置と高さ）の中に無い（高さが不明で判定できない場合は警告）}
+- {code: EQP-03, stage: validate, severity: error, text: 天井・床の設備が、指定した空間の中にある}
+- {code: EQP-04, stage: validate, severity: error, text: 位置を持つ設備に数量を書かない}
+- {code: EQP-05, stage: validate, severity: error, text: 位置を持つ設備を「なし」にしない}
+- {code: EQP-06, stage: validate, severity: error, text: 住戸全体の設備は、間取りタイプの equipment にだけ書く}
+- {code: EQP-07, stage: validate, severity: error, text: 壁付きの設備の取付高さが、面する空間の天井を超えない}
+- {code: H3D-01, stage: validate, severity: error, text: 傾いた天井は、境界と穴のすべてのノードの高さを、それだけ持つ}
+- {code: H3D-02, stage: validate, severity: error, text: 傾いた天井の高さが1つの平面になる}
+- {code: H3D-03, stage: validate, severity: error, text: 天井が床より高い}
+- {code: MEZ-01, stage: validate, severity: error, text: 中間層に置けるのは、ロフト・小屋裏収納・吹き抜け・階段の上階側だけ}
+- {code: MEZ-02, stage: validate, severity: error, text: 一番下のレベルは階で、中間層には高さがある}
+- {code: MEZ-03, stage: validate, severity: error, text: 中間層の空間の真下にある空間の天井が、中間層の床以下}
+- {code: MEZ-04, stage: validate, severity: error, text: 吹き抜けの真下に、中間層の床より高い天井の空間がある}
+- {code: STR-01, stage: validate, severity: error, text: 階段は同じ間取りタイプの別のレベルに上がる}
+- {code: STR-02, stage: validate, severity: error, text: 階段の動線が階段の空間の中にある}
+- {code: STR-03, stage: validate, severity: error, text: 階段の上階側は、そのレベルに上がってくる階段を指す}
+- {code: UNT-01, stage: validate, severity: error, text: レベルの順番は0からの連番}
+- {code: UNT-02, stage: validate, severity: error, text: 部屋番号が建物の中で重複しない}
+- {code: UNT-03, stage: validate, severity: error, text: 配置しない住戸の階が、建物の階数の範囲に収まる}
+- {code: BLD-01, stage: validate, severity: error, text: 建物の階がある建物ではすべての住戸に配置があり、無い建物では配置が無い}
+- {code: BLD-02, stage: validate, severity: error, text: 配置した住戸の各階に対応する建物の階がある}
+- {code: BLD-03, stage: validate, severity: error, text: 住戸どうし、住戸と共用部が重ならない}
+- {code: BLD-04, stage: validate, severity: error, text: 建物の階がある文書では、計算で出す壁の先（beyond）を入力しない}
+- {code: BLD-05, stage: validate, severity: error, text: 建物の階がある文書では、階の高さを入力しない}
+- {code: BLD-06, stage: validate, severity: error, text: 共用部は建物の階に、住戸の空間は住戸のレベルに置く}
+- {code: BLD-07, stage: validate, severity: error, text: 建物の階の番号が重複しない}
+- {code: BLD-08, stage: validate, severity: error, text: 共用部の仮想境界の、空間の無い側が住戸で覆われている}
+- {code: BLD-09, stage: validate, severity: error, text: 総戸数が、書いた住戸の数以上}
+- {code: BLD-10, stage: validate, severity: error, text: 建物の階の番号が、地上階数・地下階数の範囲に収まる}
+- {code: ROOF-01, stage: validate, severity: error, text: 屋根面は、境界のすべてのノードの高さを持ち、1つの平面になる}
+- {code: ROOF-02, stage: validate, severity: error, text: 屋根面が自己交差せず、屋根面どうしが平面図上で重ならない}
+- {code: ROOF-03, stage: validate, severity: error, text: 建物の階が無い建物に屋根を書けるのは、住戸が1つのときだけ}
+- {code: ELE-01, stage: validate, severity: error, text: 回路が存在し、分電盤の中で回路番号が重複しない}
+- {code: ELE-02, stage: validate, severity: error, text: 設備の電圧が回路の電圧と合っている}
+- {code: ELE-03, stage: validate, severity: error, text: スイッチが操作するのは、同じ間取りタイプの照明・換気扇・コンセント}
+- {code: ELE-04, stage: validate, severity: error, text: 3路・4路スイッチは組に入り、組には3路がちょうど2つあり、操作対象が同じ}
+- {code: ELE-05, stage: validate, severity: error, text: 1つの設備を、別々のスイッチ（組）から操作しない}
+- {code: LAY-01, stage: validate, severity: error, text: 家具が、指定したレベルの空間に収まる}
+- {code: SITE-01, stage: validate, severity: error, text: 接道を書くには敷地の形があり、接道の辺の番号が敷地の辺の数より小さい}
+- {code: SITE-02, stage: validate, severity: error, text: 建物の敷地上の位置を書くには敷地がある}
+- {code: SITE-03, stage: validate, severity: error, text: 敷地の形が自己交差せず、駐車場が敷地に収まる}
+- {code: SITE-04, stage: validate, severity: error, text: 建物が敷地に収まる}
+- {code: EXT-01, stage: validate, severity: error, text: 同じ不動産IDを複数の要素に付けない}
+- {code: CHG-01, stage: change, severity: error, text: 変更の対象（要素・親・項目）が存在する}
+- {code: CHG-02, stage: change, severity: error, text: 変更文書の基準の SHA-256 が一致する}
+- {code: CHG-03, stage: change, severity: error, text: replace で要素の id を変えない}
+- {code: CHG-04, stage: change, severity: error, text: 変更を適用した結果が検証を通る}
+- {code: DRV-01, stage: derive, severity: info, text: 内法面積を計算できない空間がある（壁厚が不明など）}
+- {code: DRV-02, stage: derive, severity: warning, text: 居室が無く、間取り表記を作れない}
+- {code: DRV-03, stage: derive, severity: warning, text: DK・LDK の広さの目安に届かず、表記を格下げした}
+- {code: DRV-04, stage: derive, severity: info, text: 高さが不明な窓があり、採光の目安を判定できない}
+- {code: DRV-05, stage: derive, severity: warning, text: 居室の窓の面積が、床面積の 1/7 に届かない}

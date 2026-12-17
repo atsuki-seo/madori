@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/source/madori.schema.json",
+  "title": "madori 1.0 — 記述(エディタの補完用。規範ではない)",
+  "type": "object",
+  "properties": {
+    "madori": {
+      "const": "1.0",
+      "description": "規格の版"
+    },
+    "listing": {
+      "$ref": "listing.schema.json#/$defs/listing",
+      "description": "取引条件"
+    },
+    "site": {
+      "$ref": "site.schema.json#/$defs/site",
+      "description": "敷地"
+    },
+    "buildings": {
+      "type": "array",
+      "items": {
+        "$ref": "building.schema.json#/$defs/building"
+      },
+      "minItems": 1,
+      "description": "建物"
+    },
+    "provenance": {
+      "$ref": "core.schema.json#/$defs/provenance",
+      "description": "来歴(評価器が書く)"
+    },
+    "repeat": {
+      "description": "繰り返し: {変数: \"a..b\"} または その配列"
+    },
+    "when": {
+      "description": "条件(式)。偽ならこの要素を作らない"
+    },
+    "params": {
+      "type": "object",
+      "description": "パラメータ"
+    },
+    "components": {
+      "type": "object",
+      "description": "部品"
+    },
+    "imports": {
+      "type": "object",
+      "description": "外部ライブラリ"
+    },
+    "rules": {
+      "type": "array",
+      "description": "規則(導出した値による追加)"
+    }
+  },
+  "required": [
+    "madori",
+    "buildings"
+  ],
+  "additionalProperties": false
+}

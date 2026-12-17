@@ -1,0 +1,510 @@
+{
+  "building_kind": {
+    "mansion": "マンション",
+    "apartment": "アパート",
+    "detached": "一戸建て",
+    "terraced": "テラスハウス",
+    "townhouse": "タウンハウス",
+    "other": "その他"
+  },
+  "structure": {
+    "rc": "鉄筋コンクリート造(RC)",
+    "src": "鉄骨鉄筋コンクリート造(SRC)",
+    "s": "鉄骨造(S)",
+    "lgs": "軽量鉄骨造",
+    "w": "木造",
+    "cb": "ブロック造",
+    "other": "その他"
+  },
+  "amenity": {
+    "auto_lock": "オートロック",
+    "delivery_box": "宅配ボックス",
+    "elevator": "エレベーター",
+    "bicycle_parking": "駐輪場",
+    "motorcycle_parking": "バイク置場",
+    "parking": "駐車場",
+    "garbage_station_24h": "24時間ゴミ出し可",
+    "security_camera": "防犯カメラ",
+    "internet_free": "インターネット無料",
+    "resident_manager": "管理人常駐"
+  },
+  "space_kind": {
+    "western": "洋室",
+    "japanese": "和室",
+    "ldk": "LDK",
+    "ld": "LD",
+    "dk": "DK",
+    "l": "L",
+    "d": "D",
+    "k": "K",
+    "service_room": "納戸(S)",
+    "closet": "クローゼット(CL)",
+    "walk_in_closet": "ウォークインクローゼット(WIC)",
+    "shoe_closet": "シューズインクローゼット(SIC)",
+    "walk_through_closet": "ウォークスルークローゼット(WTC)",
+    "pantry": "パントリー",
+    "oshiire": "押入",
+    "storeroom": "物入",
+    "bathroom": "浴室",
+    "washroom": "洗面所",
+    "toilet": "トイレ",
+    "laundry": "ランドリールーム",
+    "entrance": "玄関",
+    "hallway": "廊下",
+    "hall": "ホール",
+    "stairs": "階段",
+    "stairwell": "階段(上階側)",
+    "loft": "ロフト",
+    "attic_storage": "小屋裏収納",
+    "void": "吹き抜け",
+    "pipe_space": "パイプスペース(PS)",
+    "meter_box": "メーターボックス(MB)",
+    "garage": "ビルトインガレージ",
+    "balcony": "バルコニー",
+    "roof_balcony": "ルーフバルコニー",
+    "inner_balcony": "インナーバルコニー",
+    "terrace": "テラス",
+    "private_garden": "専用庭",
+    "porch": "ポーチ",
+    "wood_deck": "ウッドデッキ",
+    "common_corridor": "共用廊下",
+    "common_hall": "エントランスホール",
+    "common_stairs": "共用階段",
+    "elevator": "エレベーター",
+    "common_other": "その他の共用部"
+  },
+  "space_group": {
+    "western": "habitable",
+    "japanese": "habitable",
+    "ldk": "kitchen",
+    "ld": "kitchen",
+    "dk": "kitchen",
+    "l": "kitchen",
+    "d": "kitchen",
+    "k": "kitchen",
+    "service_room": "service",
+    "closet": "storage",
+    "walk_in_closet": "storage",
+    "shoe_closet": "storage",
+    "walk_through_closet": "storage",
+    "pantry": "storage",
+    "oshiire": "storage",
+    "storeroom": "storage",
+    "bathroom": "wet",
+    "washroom": "wet",
+    "toilet": "wet",
+    "laundry": "wet",
+    "entrance": "circulation",
+    "hallway": "circulation",
+    "hall": "circulation",
+    "stairs": "circulation",
+    "stairwell": "circulation",
+    "loft": "special",
+    "attic_storage": "special",
+    "void": "special",
+    "pipe_space": "special",
+    "meter_box": "special",
+    "garage": "special",
+    "balcony": "outdoor",
+    "roof_balcony": "outdoor",
+    "inner_balcony": "outdoor",
+    "terrace": "outdoor",
+    "private_garden": "outdoor",
+    "porch": "outdoor",
+    "wood_deck": "outdoor",
+    "common_corridor": "common",
+    "common_hall": "common",
+    "common_stairs": "common",
+    "elevator": "common",
+    "common_other": "common"
+  },
+  "floor_finish": {
+    "flooring": "フローリング",
+    "tatami": "畳",
+    "cushion_floor": "クッションフロア",
+    "carpet": "カーペット",
+    "tile": "タイル",
+    "stone": "石",
+    "concrete": "土間コンクリート",
+    "other": "その他"
+  },
+  "edge_kind": {
+    "wall": "壁",
+    "railing": "手すり・腰壁(屋外)",
+    "virtual": "仮想境界(壁なし)"
+  },
+  "beyond": {
+    "outdoor": "屋外",
+    "common_area": "共用部",
+    "other_unit": "他住戸"
+  },
+  "opening_kind": {
+    "door": "開き戸",
+    "sliding_door": "引戸",
+    "folding_door": "折れ戸",
+    "window": "窓",
+    "passage": "開口(建具なし)"
+  },
+  "window_style": {
+    "sliding": "引違い窓",
+    "fixed": "FIX窓",
+    "casement": "すべり出し・開き窓",
+    "double_hung": "上げ下げ窓",
+    "bay": "出窓",
+    "skylight": "天窓",
+    "jalousie": "ルーバー窓"
+  },
+  "fixture_kind": {
+    "toilet": "便器",
+    "bathtub": "浴槽",
+    "vanity": "洗面化粧台",
+    "sink": "流し",
+    "cooktop": "コンロ",
+    "range_hood": "レンジフード",
+    "kitchen_counter": "キッチンカウンター",
+    "refrigerator_space": "冷蔵庫置場",
+    "washer_space": "洗濯機置場",
+    "shoe_cabinet": "下駄箱",
+    "built_in_shelf": "造作棚"
+  },
+  "layout_kind": {
+    "bed_single": "シングルベッド",
+    "bed_double": "ダブルベッド",
+    "sofa": "ソファ",
+    "dining_table": "ダイニングテーブル",
+    "desk": "机",
+    "chair": "椅子",
+    "tv_board": "テレビボード",
+    "wardrobe": "洋服ダンス",
+    "shelf": "棚",
+    "rug": "ラグ",
+    "other": "その他"
+  },
+  "status": {
+    "installed": "付帯",
+    "ready": "設置可(配線・下地のみ)",
+    "left_behind": "残置物",
+    "optional": "有償オプション",
+    "shared": "共用",
+    "absent": "なし"
+  },
+  "equipment_category": {
+    "electrical": "電気",
+    "lighting": "照明",
+    "telecom": "通信",
+    "hvac": "空調・暖房・換気",
+    "plumbing": "給湯・水回り・ガス",
+    "safety": "防災・防犯",
+    "other": "その他"
+  },
+  "mount": {
+    "wall": "壁付き",
+    "ceiling": "天井",
+    "floor": "床置き",
+    "space": "部屋(位置なし)",
+    "unit": "住戸全体"
+  },
+  "equipment": {
+    "outlet": {
+      "label": "コンセント",
+      "category": "electrical",
+      "mounts": [
+        "wall",
+        "floor",
+        "ceiling"
+      ]
+    },
+    "switch": {
+      "label": "スイッチ",
+      "category": "electrical",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "distribution_board": {
+      "label": "分電盤",
+      "category": "electrical",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "light": {
+      "label": "照明",
+      "category": "lighting",
+      "mounts": [
+        "ceiling",
+        "wall"
+      ]
+    },
+    "optical_outlet": {
+      "label": "光コンセント",
+      "category": "telecom",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "telephone_outlet": {
+      "label": "電話用アウトレット",
+      "category": "telecom",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "tv_outlet": {
+      "label": "テレビ端子",
+      "category": "telecom",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "lan_outlet": {
+      "label": "LANコンセント",
+      "category": "telecom",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "multimedia_outlet": {
+      "label": "マルチメディアコンセント",
+      "category": "telecom",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "aircon": {
+      "label": "エアコン",
+      "category": "hvac",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "aircon_sleeve": {
+      "label": "エアコン用スリーブ",
+      "category": "hvac",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "outdoor_unit": {
+      "label": "室外機置場",
+      "category": "hvac",
+      "mounts": [
+        "floor",
+        "wall"
+      ]
+    },
+    "ventilation_fan": {
+      "label": "換気扇",
+      "category": "hvac",
+      "mounts": [
+        "ceiling",
+        "wall"
+      ]
+    },
+    "ventilation_24h": {
+      "label": "24時間換気システム",
+      "category": "hvac",
+      "mounts": [
+        "unit"
+      ]
+    },
+    "air_inlet": {
+      "label": "給気口",
+      "category": "hvac",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "floor_heating": {
+      "label": "床暖房",
+      "category": "hvac",
+      "mounts": [
+        "space"
+      ]
+    },
+    "bathroom_dryer": {
+      "label": "浴室暖房乾燥機",
+      "category": "hvac",
+      "mounts": [
+        "ceiling"
+      ]
+    },
+    "heater": {
+      "label": "暖房機",
+      "category": "hvac",
+      "mounts": [
+        "wall",
+        "floor"
+      ]
+    },
+    "kerosene_tank": {
+      "label": "灯油タンク",
+      "category": "hvac",
+      "mounts": [
+        "floor"
+      ]
+    },
+    "water_heater": {
+      "label": "給湯器",
+      "category": "plumbing",
+      "mounts": [
+        "wall",
+        "floor"
+      ]
+    },
+    "water_heater_remote": {
+      "label": "給湯リモコン",
+      "category": "plumbing",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "dishwasher": {
+      "label": "食器洗乾燥機",
+      "category": "plumbing",
+      "mounts": [
+        "space"
+      ]
+    },
+    "water_purifier": {
+      "label": "浄水器",
+      "category": "plumbing",
+      "mounts": [
+        "space"
+      ]
+    },
+    "gas_outlet": {
+      "label": "ガス栓",
+      "category": "plumbing",
+      "mounts": [
+        "wall",
+        "floor"
+      ]
+    },
+    "faucet": {
+      "label": "水栓",
+      "category": "plumbing",
+      "mounts": [
+        "wall",
+        "floor"
+      ]
+    },
+    "fire_alarm": {
+      "label": "住宅用火災警報器",
+      "category": "safety",
+      "mounts": [
+        "ceiling",
+        "wall"
+      ]
+    },
+    "gas_alarm": {
+      "label": "ガス警報器",
+      "category": "safety",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "intercom": {
+      "label": "インターホン",
+      "category": "safety",
+      "mounts": [
+        "wall"
+      ]
+    },
+    "security_camera": {
+      "label": "防犯カメラ",
+      "category": "safety",
+      "mounts": [
+        "wall",
+        "ceiling"
+      ]
+    },
+    "evacuation_hatch": {
+      "label": "避難ハッチ",
+      "category": "safety",
+      "mounts": [
+        "floor"
+      ]
+    },
+    "drying_rack": {
+      "label": "物干し",
+      "category": "other",
+      "mounts": [
+        "ceiling",
+        "wall"
+      ]
+    }
+  },
+  "zoning": {
+    "low_rise_1": "第一種低層住居専用地域",
+    "low_rise_2": "第二種低層住居専用地域",
+    "mid_high_1": "第一種中高層住居専用地域",
+    "mid_high_2": "第二種中高層住居専用地域",
+    "residential_1": "第一種住居地域",
+    "residential_2": "第二種住居地域",
+    "quasi_residential": "準住居地域",
+    "rural_residential": "田園住居地域",
+    "neighborhood_commercial": "近隣商業地域",
+    "commercial": "商業地域",
+    "quasi_industrial": "準工業地域",
+    "industrial": "工業地域",
+    "exclusive_industrial": "工業専用地域",
+    "none": "指定なし"
+  },
+  "road_kind": {
+    "public": "公道",
+    "private": "私道",
+    "designated": "位置指定道路",
+    "article42_2": "2項道路"
+  },
+  "condition": {
+    "allowed": "可",
+    "negotiable": "相談",
+    "prohibited": "不可"
+  },
+  "feature": {
+    "separate_bath_toilet": "バス・トイレ別",
+    "independent_vanity": "独立洗面台",
+    "indoor_washer_space": "室内洗濯機置場",
+    "face_to_face_kitchen": "対面キッチン",
+    "ih_cooktop": "IHコンロ",
+    "reheating": "追焚機能",
+    "warm_water_toilet_seat": "温水洗浄便座",
+    "walk_in_closet": "ウォークインクローゼット",
+    "shoe_closet": "シューズインクローゼット",
+    "walk_through_closet": "ウォークスルークローゼット",
+    "pantry": "パントリー",
+    "loft": "ロフト",
+    "attic_storage": "小屋裏収納",
+    "floor_heating": "床暖房",
+    "bathroom_dryer": "浴室暖房乾燥機",
+    "dishwasher": "食器洗乾燥機",
+    "water_purifier": "浄水器",
+    "optical_outlet": "光コンセント",
+    "wired_lan": "有線LAN",
+    "ventilation_24h": "24時間換気",
+    "security_camera": "防犯カメラ",
+    "bs_cs": "BS・CS対応",
+    "catv": "CATV",
+    "tv_intercom": "TVモニター付インターホン",
+    "heater_ff": "FF式暖房機",
+    "heater_wood_stove": "薪ストーブ",
+    "heater_pellet_stove": "ペレットストーブ",
+    "heater_panel": "パネルヒーター",
+    "heater_storage": "蓄熱暖房機",
+    "eco_cute": "エコキュート",
+    "indoor_drying": "室内物干し",
+    "aircon": "エアコン",
+    "corner_unit": "角部屋",
+    "top_floor": "最上階",
+    "auto_lock": "オートロック",
+    "delivery_box": "宅配ボックス",
+    "elevator": "エレベーター",
+    "bicycle_parking": "駐輪場",
+    "motorcycle_parking": "バイク置場",
+    "parking": "駐車場",
+    "garbage_station_24h": "24時間ゴミ出し可",
+    "internet_free": "インターネット無料",
+    "resident_manager": "管理人常駐"
+  }
+}

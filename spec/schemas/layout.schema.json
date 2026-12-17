@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/layout.schema.json",
+  "title": "madori 1.0 / layout — 家具配置(提案)",
+  "$defs": {
+    "layout_item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bed_single",
+            "bed_double",
+            "sofa",
+            "dining_table",
+            "desk",
+            "chair",
+            "tv_board",
+            "wardrobe",
+            "shelf",
+            "rug",
+            "other"
+          ],
+          "enumDescriptions": [
+            "シングルベッド",
+            "ダブルベッド",
+            "ソファ",
+            "ダイニングテーブル",
+            "机",
+            "椅子",
+            "テレビボード",
+            "洋服ダンス",
+            "棚",
+            "ラグ",
+            "その他"
+          ],
+          "x-labels-ja": {
+            "bed_single": "シングルベッド",
+            "bed_double": "ダブルベッド",
+            "sofa": "ソファ",
+            "dining_table": "ダイニングテーブル",
+            "desk": "机",
+            "chair": "椅子",
+            "tv_board": "テレビボード",
+            "wardrobe": "洋服ダンス",
+            "shelf": "棚",
+            "rug": "ラグ",
+            "other": "その他"
+          },
+          "description": "種類"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "level": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "家具を置くレベルのid"
+        },
+        "space": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "家具を置く空間のid"
+        },
+        "center": {
+          "$ref": "core.schema.json#/$defs/point",
+          "description": "中心の座標"
+        },
+        "size": {
+          "type": "object",
+          "properties": {
+            "width_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "幅(mm)"
+            },
+            "depth_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "奥行(mm)"
+            }
+          },
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "additionalProperties": false,
+          "description": "幅は正面に平行、奥行は正面方向"
+        },
+        "front_deg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "description": "正面が向く方向。+x を0°として反時計回り"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "level",
+        "space",
+        "center",
+        "size",
+        "front_deg"
+      ],
+      "additionalProperties": false,
+      "description": "置く家具1つ"
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "layout.schema.json#/$defs/layout_item"
+          },
+          "minItems": 1,
+          "description": "家具"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "家具配置の提案。設備・特徴・面積の計算には使わない"
+    }
+  }
+}

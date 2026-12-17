@@ -1,0 +1,23 @@
+# 判定ルール: 日本の不動産広告の表示に合わせた導出値の計算パラメータ。
+# ビルド結果には、このファイルの id と version を必ず記録する。値を変えるときは version を上げる。
+id: jp-fair-display
+version: "1.1"
+basis:
+  - 不動産の表示に関する公正競争規約・同施行規則（畳数は1畳あたり1.62㎡以上で換算）
+  - DK・LDKの広さの目安（不動産公正取引協議会連合会の指導基準、2011年）
+params:
+  tatami_mm2: 1620000            # 1畳の面積(mm²)
+  jo_rounding: floor_tenths      # 畳数は小数第2位以下を切り捨て(整数演算: floor(面積mm² × 10 ÷ tatami_mm2) ÷ 10)
+  tsubo_per_m2_x10000: 3025      # 1㎡ = 0.3025坪。坪は小数第2位未満を切り捨て(整数演算: 面積mm² × 3025 ÷ 10^8 → 1/100坪)
+  bearing_rounding: half_up_tenths  # 方位角は 0.1° 単位に四捨五入。8方位は丸める前の値で決め、境界は時計回り側に含める
+  area_rounding: mm2_half_up     # 面積は mm² の整数に四捨五入してから使う
+  dk_min_jo_tenths: {single: 45, multi: 60}      # 居室1室 / 2室以上
+  ldk_min_jo_tenths: {single: 80, multi: 100}
+  habitable_kinds: [western, japanese]
+  service_kinds: [service_room]
+  kitchen_kinds: [ldk, ld, dk, l, d, k]
+  excluded_from_floor_area: [loft, attic_storage, void]
+  daylight_ratio: [1, 7]         # 居室の窓面積 ≥ 床面積 × 1/7(目安。正式な採光計算は補正係数を含むため警告のみ)
+  corner_min_exposure_mm: 1820   # 角部屋: 外気に面する壁が、向きの違う2方向にそれぞれこの長さ以上
+  corner_min_angle_deg: 60       #   2方向の向きの差
+  facing_source: widest_window_of_kitchen_group_else_largest_habitable

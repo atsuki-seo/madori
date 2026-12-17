@@ -1,0 +1,2184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/madori/1.0/core.schema.json",
+  "title": "madori 1.0 / core — 共通の型・平面の位相・開口・器具・高さ・来歴",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "識別子。ノードはそのノードの表の中で、間取りタイプと建物の階の中の要素はその中で、それ以外は文書全体で一意"
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "平面座標 [x, y]。mm の整数。x→右, y→上"
+    },
+    "nodes": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "core.schema.json#/$defs/point"
+      },
+      "minProperties": 3
+    },
+    "id_list": {
+      "type": "array",
+      "items": {
+        "$ref": "core.schema.json#/$defs/id"
+      },
+      "minItems": 3,
+      "uniqueItems": true
+    },
+    "year_month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "yen": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "金額(円, 整数)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "installed",
+        "ready",
+        "left_behind",
+        "optional",
+        "shared",
+        "absent"
+      ],
+      "enumDescriptions": [
+        "付帯",
+        "設置可(配線・下地のみ)",
+        "残置物",
+        "有償オプション",
+        "共用",
+        "なし"
+      ],
+      "x-labels-ja": {
+        "installed": "付帯",
+        "ready": "設置可(配線・下地のみ)",
+        "left_behind": "残置物",
+        "optional": "有償オプション",
+        "shared": "共用",
+        "absent": "なし"
+      },
+      "description": "状態。省略時は installed(付帯)",
+      "default": "installed"
+    },
+    "ext": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      },
+      "description": "拡張領域。キーはドメイン形式(例: com.example)。規格の計算には使わない"
+    },
+    "fudosan_id": {
+      "type": "string",
+      "pattern": "^[0-9]{13}-[0-9]{4}$",
+      "description": "不動産ID(国土交通省ガイドライン): 不動産番号13桁-特定コード4桁"
+    },
+    "heights": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "minProperties": 3,
+      "description": "ノードごとの高さ(mm)。すべての点が1つの平面上にあること"
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "from": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "始点のノード"
+        },
+        "to": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "終点のノード"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "wall",
+            "railing",
+            "virtual"
+          ],
+          "enumDescriptions": [
+            "壁",
+            "手すり・腰壁(屋外)",
+            "仮想境界(壁なし)"
+          ],
+          "x-labels-ja": {
+            "wall": "壁",
+            "railing": "手すり・腰壁(屋外)",
+            "virtual": "仮想境界(壁なし)"
+          },
+          "description": "辺の種類"
+        },
+        "arc": {
+          "type": "object",
+          "properties": {
+            "sagitta_mm": {
+              "type": "integer",
+              "not": {
+                "const": 0
+              },
+              "description": "矢高。from→to の左側にふくらむとき正。|矢高| は弦長の半分以下"
+            }
+          },
+          "required": [
+            "sagitta_mm"
+          ],
+          "additionalProperties": false,
+          "description": "円弧の辺"
+        },
+        "wall": {
+          "type": "object",
+          "properties": {
+            "thickness_mm": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "壁厚。0 は辺が仕上げ面そのもの(独立柱の外周など)"
+            },
+            "height_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "レベルの床から壁の上端まで。省略時は天井まで"
+            },
+            "load_bearing": {
+              "type": "boolean",
+              "description": "構造壁(撤去不可)"
+            },
+            "beyond": {
+              "type": "string",
+              "enum": [
+                "outdoor",
+                "common_area",
+                "other_unit"
+              ],
+              "enumDescriptions": [
+                "屋外",
+                "共用部",
+                "他住戸"
+              ],
+              "x-labels-ja": {
+                "outdoor": "屋外",
+                "common_area": "共用部",
+                "other_unit": "他住戸"
+              },
+              "description": "片側に空間が無いとき、その先にあるもの。建物の階を書いた場合は計算で出すので書かない"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "壁としての属性"
+        },
+        "railing": {
+          "type": "object",
+          "properties": {
+            "height_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "高さ(mm)"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "handrail",
+                "parapet"
+              ],
+              "enumDescriptions": [
+                "手すり",
+                "腰壁"
+              ],
+              "x-labels-ja": {
+                "handrail": "手すり",
+                "parapet": "腰壁"
+              },
+              "description": "種類"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "手すり・腰壁としての属性"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "ノード間の境界",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wall"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "wall"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "railing"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "railing"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ceiling": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "height_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "高さ(mm)"
+            }
+          },
+          "required": [
+            "height_mm"
+          ],
+          "additionalProperties": false,
+          "description": "水平な天井。レベルの床からの高さ"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "heights": {
+              "$ref": "core.schema.json#/$defs/heights",
+              "description": "ノードごとの高さ(mm)"
+            }
+          },
+          "required": [
+            "heights"
+          ],
+          "additionalProperties": false,
+          "description": "傾いた天井。境界のすべてのノードの高さ(レベルの床から)"
+        }
+      ],
+      "description": "省略時はレベルの既定値"
+    },
+    "space": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "western",
+            "japanese",
+            "ldk",
+            "ld",
+            "dk",
+            "l",
+            "d",
+            "k",
+            "service_room",
+            "closet",
+            "walk_in_closet",
+            "shoe_closet",
+            "walk_through_closet",
+            "pantry",
+            "oshiire",
+            "storeroom",
+            "bathroom",
+            "washroom",
+            "toilet",
+            "laundry",
+            "entrance",
+            "hallway",
+            "hall",
+            "stairs",
+            "stairwell",
+            "loft",
+            "attic_storage",
+            "void",
+            "pipe_space",
+            "meter_box",
+            "garage",
+            "balcony",
+            "roof_balcony",
+            "inner_balcony",
+            "terrace",
+            "private_garden",
+            "porch",
+            "wood_deck",
+            "common_corridor",
+            "common_hall",
+            "common_stairs",
+            "elevator",
+            "common_other"
+          ],
+          "enumDescriptions": [
+            "洋室",
+            "和室",
+            "LDK",
+            "LD",
+            "DK",
+            "L",
+            "D",
+            "K",
+            "納戸(S)",
+            "クローゼット(CL)",
+            "ウォークインクローゼット(WIC)",
+            "シューズインクローゼット(SIC)",
+            "ウォークスルークローゼット(WTC)",
+            "パントリー",
+            "押入",
+            "物入",
+            "浴室",
+            "洗面所",
+            "トイレ",
+            "ランドリールーム",
+            "玄関",
+            "廊下",
+            "ホール",
+            "階段",
+            "階段(上階側)",
+            "ロフト",
+            "小屋裏収納",
+            "吹き抜け",
+            "パイプスペース(PS)",
+            "メーターボックス(MB)",
+            "ビルトインガレージ",
+            "バルコニー",
+            "ルーフバルコニー",
+            "インナーバルコニー",
+            "テラス",
+            "専用庭",
+            "ポーチ",
+            "ウッドデッキ",
+            "共用廊下",
+            "エントランスホール",
+            "共用階段",
+            "エレベーター",
+            "その他の共用部"
+          ],
+          "x-labels-ja": {
+            "western": "洋室",
+            "japanese": "和室",
+            "ldk": "LDK",
+            "ld": "LD",
+            "dk": "DK",
+            "l": "L",
+            "d": "D",
+            "k": "K",
+            "service_room": "納戸(S)",
+            "closet": "クローゼット(CL)",
+            "walk_in_closet": "ウォークインクローゼット(WIC)",
+            "shoe_closet": "シューズインクローゼット(SIC)",
+            "walk_through_closet": "ウォークスルークローゼット(WTC)",
+            "pantry": "パントリー",
+            "oshiire": "押入",
+            "storeroom": "物入",
+            "bathroom": "浴室",
+            "washroom": "洗面所",
+            "toilet": "トイレ",
+            "laundry": "ランドリールーム",
+            "entrance": "玄関",
+            "hallway": "廊下",
+            "hall": "ホール",
+            "stairs": "階段",
+            "stairwell": "階段(上階側)",
+            "loft": "ロフト",
+            "attic_storage": "小屋裏収納",
+            "void": "吹き抜け",
+            "pipe_space": "パイプスペース(PS)",
+            "meter_box": "メーターボックス(MB)",
+            "garage": "ビルトインガレージ",
+            "balcony": "バルコニー",
+            "roof_balcony": "ルーフバルコニー",
+            "inner_balcony": "インナーバルコニー",
+            "terrace": "テラス",
+            "private_garden": "専用庭",
+            "porch": "ポーチ",
+            "wood_deck": "ウッドデッキ",
+            "common_corridor": "共用廊下",
+            "common_hall": "エントランスホール",
+            "common_stairs": "共用階段",
+            "elevator": "エレベーター",
+            "common_other": "その他の共用部"
+          },
+          "description": "空間の種類"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "boundary": {
+          "$ref": "core.schema.json#/$defs/id_list",
+          "description": "外周のノードを順に(閉じる点は書かない)"
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/id_list"
+          },
+          "description": "独立柱など、空間に含まれない穴"
+        },
+        "floor_offset_mm": {
+          "type": "integer",
+          "default": 0,
+          "description": "レベルの床からの床の高さのずれ(土間・スキップフロア)"
+        },
+        "floor_finish": {
+          "type": "string",
+          "enum": [
+            "flooring",
+            "tatami",
+            "cushion_floor",
+            "carpet",
+            "tile",
+            "stone",
+            "concrete",
+            "other"
+          ],
+          "enumDescriptions": [
+            "フローリング",
+            "畳",
+            "クッションフロア",
+            "カーペット",
+            "タイル",
+            "石",
+            "土間コンクリート",
+            "その他"
+          ],
+          "x-labels-ja": {
+            "flooring": "フローリング",
+            "tatami": "畳",
+            "cushion_floor": "クッションフロア",
+            "carpet": "カーペット",
+            "tile": "タイル",
+            "stone": "石",
+            "concrete": "土間コンクリート",
+            "other": "その他"
+          },
+          "description": "床の仕上げ"
+        },
+        "ceiling": {
+          "$ref": "core.schema.json#/$defs/ceiling",
+          "description": "天井"
+        },
+        "spec": {
+          "type": "object",
+          "description": "空間の種類ごとの仕様"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "boundary"
+      ],
+      "additionalProperties": false,
+      "description": "空間(部屋・屋外・共用部)",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "closet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "walk_in_closet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "shoe_closet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "walk_through_closet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "pantry"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "oshiire"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "storeroom"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "hanger_pipe": {
+                    "type": "boolean",
+                    "description": "ハンガーパイプがある"
+                  },
+                  "pillow_shelf": {
+                    "type": "boolean",
+                    "description": "枕棚がある"
+                  },
+                  "shelves": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "棚の段数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bathroom"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "unit_bath_size": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}$",
+                    "description": "ユニットバスの呼び寸法(例: 1616)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stairs"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "to_level": {
+                    "$ref": "core.schema.json#/$defs/id",
+                    "description": "上がった先のレベルのid"
+                  },
+                  "run": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "$ref": "core.schema.json#/$defs/point",
+                        "description": "始点のノード"
+                      },
+                      "to": {
+                        "$ref": "core.schema.json#/$defs/point",
+                        "description": "終点のノード"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false,
+                    "description": "昇り方向の動線。from(下の段)→to(上の段)"
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "段数"
+                  },
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "straight",
+                      "l_shaped",
+                      "u_shaped",
+                      "winder",
+                      "spiral"
+                    ],
+                    "enumDescriptions": [
+                      "直階段",
+                      "かね折れ",
+                      "折り返し",
+                      "回り階段",
+                      "らせん"
+                    ],
+                    "x-labels-ja": {
+                      "straight": "直階段",
+                      "l_shaped": "かね折れ",
+                      "u_shaped": "折り返し",
+                      "winder": "回り階段",
+                      "spiral": "らせん"
+                    }
+                  }
+                },
+                "required": [
+                  "to_level",
+                  "run"
+                ],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stairwell"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "stairs": {
+                    "$ref": "core.schema.json#/$defs/id",
+                    "description": "下の階で定義した階段(stairs)のid"
+                  }
+                },
+                "required": [
+                  "stairs"
+                ],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "loft"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "ladder",
+                      "fixed_stairs"
+                    ],
+                    "enumDescriptions": [
+                      "はしご",
+                      "固定階段"
+                    ],
+                    "x-labels-ja": {
+                      "ladder": "はしご",
+                      "fixed_stairs": "固定階段"
+                    },
+                    "description": "上り下りの方法"
+                  }
+                },
+                "required": [
+                  "access"
+                ],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "attic_storage"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "ladder",
+                      "fixed_stairs"
+                    ],
+                    "enumDescriptions": [
+                      "はしご",
+                      "固定階段"
+                    ],
+                    "x-labels-ja": {
+                      "ladder": "はしご",
+                      "fixed_stairs": "固定階段"
+                    },
+                    "description": "上り下りの方法"
+                  }
+                },
+                "required": [
+                  "access"
+                ],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "balcony"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "roof_balcony"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "inner_balcony"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "terrace"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "private_garden"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "porch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wood_deck"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "partition_board": {
+                    "type": "boolean",
+                    "description": "隔て板(避難用)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "空間の種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "western",
+                  "japanese",
+                  "ldk",
+                  "ld",
+                  "dk",
+                  "l",
+                  "d",
+                  "k",
+                  "service_room",
+                  "washroom",
+                  "toilet",
+                  "laundry",
+                  "entrance",
+                  "hallway",
+                  "hall",
+                  "void",
+                  "pipe_space",
+                  "meter_box",
+                  "garage",
+                  "common_corridor",
+                  "common_hall",
+                  "common_stairs",
+                  "elevator",
+                  "common_other"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "spec"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "stairs",
+                  "stairwell",
+                  "loft",
+                  "attic_storage"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "spec"
+            ]
+          }
+        }
+      ]
+    },
+    "opening": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "edge": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "開口がある辺のid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "door",
+            "sliding_door",
+            "folding_door",
+            "window",
+            "passage"
+          ],
+          "enumDescriptions": [
+            "開き戸",
+            "引戸",
+            "折れ戸",
+            "窓",
+            "開口(建具なし)"
+          ],
+          "x-labels-ja": {
+            "door": "開き戸",
+            "sliding_door": "引戸",
+            "folding_door": "折れ戸",
+            "window": "窓",
+            "passage": "開口(建具なし)"
+          },
+          "description": "開口の種類"
+        },
+        "offset_mm": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "edge.from から開口の端まで(円弧は弧に沿った長さ)"
+        },
+        "width_mm": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "幅(mm)"
+        },
+        "height_mm": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "開口の高さ"
+        },
+        "door": {
+          "type": "object",
+          "properties": {
+            "leaf": {
+              "type": "string",
+              "enum": [
+                "single",
+                "double",
+                "unequal"
+              ],
+              "enumDescriptions": [
+                "片開き",
+                "両開き",
+                "親子"
+              ],
+              "x-labels-ja": {
+                "single": "片開き",
+                "double": "両開き",
+                "unequal": "親子"
+              },
+              "description": "扉の形(片開き・両開き・親子)"
+            },
+            "into": {
+              "type": "string",
+              "description": "開く先の空間のid、または exterior"
+            },
+            "hinge": {
+              "type": "string",
+              "enum": [
+                "from",
+                "to"
+              ],
+              "enumDescriptions": [
+                "edge.from 側",
+                "edge.to 側"
+              ],
+              "x-labels-ja": {
+                "from": "edge.from 側",
+                "to": "edge.to 側"
+              },
+              "description": "吊元(片開き・親子。親子は親扉側)"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "interior",
+                "entrance",
+                "back_door"
+              ],
+              "enumDescriptions": [
+                "室内",
+                "玄関",
+                "勝手口"
+              ],
+              "x-labels-ja": {
+                "interior": "室内",
+                "entrance": "玄関",
+                "back_door": "勝手口"
+              },
+              "description": "役割"
+            }
+          },
+          "required": [
+            "leaf",
+            "into"
+          ],
+          "additionalProperties": false,
+          "description": "開き戸の属性"
+        },
+        "sliding_door": {
+          "type": "object",
+          "properties": {
+            "style": {
+              "type": "string",
+              "enum": [
+                "single",
+                "double",
+                "pocket"
+              ],
+              "enumDescriptions": [
+                "片引き",
+                "引違い",
+                "引込み"
+              ],
+              "x-labels-ja": {
+                "single": "片引き",
+                "double": "引違い",
+                "pocket": "引込み"
+              },
+              "description": "形式"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "interior",
+                "entrance",
+                "back_door"
+              ],
+              "enumDescriptions": [
+                "室内",
+                "玄関",
+                "勝手口"
+              ],
+              "x-labels-ja": {
+                "interior": "室内",
+                "entrance": "玄関",
+                "back_door": "勝手口"
+              },
+              "description": "役割"
+            }
+          },
+          "required": [
+            "style"
+          ],
+          "additionalProperties": false,
+          "description": "引戸の属性"
+        },
+        "folding_door": {
+          "type": "object",
+          "properties": {
+            "into": {
+              "type": "string",
+              "description": "開く先の空間のid、または exterior"
+            },
+            "panels": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "扉の枚数"
+            }
+          },
+          "required": [
+            "into"
+          ],
+          "additionalProperties": false,
+          "description": "折れ戸の属性"
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "style": {
+              "type": "string",
+              "enum": [
+                "sliding",
+                "fixed",
+                "casement",
+                "double_hung",
+                "bay",
+                "skylight",
+                "jalousie"
+              ],
+              "enumDescriptions": [
+                "引違い窓",
+                "FIX窓",
+                "すべり出し・開き窓",
+                "上げ下げ窓",
+                "出窓",
+                "天窓",
+                "ルーバー窓"
+              ],
+              "x-labels-ja": {
+                "sliding": "引違い窓",
+                "fixed": "FIX窓",
+                "casement": "すべり出し・開き窓",
+                "double_hung": "上げ下げ窓",
+                "bay": "出窓",
+                "skylight": "天窓",
+                "jalousie": "ルーバー窓"
+              },
+              "description": "形式"
+            },
+            "sill_mm": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "レベルの床から窓の下端まで"
+            },
+            "glazing": {
+              "type": "string",
+              "enum": [
+                "single",
+                "double",
+                "triple"
+              ],
+              "enumDescriptions": [
+                "単板",
+                "複層",
+                "トリプル"
+              ],
+              "x-labels-ja": {
+                "single": "単板",
+                "double": "複層",
+                "triple": "トリプル"
+              },
+              "description": "ガラス"
+            },
+            "accessories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "rain_shutter",
+                  "shutter",
+                  "grille",
+                  "screen"
+                ],
+                "enumDescriptions": [
+                  "雨戸",
+                  "シャッター",
+                  "面格子",
+                  "網戸"
+                ],
+                "x-labels-ja": {
+                  "rain_shutter": "雨戸",
+                  "shutter": "シャッター",
+                  "grille": "面格子",
+                  "screen": "網戸"
+                }
+              },
+              "uniqueItems": true,
+              "description": "付属品"
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "description": "窓の属性"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "edge",
+        "kind",
+        "offset_mm",
+        "width_mm"
+      ],
+      "additionalProperties": false,
+      "description": "辺の上の開口",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "door"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "door"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "sliding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "folding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "window"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "sliding_door"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sliding_door"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "door"
+                  ]
+                },
+                {
+                  "required": [
+                    "folding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "window"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "folding_door"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "folding_door"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "door"
+                  ]
+                },
+                {
+                  "required": [
+                    "sliding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "window"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "window"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "window"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "door"
+                  ]
+                },
+                {
+                  "required": [
+                    "sliding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "folding_door"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "passage"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "door"
+                  ]
+                },
+                {
+                  "required": [
+                    "sliding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "folding_door"
+                  ]
+                },
+                {
+                  "required": [
+                    "window"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "fixture": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "toilet",
+            "bathtub",
+            "vanity",
+            "sink",
+            "cooktop",
+            "range_hood",
+            "kitchen_counter",
+            "refrigerator_space",
+            "washer_space",
+            "shoe_cabinet",
+            "built_in_shelf"
+          ],
+          "enumDescriptions": [
+            "便器",
+            "浴槽",
+            "洗面化粧台",
+            "流し",
+            "コンロ",
+            "レンジフード",
+            "キッチンカウンター",
+            "冷蔵庫置場",
+            "洗濯機置場",
+            "下駄箱",
+            "造作棚"
+          ],
+          "x-labels-ja": {
+            "toilet": "便器",
+            "bathtub": "浴槽",
+            "vanity": "洗面化粧台",
+            "sink": "流し",
+            "cooktop": "コンロ",
+            "range_hood": "レンジフード",
+            "kitchen_counter": "キッチンカウンター",
+            "refrigerator_space": "冷蔵庫置場",
+            "washer_space": "洗濯機置場",
+            "shoe_cabinet": "下駄箱",
+            "built_in_shelf": "造作棚"
+          },
+          "description": "器具の種類"
+        },
+        "space": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "器具がある空間のid"
+        },
+        "center": {
+          "$ref": "core.schema.json#/$defs/point",
+          "description": "中心の座標"
+        },
+        "size": {
+          "type": "object",
+          "properties": {
+            "width_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "幅(mm)"
+            },
+            "depth_mm": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "奥行(mm)"
+            }
+          },
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "additionalProperties": false,
+          "description": "幅は正面に平行、奥行は正面方向"
+        },
+        "front_deg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "description": "正面が向く方向。+x を0°として反時計回り"
+        },
+        "status": {
+          "$ref": "core.schema.json#/$defs/status",
+          "description": "状態"
+        },
+        "spec": {
+          "type": "object",
+          "description": "種類ごとの仕様"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "space",
+        "center",
+        "size",
+        "front_deg"
+      ],
+      "additionalProperties": false,
+      "description": "床に据え付けた器具・造作",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "toilet"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "warm_water_washing": {
+                    "type": "boolean",
+                    "description": "温水洗浄便座"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bathtub"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "reheating": {
+                    "type": "boolean",
+                    "description": "追い焚き"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cooktop"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "fuel": {
+                    "type": "string",
+                    "enum": [
+                      "gas",
+                      "ih",
+                      "radiant"
+                    ],
+                    "enumDescriptions": [
+                      "ガス",
+                      "IH",
+                      "電気(ラジエント)"
+                    ],
+                    "x-labels-ja": {
+                      "gas": "ガス",
+                      "ih": "IH",
+                      "radiant": "電気(ラジエント)"
+                    },
+                    "description": "燃料"
+                  },
+                  "burners": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "口数"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "kitchen_counter"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "layout": {
+                    "type": "string",
+                    "enum": [
+                      "i",
+                      "l",
+                      "u",
+                      "ii",
+                      "island",
+                      "peninsula"
+                    ],
+                    "enumDescriptions": [
+                      "I型",
+                      "L型",
+                      "U型",
+                      "II型",
+                      "アイランド",
+                      "ペニンシュラ"
+                    ],
+                    "x-labels-ja": {
+                      "i": "I型",
+                      "l": "L型",
+                      "u": "U型",
+                      "ii": "II型",
+                      "island": "アイランド",
+                      "peninsula": "ペニンシュラ"
+                    },
+                    "description": "形"
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "wall_facing",
+                      "face_to_face"
+                    ],
+                    "enumDescriptions": [
+                      "壁付き",
+                      "対面"
+                    ],
+                    "x-labels-ja": {
+                      "wall_facing": "壁付き",
+                      "face_to_face": "対面"
+                    },
+                    "description": "形式"
+                  }
+                },
+                "required": [
+                  "layout",
+                  "style"
+                ],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "washer_space"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "pan": {
+                    "type": "boolean",
+                    "description": "防水パンの有無(大きさは size)"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "種類ごとの仕様"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "vanity",
+                  "sink",
+                  "range_hood",
+                  "refrigerator_space",
+                  "shoe_cabinet",
+                  "built_in_shelf"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "spec"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "kitchen_counter"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "spec"
+            ]
+          }
+        }
+      ]
+    },
+    "level": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "core.schema.json#/$defs/id",
+          "description": "識別子"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]*$",
+          "description": "表示用の自由記述。計算には使わない"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "storey",
+            "mezzanine"
+          ],
+          "enumDescriptions": [
+            "階",
+            "中間層(ロフト階)"
+          ],
+          "x-labels-ja": {
+            "storey": "階",
+            "mezzanine": "中間層(ロフト階)"
+          },
+          "description": "階は建物の階に1つずつ対応する。中間層はロフト・小屋裏収納・吹き抜け・階段の上階側だけを置け、階として数えない"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "住戸内の上下の順番。0が最下(必ず階)"
+        },
+        "elevation_mm": {
+          "type": "integer",
+          "description": "階: order 0 の階の床からの高さ(建物の階を書いた場合は書かない)。中間層: すぐ下の階の床からの高さ(必須)"
+        },
+        "default_ceiling_height_mm": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "天井を書かない空間の天井の高さ(レベルの床から, mm)"
+        },
+        "nodes": {
+          "$ref": "core.schema.json#/$defs/nodes",
+          "description": "ノード(id → 座標)"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/edge"
+          },
+          "description": "辺"
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/space"
+          },
+          "minItems": 1,
+          "description": "空間"
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/opening"
+          },
+          "description": "開口"
+        },
+        "fixtures": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/fixture"
+          },
+          "description": "器具"
+        },
+        "equipment": {
+          "type": "array",
+          "items": {
+            "$ref": "equipment.schema.json#/$defs/equipment"
+          },
+          "description": "設備"
+        },
+        "ext": {
+          "$ref": "core.schema.json#/$defs/ext",
+          "description": "拡張領域(規格の計算には使わない)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "order",
+        "nodes",
+        "edges",
+        "spaces"
+      ],
+      "additionalProperties": false,
+      "description": "住戸のレベル(階または中間層)"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "evaluator": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}]*$",
+              "description": "表示用の自由記述。計算には使わない"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}]*$",
+              "description": "表示用の自由記述。計算には使わない"
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "description": "展開した評価器"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "記述ファイルのSHA-256"
+        },
+        "params": {
+          "type": "object",
+          "description": "評価に使ったパラメータの最終値"
+        },
+        "imports": {
+          "type": "object",
+          "description": "取り込んだライブラリの別名ごとの SHA-256",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "rules_applied": {
+          "type": "object",
+          "description": "規則のidごとに、適用した住戸のidの一覧",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "changes": {
+          "type": "array",
+          "description": "変更文書を適用した場合、その SHA-256 の一覧(適用順)",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "required": [
+        "evaluator"
+      ],
+      "additionalProperties": false,
+      "description": "来歴。記述から展開結果を作ったときの条件。評価器が書き、人は書かない"
+    }
+  }
+}

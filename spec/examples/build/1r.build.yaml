@@ -1,0 +1,291 @@
+# 1r.yaml のビルド結果（build.py が生成。手で編集しない）
+build:
+  generator:
+    name: madori-reference
+    version: '0.2'
+  ruleset:
+    id: jp-fair-display
+    version: '1.1'
+  source: 1r.yaml
+  madori: '1.0'
+units:
+- unit: unit_1
+  room_number: '203'
+  type: type_a
+  mirror: false
+  layout:
+    habitable: 1
+    service: 0
+    code: 1R
+  area:
+    basis: wall_center
+    floor_area_mm2: 26499200
+    floor_area_m2: 26.4992
+    inner_floor_area_mm2: null
+    tsubo: 8.01
+    outdoor_mm2: 3643640
+    excluded_mm2: 0
+    by_level:
+    - level: f1
+      kind: storey
+      floor_number: 2
+      elevation_mm: 0
+      area_mm2: 26499200
+  floors:
+    storeys:
+    - level: f1
+      number: 2
+    top_floor: false
+  facing:
+    bearing_deg: 290.0
+    dir8: W
+    opening: f1_o
+  corner:
+    value: null
+    source: input
+  beyond:
+  - edge: f1_e03
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e05
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e07
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e09
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e11
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e19
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e23
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e25
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e26
+    level: f1
+    value: null
+    source: input
+  - edge: f1_e27
+    level: f1
+    value: null
+    source: input
+  spaces:
+  - space: western
+    level: f1
+    kind: western
+    area_mm2: 13249600
+    area_m2: 13.2496
+    jo: 8.1
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: closet
+    level: f1
+    kind: closet
+    area_mm2: 1243060
+    area_m2: 1.24306
+    jo: 0.7
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: washroom
+    level: f1
+    kind: washroom
+    area_mm2: 2484300
+    area_m2: 2.4843
+    jo: 1.5
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: bathroom
+    level: f1
+    kind: bathroom
+    area_mm2: 2897440
+    area_m2: 2.89744
+    jo: 1.7
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2100
+      max_mm: 2100
+  - space: hallway
+    level: f1
+    kind: hallway
+    area_mm2: 3727360
+    area_m2: 3.72736
+    jo: 2.3
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: hallway_2
+    level: f1
+    kind: hallway
+    area_mm2: 828100
+    area_m2: 0.8281
+    jo: 0.5
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: entrance
+    level: f1
+    kind: entrance
+    area_mm2: 620620
+    area_m2: 0.62062
+    jo: 0.3
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: toilet
+    level: f1
+    kind: toilet
+    area_mm2: 1448720
+    area_m2: 1.44872
+    jo: 0.8
+    counted_in_floor_area: true
+    inner_area_mm2: null
+    floor_offset_mm: 0
+    ceiling_height:
+      min_mm: 2400
+      max_mm: 2400
+  - space: balcony
+    level: f1
+    kind: balcony
+    area_mm2: 3643640
+    area_m2: 3.64364
+    jo: 2.2
+    counted_in_floor_area: false
+    floor_offset_mm: 0
+    ceiling_height: null
+  connections:
+  - via: f1_o_2
+    kind: folding_door
+    between: [western, closet]
+  - via: f1_o_3
+    kind: door
+    between: [washroom, hallway]
+  - via: f1_o_4
+    kind: folding_door
+    between: [washroom, bathroom]
+  - via: f1_o_5
+    kind: door
+    between: [entrance, exterior]
+  - via: f1_o_6
+    kind: door
+    between: [hallway_2, toilet]
+  - via: f1_e13
+    kind: virtual
+    between: [western, hallway]
+  - via: f1_e16
+    kind: virtual
+    between: [hallway, hallway_2]
+  - via: f1_e18
+    kind: virtual
+    between: [hallway_2, entrance]
+  features:
+  - code: separate_bath_toilet
+  - code: indoor_washer_space
+  - code: independent_vanity
+  - code: reheating
+  - code: bs_cs
+  - code: optical_outlet
+  - code: tv_intercom
+  - code: aircon
+    count: 1
+  left_behind: [f1_light]
+issues:
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e03: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e05: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e07: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e09: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e11: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e19: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e23: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e25: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e26: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: EDG-02
+  severity: warning
+  message: 'type_a/f1 辺 f1_e27: 片側に空間が無い壁の先（wall.beyond）が不明です'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, western]
+  message: 'western の内法面積を計算できません: 辺 f1_e03 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, closet]
+  message: 'closet の内法面積を計算できません: 辺 f1_e05 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, washroom]
+  message: 'washroom の内法面積を計算できません: 辺 f1_e07 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, bathroom]
+  message: 'bathroom の内法面積を計算できません: 辺 f1_e09 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, hallway]
+  message: 'hallway の内法面積を計算できません: 辺 f1_e12 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, hallway_2]
+  message: 'hallway_2 の内法面積を計算できません: 辺 f1_e15 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, entrance]
+  message: 'entrance の内法面積を計算できません: 辺 f1_e17 の壁厚が不明'
+- code: DRV-01
+  severity: info
+  refs: [unit_1, toilet]
+  message: 'toilet の内法面積を計算できません: 辺 f1_e20 の壁厚が不明'

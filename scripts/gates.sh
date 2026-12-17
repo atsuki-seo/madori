@@ -62,9 +62,25 @@ gate_model_fresh() {
     expect_empty git status --porcelain -- src/core/generated
 }
 
+gate_runner_selftest() {
+  bash scripts/test-conformance-runner.sh
+}
+
+# Report only until the adapters exist: it fails only when the runner cannot produce a report.
+gate_conformance_report() {
+  mkdir -p .cache &&
+    npx tsx scripts/conformance.ts --json > .cache/conformance.json &&
+    node -e '
+      const r = require("./.cache/conformance.json");
+      const keys = ["checked", "passed", "failed", "unimplemented", "divergences", "stale", "incomplete"];
+      console.log(keys.map((k) => k + "=" + r[k]).join(" ") + " (report only)");'
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
+  "G-MD-RUNNER-SELFTEST gate_runner_selftest"
+  "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
   "G-MD-ENGLISH gate_english"

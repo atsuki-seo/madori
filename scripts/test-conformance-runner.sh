@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+cd "$ROOT"
+
+# Reference crashes are left out: no adapter can match them.
+node - "$ROOT/conformance/fixtures" "$TMP/oracle" <<'EOF'
+const fs = require("fs"), path = require("path");
+const [src, dst] = process.argv.slice(2);
+for (const kind of ["expr", "to_json", "render", "evaluate", "changes", "validate", "build", "geom_area"]) {
+  const picked = new Set();
+  for (const file of fs.readdirSync(path.join(src, kind)).sort()) {
+    const expect = JSON.parse(fs.readFileSync(path.join(src, kind, file), "utf8")).expect;
+    const group = "ok" in expect ? "ok" : expect.error.kind;
+    if (group === "crash" || picked.has(group)) continue;
+    picked.add(group);
+    fs.mkdirSync(path.join(dst, kind), { recursive: true });
+    fs.copyFileSync(path.join(src, kind, file), path.join(dst, kind, file));
+  }
+}
+EOF
+cp -r "$TMP/oracle" "$TMP/fixtures"
+mkdir -p "$TMP/adapters" "$TMP/no-adapters"
+# Without this, tsx loads the adapters as CommonJS and gets a second copy of fixtures.ts, whose Num class
+# differs from the runner's.
+printf '{"type": "module"}\n' > "$TMP/adapters/package.json"
+EXPR_OK=$(cd "$TMP/fixtures" && node -e '
+const fs = require("fs");
+console.log("expr/" + fs.readdirSync("expr").find((f) => "ok" in JSON.parse(fs.readFileSync("expr/" + f)).expect));')
+
+# The fake adapter answers from the pristine copy, and changes what the comparison must ignore
+# (messages, issue order and repetition, build.generator, provenance.evaluator, key order).
+cat > "$TMP/adapters/_fake.ts" <<EOF
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseFixture, valuesEqual, type Value } from "$ROOT/scripts/lib/fixtures.ts";
+
+type Obj = Record<string, any>;
+const reversedKeys = (o: Obj): Obj => Object.fromEntries(Object.entries(o).reverse());
+
+function perturb(kind: string, expect: Obj): Obj {
+  if ("error" in expect) return { error: { ...expect.error, message: "ts message" } };
+  const ok = expect.ok;
+  if (kind === "validate") {
+    const items = ok.items.map(([s, c]: string[]) => [s, c, "ts message"]).reverse();
+    return { ok: { items: items.length > 0 ? [...items, items[0]] : items } };
+  }
+  if (kind === "build") {
+    const issues = ok.issues.map((i: Obj) => ({ ...i, message: "ts message" })).reverse();
+    return { ok: reversedKeys({ ...ok, build: { ...ok.build, generator: { name: "madori-ts" } }, issues }) };
+  }
+  if ((kind === "evaluate" || kind === "changes") && ok.provenance) {
+    return { ok: reversedKeys({ ...ok, provenance: { ...ok.provenance, evaluator: { name: "madori-ts-evaluator" } } }) };
+  }
+  return expect;
+}
+
+export function fake(kind: string): (input: Value) => unknown {
+  const dir = join("$TMP/oracle", kind);
+  const cases = readdirSync(dir).map((file) => {
+    const text = readFileSync(join(dir, file), "utf8");
+    return { input: parseFixture(kind + "/" + file, text).input, expect: JSON.parse(text).expect as Obj };
+  });
+  return (input) => {
+    const hit = cases.find((c) => valuesEqual(c.input, input));
+    if (hit === undefined) throw new Error("no oracle case for this input");
+    return perturb(kind, hit.expect);
+  };
+}
+EOF
+for dir in "$TMP"/oracle/*/; do
+  kind=$(basename "$dir")
+  printf 'import { fake } from "./_fake.ts";\nexport default fake("%s");\n' "$kind" > "$TMP/adapters/$kind.ts"
+done
+
+CASES=$(find "$TMP/fixtures" -name '*.json' | wc -l)
+failures=0
+
+run() {
+  local name=$1 want=$2 cond=$3
+  shift 3
+  local out rc ok=1 counts
+  out=$(npx --no tsx scripts/conformance.ts --json --fixtures "$TMP/fixtures" --adapters "$TMP/adapters" \
+    --divergences "$TMP/divergences.yaml" "$@" 2>"$TMP/stderr")
+  rc=$?
+  if [ "$want" = 0 ] && [ "$rc" -ne 0 ]; then ok=0; fi
+  if [ "$want" != 0 ] && [ "$rc" -ne 1 ]; then ok=0; fi
+  counts=$(printf '%s' "$out" | node -e '
+    const r = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    const pass = Boolean(eval(process.argv[1]));
+    console.log((pass ? "" : "unexpected counts ") +
+      ["checked", "passed", "failed", "unimplemented", "stale", "incomplete"].map((k) => k + "=" + r[k]).join(" "));
+    if (!pass) for (const f of r.failures) console.log("  " + f.case + ": " + f.reason);
+    process.exit(pass ? 0 : 1);' "$cond" 2>&1) || ok=0
+  if [ "$ok" = 1 ]; then
+    echo "PASS $name (exit $rc; $counts)"
+  else
+    echo "FAIL $name (exit $rc, wanted $([ "$want" = 0 ] && echo 0 || echo 1); $counts)"
+    grep -v '^npm notice' "$TMP/stderr"
+    failures=$((failures + 1))
+  fi
+}
+
+divergence() {
+  printf -- '- case: %s\n  type: spec-governs\n  spec: "2.2"\n  reference: reference value\n  ts: changed value\n' "$1" \
+    > "$TMP/divergences.yaml"
+  [ "$2" = full ] && printf '  test: selftest\n' >> "$TMP/divergences.yaml"
+}
+
+change_expect() {
+  node -e '
+    const fs = require("fs"), f = process.argv[1], j = JSON.parse(fs.readFileSync(f, "utf8"));
+    j.expect = { ok: { $frac: "987654321/2" } };
+    fs.writeFileSync(f, JSON.stringify(j));' "$TMP/fixtures/$EXPR_OK"
+}
+
+restore() {
+  cp "$TMP/oracle/$EXPR_OK" "$TMP/fixtures/$EXPR_OK"
+  printf '[]\n' > "$TMP/divergences.yaml"
+}
+
+restore
+run "1 unchanged fixtures pass --require all" 0 "r.checked === $CASES && r.passed === $CASES && r.failed === 0" --require all
+
+change_expect
+run "2a one changed expected value fails" 1 "r.failed === 1" --require all
+restore
+run "2b restoring it passes" 0 "r.failed === 0" --require all
+
+divergence "$EXPR_OK" full
+run "3a divergence listing a matching case is stale" 1 "r.stale === 1 && r.failed === 0 && r.incomplete === 0" --require all
+restore
+run "3b removing it passes" 0 "r.stale === 0" --require all
+
+change_expect
+divergence "$EXPR_OK" partial
+run "4a divergence missing a field is incomplete" 1 "r.incomplete === 1 && r.stale === 0 && r.failed === 0" --require all
+divergence "$EXPR_OK" full
+run "4b completing it accepts the changed case" 0 "r.incomplete === 0 && r.failed === 0 && r.divergences === 1" --require all
+restore
+
+run "5a kind with no adapter is unimplemented" 1 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters" --require expr
+run "5b without --require it only reports" 0 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters"
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures runner self-test check(s) failed"
+  exit 1
+fi
+echo "All runner self-test checks passed ($CASES fixtures)."

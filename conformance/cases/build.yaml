@@ -1,0 +1,324 @@
+description: >-
+  Build (SPEC 9) beyond the reference tests. Each document is spec/examples/<base>.yaml with `patch`
+  applied (see FORMAT.md). `ruleset_params` overrides keys of `params` in
+  spec/rulesets/jp-fair-display.yaml for that build (the reference implementation's `build.P`).
+cases:
+  - name: bearing_boundary_22_5
+    claims: [S62]
+    title: a bearing of exactly 22.5 degrees is NE (boundaries belong to the clockwise side)
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 157.5}]
+  - name: bearing_22_46
+    claims: [S62]
+    title: a bearing of 22.46 degrees rounds to 22.5 but is N
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 157.54}]
+  - name: bearing_22_44
+    claims: [S62]
+    title: a bearing of 22.44 degrees rounds to 22.4 and is N
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 157.56}]
+  - name: bearing_boundary_67_5
+    claims: [S62]
+    title: a bearing of exactly 67.5 degrees is E
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 112.5}]
+  - name: bearing_boundary_337_5
+    claims: [S62]
+    title: a bearing of exactly 337.5 degrees is N
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 202.5}]
+  - name: bearing_337_46
+    claims: [S62]
+    title: a bearing of 337.46 degrees is NW
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 202.54}]
+  - name: bearing_half_tenth_up
+    claims: [S62]
+    title: a bearing of exactly 0.05 degrees rounds up to 0.1
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 179.95}]
+  - name: bearing_359_95
+    claims: [S62]
+    title: a bearing of 359.95 degrees rounds up to 360.0
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.units.0.north_deg, value: 180.05}]
+  - name: bearing_mirrored_north
+    claims: [S62]
+    title: a kitchen window facing east in a unit and its mirrored copy with north at 30 degrees
+    build:
+      base: minimal_1k
+      patch:
+        - {set: buildings.0.units.1.north_deg, value: 30}
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_k, edge: w_cd, kind: window, offset_mm: 200, width_mm: 800, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: corner_input_kept
+    claims: [S65]
+    title: without building floors, corner and beyond are taken from the input
+    build:
+      base: minimal_1k
+      patch:
+        - {set: buildings.0.units.0.corner, value: false}
+        - {set: buildings.0.units.1.corner, value: true}
+        - set: buildings.0.unit_types.0.levels.0.edges[id=w_ef].wall.beyond
+          value: outdoor
+  - name: corner_input_missing
+    claims: [S65]
+    title: without building floors and without corner, corner is unknown
+    build:
+      base: minimal_1k
+      patch:
+        - {delete: buildings.0.units.0.corner}
+  - name: ruleset_excluded_from_floor_area
+    claims: [S81, S58]
+    title: excluded_from_floor_area emptied counts the loft in the floor area
+    build:
+      base: apartment
+      ruleset_params: {excluded_from_floor_area: []}
+  - name: ruleset_dk_default
+    claims: [S81, S61]
+    title: a 4.0-jo DK is shown as K with the default dk_min_jo_tenths
+    build:
+      base: minimal_1k
+      patch: [{set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind", value: dk}]
+  - name: ruleset_dk_min
+    claims: [S81, S61]
+    title: lowering dk_min_jo_tenths keeps a 4.0-jo DK
+    build:
+      base: minimal_1k
+      patch: [{set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind", value: dk}]
+      ruleset_params: {dk_min_jo_tenths: {single: 40, multi: 60}}
+  - name: ruleset_dk_min_one_above
+    claims: [S81, S61]
+    title: a dk_min_jo_tenths one tenth above the kitchen downgrades it
+    build:
+      base: minimal_1k
+      patch: [{set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind", value: dk}]
+      ruleset_params: {dk_min_jo_tenths: {single: 41, multi: 60}}
+  - name: ruleset_ldk_min
+    claims: [S81, S61]
+    title: lowering ldk_min_jo_tenths keeps a 4.0-jo LDK
+    build:
+      base: minimal_1k
+      patch: [{set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind", value: ldk}]
+      ruleset_params: {ldk_min_jo_tenths: {single: 40, multi: 100}}
+  - name: ruleset_ldk_to_dk
+    claims: [S81, S61]
+    title: an LDK below the LDK threshold but at the DK threshold becomes DK
+    build:
+      base: minimal_1k
+      patch: [{set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind", value: ldk}]
+      ruleset_params: {dk_min_jo_tenths: {single: 40, multi: 60}}
+  - name: ruleset_daylight_ratio
+    claims: [S81, S63]
+    title: a daylight_ratio of 1/3 makes the room short of window area (DRV-05)
+    build:
+      base: minimal_1k
+      ruleset_params: {daylight_ratio: [1, 3]}
+  - name: ruleset_daylight_ratio_exact
+    claims: [S81, S63]
+    title: window area exactly at the daylight ratio is enough
+    build:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.openings[id=win_south].width_mm
+          value: 1820
+        - set: buildings.0.unit_types.0.levels.0.openings[id=win_south].height_mm
+          value: 910
+      ruleset_params: {daylight_ratio: [1, 6]}
+  - name: ruleset_corner_min_exposure_high
+    claims: [S81, S96]
+    title: a high corner_min_exposure_mm leaves no corner unit
+    build:
+      base: apartment
+      ruleset_params: {corner_min_exposure_mm: 100000}
+  - name: ruleset_corner_min_exposure_low
+    claims: [S81, S96]
+    title: a corner_min_exposure_mm of 1 mm
+    build:
+      base: apartment
+      ruleset_params: {corner_min_exposure_mm: 1}
+  - name: ruleset_corner_min_angle
+    claims: [S81, S96]
+    title: a corner_min_angle_deg of 91 leaves no corner unit
+    build:
+      base: apartment
+      ruleset_params: {corner_min_angle_deg: 91}
+  - name: ruleset_tatami
+    claims: [S81, S60]
+    title: tatami_mm2 changes the jo values
+    build:
+      base: minimal_1k
+      ruleset_params: {tatami_mm2: 1650000}
+  - name: reject_nonconformant
+    claims: [S82]
+    title: the builder rejects a document with a validation error
+    build:
+      base: minimal_1k
+      patch: [{set: buildings.0.unit_types.0.levels.0.openings.0.edge, value: nope}]
+  - name: build_with_warning_only
+    claims: [S82]
+    title: the builder accepts a document with only warnings
+    build:
+      base: minimal_1k
+      patch:
+        - {delete: "buildings.0.unit_types.0.levels.0.edges[id=w_bc].wall.beyond"}
+  - name: facing_equal_width_first_id
+    claims: [S93]
+    title: of two windows with equal width, the id first in lexicographic order decides the facing
+    build:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_a, edge: w_fa, kind: window, offset_mm: 1800, width_mm: 1690, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: facing_equal_width_later_id
+    claims: [S93]
+    title: a window of equal width with a later id does not decide the facing
+    build:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_z, edge: w_fa, kind: window, offset_mm: 1800, width_mm: 1690, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: facing_wider_window
+    claims: [S93]
+    title: a wider window decides the facing regardless of its id
+    build:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_z, edge: w_fa, kind: window, offset_mm: 1800, width_mm: 1691, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: facing_kitchen_window_first
+    claims: [S94]
+    title: a kitchen window decides the facing even when a room window is wider
+    build:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_k, edge: w_cd, kind: window, offset_mm: 200, width_mm: 800, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: facing_largest_room
+    claims: [S94]
+    title: without a kitchen window, the largest habitable room's windows decide the facing
+    build:
+      base: minimal_1k
+      patch:
+        - set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind"
+          value: western
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_k, edge: w_cd, kind: window, offset_mm: 200, width_mm: 2000, height_mm: 1000,
+                  window: {style: sliding, sill_mm: 900, glazing: double}}
+  - name: facing_balcony_only_window
+    claims: [S95]
+    title: a wide window that faces only a balcony is not counted
+    build:
+      base: minimal_1k
+      patch:
+        - merge: buildings.0.unit_types.0.levels.0.nodes
+          value: {p: [-1000, 0], q: [-1000, 3640]}
+        - delete: buildings.0.unit_types.0.levels.0.edges[id=w_fa].wall.beyond
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_ap, from: a, to: p, kind: railing}
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_pq, from: p, to: q, kind: wall, wall: {thickness_mm: 100}}
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_qf, from: q, to: f, kind: railing}
+        - append: buildings.0.unit_types.0.levels.0.spaces
+          value: {id: balcony, kind: balcony, boundary: [a, p, q, f]}
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_bal, edge: e_pq, kind: window, offset_mm: 300, width_mm: 3000, height_mm: 2000,
+                  window: {style: sliding, sill_mm: 0, glazing: double}}
+  - name: facing_room_to_balcony_window
+    claims: [S95]
+    title: a window between a room and a balcony counts for the room
+    build:
+      base: minimal_1k
+      patch:
+        - merge: buildings.0.unit_types.0.levels.0.nodes
+          value: {p: [-1000, 0], q: [-1000, 3640]}
+        - delete: buildings.0.unit_types.0.levels.0.edges[id=w_fa].wall.beyond
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_ap, from: a, to: p, kind: railing}
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_pq, from: p, to: q, kind: wall, wall: {thickness_mm: 100}}
+        - append: buildings.0.unit_types.0.levels.0.edges
+          value: {id: e_qf, from: q, to: f, kind: railing}
+        - append: buildings.0.unit_types.0.levels.0.spaces
+          value: {id: balcony, kind: balcony, boundary: [a, p, q, f]}
+        - append: buildings.0.unit_types.0.levels.0.openings
+          value: {id: win_fa, edge: w_fa, kind: window, offset_mm: 1500, width_mm: 2000, height_mm: 2000,
+                  window: {style: sliding, sill_mm: 0, glazing: double}}
+  - name: dk_threshold_exact
+    claims: [S61]
+    title: a DK of exactly 4.5 jo (2003 x 3640 mm) keeps DK
+    build:
+      base: minimal_1k
+      patch:
+        - set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind"
+          value: dk
+        - {set: buildings.0.unit_types.0.levels.0.nodes.c, value: [4733, 0]}
+        - {set: buildings.0.unit_types.0.levels.0.nodes.d, value: [4733, 3640]}
+  - name: dk_threshold_below
+    claims: [S61]
+    title: a DK one step below 4.5 jo (2002 x 3640 mm) becomes K
+    build:
+      base: minimal_1k
+      patch:
+        - set: "buildings.0.unit_types.0.levels.0.spaces[id=kitchen].kind"
+          value: dk
+        - {set: buildings.0.unit_types.0.levels.0.nodes.c, value: [4732, 0]}
+        - {set: buildings.0.unit_types.0.levels.0.nodes.d, value: [4732, 3640]}
+  - name: service_room_one
+    claims: [S61]
+    title: one service room adds +S
+    build:
+      base: house
+      patch:
+        - set: "buildings.0.unit_types.0.levels.1.spaces[id=western_b].kind"
+          value: service_room
+  - name: service_room_two
+    claims: [S61]
+    title: two service rooms add +2S
+    build:
+      base: house
+      patch:
+        - set: "buildings.0.unit_types.0.levels.1.spaces[id=western_b].kind"
+          value: service_room
+        - set: "buildings.0.unit_types.0.levels.1.spaces[id=walk_in_closet].kind"
+          value: service_room
+        - delete: "buildings.0.unit_types.0.levels.1.spaces[id=walk_in_closet].spec"
+  - name: feature_absent
+    claims: [S66]
+    title: unit equipment with status absent is not a feature
+    build:
+      base: minimal_1k
+      patch:
+        - {set: buildings.0.unit_types.0.equipment.0.status, value: absent}
+  - name: feature_left_behind
+    claims: [S66]
+    title: unit equipment left behind is listed separately
+    build:
+      base: minimal_1k
+      patch:
+        - {set: buildings.0.unit_types.0.equipment.0.status, value: left_behind}
+  - name: feature_aircon_count
+    claims: [S66]
+    title: aircon quantities are summed per status
+    build:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: ac_a, type: aircon, quantity: 2, mount: {kind: space, space: room}}
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: ac_b, type: aircon, status: optional, mount: {kind: space, space: kitchen}}

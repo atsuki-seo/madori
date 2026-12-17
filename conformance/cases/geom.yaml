@@ -1,0 +1,105 @@
+description: >-
+  Planar geometry (SPEC 8.2, 9.1, 9.2) at boundaries. geom_area rings are [x, y, sagitta of the edge to
+  the next point]; geom_overlap compares two integer polygons with the reference implementation's
+  shapely tests; geom_edge_points approximates one arc; geom_offset computes a net interior area.
+cases:
+  - name: overlap_shared_edge
+    claims: [S54]
+    title: two rectangles sharing an edge do not overlap
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[1000, 0], [2000, 0], [2000, 1000], [1000, 1000]]}
+  - name: overlap_shifted_1mm
+    claims: [S54]
+    title: two rectangles overlapping by a 1 mm strip
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[999, 0], [2000, 0], [2000, 1000], [999, 1000]]}
+  - name: overlap_triangle_half
+    claims: [S54]
+    title: two polygons overlapping by a triangle of 0.5 mm2
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[999, 1000], [1000, 999], [2000, 2000]]}
+  - name: overlap_triangle_two
+    claims: [S54]
+    title: two polygons overlapping by a triangle of 2 mm2
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[998, 1000], [1000, 998], [2000, 2000]]}
+  - name: overlap_corner_touch
+    claims: [S54]
+    title: two rectangles touching at one corner do not overlap
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[1000, 1000], [2000, 1000], [2000, 2000], [1000, 2000]]}
+  - name: contains_touching
+    claims: [S54]
+    title: a rectangle inside another and touching its boundary
+    geom_overlap: {a: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], b: [[0, 0], [500, 0], [500, 500], [0, 500]]}
+  - name: area_half_up
+    claims: [S56]
+    title: an area of 0.5 mm2 rounds up to 1
+    geom_area: {ring: [[0, 0, 0], [1, 0, 0], [0, 1, 0]]}
+  - name: area_one_and_half
+    claims: [S56]
+    title: an area of 1.5 mm2 rounds up to 2
+    geom_area: {ring: [[0, 0, 0], [3, 0, 0], [0, 1, 0]]}
+  - name: area_clockwise
+    claims: [S56]
+    title: a clockwise ring has a negative signed area
+    geom_area: {ring: [[0, 0, 0], [0, 1, 0], [3, 0, 0]]}
+  - name: area_large_coordinates
+    claims: [S56]
+    title: a ring with coordinates near 10^8 mm
+    geom_area: {ring: [[100000000, 100000000, 0], [100000003, 100000000, 0], [100000000, 100000001, 0]]}
+  - name: arc_outward
+    claims: [S57]
+    title: an arc bulging outward adds the segment area
+    geom_area: {ring: [[0, 0, -600], [5460, 0, 0], [5460, 4550, 0], [0, 4550, 0]]}
+  - name: arc_inward
+    claims: [S57]
+    title: an arc bulging inward subtracts the segment area
+    geom_area: {ring: [[0, 0, 600], [5460, 0, 0], [5460, 4550, 0], [0, 4550, 0]]}
+  - name: arc_semicircle
+    claims: [S57]
+    title: a semicircular arc
+    geom_area: {ring: [[0, 0, -1000], [2000, 0, 0], [2000, 1000, 0], [0, 1000, 0]]}
+  - name: arc_clockwise_ring
+    claims: [S57]
+    title: an arc on a clockwise ring
+    geom_area: {ring: [[0, 0, 0], [0, 4550, 0], [5460, 4550, 0], [5460, 0, 600]]}
+  - name: edge_points_sagitta_1
+    claims: [S55]
+    title: an arc with a sagitta of 1 mm
+    geom_edge_points: {p: [0, 0], q: [2000, 0], sagitta: 1}
+  - name: edge_points_sagitta_5
+    claims: [S55]
+    title: an arc with a sagitta of 5 mm
+    geom_edge_points: {p: [0, 0], q: [2000, 0], sagitta: 5}
+  - name: edge_points_sagitta_100
+    claims: [S55]
+    title: an arc with a sagitta of 100 mm
+    geom_edge_points: {p: [0, 0], q: [2000, 0], sagitta: 100}
+  - name: edge_points_sagitta_minus_1000
+    claims: [S55]
+    title: a semicircle bulging to the right
+    geom_edge_points: {p: [0, 0], q: [2000, 0], sagitta: -1000}
+  - name: edge_points_small_radius
+    claims: [S55]
+    title: an arc whose radius is below the tolerance
+    geom_edge_points: {p: [0, 0], q: [0, 1], sagitta: 0.4}
+  - name: offset_arc_outward
+    claims: [S59]
+    title: net interior area of a room with an outward arc wall
+    geom_offset:
+      steps: [[[0, 0], [5460, 0], -600, 150], [[5460, 0], [5460, 4550], 0, 150], [[5460, 4550], [0, 4550], 0, 100], [[0, 4550], [0, 0], 0, 100]]
+      interior_left: true
+  - name: offset_zero_thickness
+    claims: [S59]
+    title: net interior area with a zero-thickness (virtual) edge
+    geom_offset:
+      steps: [[[0, 0], [3000, 0], 0, 0], [[3000, 0], [3000, 2000], 0, 150], [[3000, 2000], [0, 2000], 0, 150], [[0, 2000], [0, 0], 0, 150]]
+      interior_left: true
+  - name: offset_collinear_same_thickness
+    claims: [S59]
+    title: two collinear edges with the same thickness
+    geom_offset:
+      steps: [[[0, 0], [2000, 0], 0, 150], [[2000, 0], [4000, 0], 0, 150], [[4000, 0], [4000, 3000], 0, 150], [[4000, 3000], [0, 3000], 0, 150], [[0, 3000], [0, 0], 0, 150]]
+      interior_left: true
+  - name: offset_clockwise_hole
+    claims: [S59]
+    title: a clockwise ring offset with interior_left false
+    geom_offset:
+      steps: [[[0, 0], [0, 364], 0, 100], [[0, 364], [364, 364], 0, 100], [[364, 364], [364, 0], 0, 100], [[364, 0], [0, 0], 0, 100]]
+      interior_left: false

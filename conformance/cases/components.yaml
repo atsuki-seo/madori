@@ -1,0 +1,371 @@
+description: >-
+  Components and external libraries (SPEC 5.9, 5.10) beyond the reference tests. Files are written into
+  a copy of spec/examples/. A token `@sha256:<path>@` in a file is replaced by the SHA-256 of the file at
+  that path (relative to the file) before evaluation.
+cases:
+  - name: outside_reference_kept
+    claims: [S31]
+    title: a component door opens into the including document's kitchen
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            door_wall:
+              nodes: {a: [0, 0], b: [1820, 0]}
+              edges:
+                - {id: w, from: a, to: b, kind: wall, wall: {thickness_mm: 100}}
+              openings:
+                - {id: d, edge: w, kind: door, offset_mm: 100, width_mm: 800, height_mm: 2000,
+                   door: {leaf: single, into: kitchen, hinge: from, role: interior}}
+              equipment:
+                - {id: sw, type: switch, mount: {kind: wall, edge: w, face: kitchen, offset_mm: 1000, height_mm: 1200},
+                   controls: [light_k, la], group: g}
+                - {id: la, type: light, mount: {kind: ceiling, space: kitchen, at: [100, 100]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: {p: [0, 0]}
+                      spaces: [{id: kitchen, kind: k, boundary: [p]}]
+                      include:
+                        - {component: door_wall, as: x, at: [100, 200]}
+  - name: mirror_rotate_all
+    claims: [S32]
+    title: mirroring and the four rotations applied to nodes, arcs, fixtures, equipment, and stairs
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c:
+              nodes: {p: [0, 0], q: [1000, 0], r: [1000, 500]}
+              edges:
+                - {id: e, from: p, to: q, kind: wall, wall: {thickness_mm: 100}, arc: {sagitta_mm: 100}}
+              openings:
+                - {id: o, edge: e, kind: window, offset_mm: 100, width_mm: 300, height_mm: 900}
+              fixtures:
+                - {id: fx, kind: toilet, space: s, center: [100, 200], size: {width_mm: 400, depth_mm: 650}, front_deg: 30}
+              equipment:
+                - {id: q1, type: light, mount: {kind: ceiling, space: s, at: [300, 400]}}
+                - {id: q2, type: outlet, mount: {kind: wall, edge: e, face: s, offset_mm: 50, height_mm: 250}}
+              spaces:
+                - {id: s, kind: stairs, boundary: [p, q, r], spec: {to_level: lv2, run: {from: [10, 20], to: [30, 40]}}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        - repeat: [{m: [false, true]}, {r: [0, 90, 180, 270]}]
+                          component: c
+                          as: "c_{if(m, 1, 0)}_{r}"
+                          at: [5000, 7000]
+                          rotation_deg: =r
+                          mirror: =m
+  - name: transform_defaults
+    claims: [S32]
+    title: at, rotation_deg, and mirror default to [0, 0], 0, and false
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c:
+              nodes: {p: [10, 20]}
+              fixtures:
+                - {id: fx, kind: toilet, space: s, center: [100, 200], size: {width_mm: 400, depth_mm: 650}, front_deg: 30}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k}]
+  - name: order_after_including_elements
+    claims: [S33]
+    title: component elements come after the including level's elements, in include order
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c:
+              params: {n: {}}
+              nodes: {"p{n}": [=n, 0]}
+              equipment: [{id: "q{n}", type: light, mount: {kind: space, space: s}}]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: {z: [0, 0]}
+                      equipment: [{id: first, type: light, mount: {kind: space, space: s}}]
+                      include:
+                        - {component: c, as: k2, params: {n: 2}}
+                        - {component: c, as: k1, params: {n: 1}}
+  - name: component_extra_param
+    claims: [S30]
+    title: passing an undeclared component parameter is EVL-08
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {params: {a: {default: 1}}, nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k, params: {zz: 1}}]
+  - name: component_sees_document_params
+    claims: [S30]
+    title: a document component sees document parameters and its own parameters override them
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {w: 910, h: 100}
+          components:
+            c:
+              params: {h: {default: 5}}
+              nodes: {p: [=w, =h]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k}]
+  - name: library_reads_document_param
+    claims: [S35]
+    title: a library component that reads a document parameter is EVL-02
+    evaluate:
+      files:
+        libs/lib_a.yaml: |
+          madori_library: "1.0"
+          components:
+            c:
+              nodes: {p: [=w, 0]}
+        case.src.yaml: |
+          madori: "1.0"
+          params: {w: 910}
+          imports:
+            la: {path: libs/lib_a.yaml, sha256: "@sha256:libs/lib_a.yaml@"}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: la.c, as: k}]
+  - name: library_component_by_bare_name
+    claims: [S84]
+    title: a library component includes another component of the same library by name alone
+    evaluate:
+      files:
+        libs/lib_b.yaml: |
+          madori_library: "1.0"
+          components:
+            inner:
+              params: {x: {default: 7}}
+              nodes: {p: [=x, 0]}
+            outer:
+              nodes: {o: [0, 0]}
+              include: [{component: inner, as: i, at: [100, 0], params: {x: 3}}]
+        case.src.yaml: |
+          madori: "1.0"
+          imports:
+            lb: {path: libs/lib_b.yaml, sha256: "@sha256:libs/lib_b.yaml@"}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: lb.outer, as: k}]
+  - name: library_bare_name_hits_document_component
+    claims: [S84]
+    title: a bare name inside a library does not reach a document component of the same name
+    evaluate:
+      files:
+        libs/lib_c.yaml: |
+          madori_library: "1.0"
+          components:
+            outer:
+              nodes: {o: [0, 0]}
+              include: [{component: inner, as: i}]
+        case.src.yaml: |
+          madori: "1.0"
+          imports:
+            lc: {path: libs/lib_c.yaml, sha256: "@sha256:libs/lib_c.yaml@"}
+          components:
+            inner: {nodes: {p: [1, 1]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: lc.outer, as: k}]
+  - name: library_without_version
+    claims: [S90]
+    title: a library without madori_library is EVL-09
+    evaluate:
+      files:
+        libs/lib_d.yaml: |
+          components:
+            c: {nodes: {p: [0, 0]}}
+        case.src.yaml: |
+          madori: "1.0"
+          imports:
+            ld: {path: libs/lib_d.yaml, sha256: "@sha256:libs/lib_d.yaml@"}
+  - name: library_missing_file
+    claims: [S34]
+    title: a missing library file is EVL-09
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          imports:
+            lm: {path: libs/missing.yaml, sha256: "0000000000000000000000000000000000000000000000000000000000000000"}
+  - name: library_hash_recorded
+    claims: [S43]
+    title: the SHA-256 of each imported library is recorded in the provenance, even when unused
+    evaluate:
+      files:
+        libs/lib_e.yaml: |
+          madori_library: "1.0"
+          components: {}
+        case.src.yaml: |
+          madori: "1.0"
+          imports:
+            le: {path: libs/lib_e.yaml, sha256: "@sha256:libs/lib_e.yaml@"}
+            mx: {path: libs/maker_x.yaml, sha256: "@sha256:libs/maker_x.yaml@"}
+          site: {v: 1}
+  - name: rotation_45
+    claims: [S88]
+    title: "rotation_deg: 45 is EVL-03"
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k, rotation_deg: 45}]
+  - name: at_one_coordinate
+    claims: [S88]
+    title: "at: [0] is EVL-03"
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k, at: [0]}]
+  - name: at_decimal
+    claims: [S88]
+    title: "at: [0.5, 0] is EVL-03"
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k, at: [0.5, 0]}]
+  - name: mirror_number
+    claims: [S88]
+    title: "mirror: 1 is EVL-03"
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k, mirror: 1}]
+  - name: bad_as
+    claims: [S88]
+    title: an as that is not an id is EVL-03
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: K1}]
+  - name: component_body_levels
+    claims: [S89]
+    title: a field not allowed in a component body is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}, levels: []}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: c, as: k}]
+  - name: component_bad_name
+    claims: [S89]
+    title: a component name that is not an id is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            Box: {nodes: {p: [0, 0]}}
+  - name: include_on_building_floor
+    claims: [S31]
+    title: include on a building floor
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            c: {nodes: {p: [0, 0]}, spaces: [{id: s, kind: common_corridor, boundary: [p]}]}
+          buildings:
+            - id: b
+              floors:
+                - id: f1
+                  nodes: {z: [1, 1]}
+                  include: [{component: c, as: k, at: [10, 10]}]

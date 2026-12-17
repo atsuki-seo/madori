@@ -1,0 +1,135 @@
+description: >-
+  Validation (SPEC 8) beyond the reference tests. Each document is spec/examples/<base>.yaml with
+  `patch` applied (see FORMAT.md).
+cases:
+  - name: eqp02_unknown_equipment_height
+    claims: [S80]
+    title: wall equipment with no height over a window
+    validate:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 1000},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: eqp02_unknown_window_height
+    claims: [S80]
+    title: wall equipment over a window whose height is unknown
+    validate:
+      base: minimal_1k
+      patch:
+        - delete: buildings.0.unit_types.0.levels.0.openings[id=win_south].height_mm
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 1000, height_mm: 1000},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: eqp02_unknown_sill
+    claims: [S80]
+    title: wall equipment over a window whose sill is unknown
+    validate:
+      base: minimal_1k
+      patch:
+        - delete: buildings.0.unit_types.0.levels.0.openings[id=win_south].window.sill_mm
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 1000, height_mm: 1000},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: eqp02_inside_window
+    claims: [S80]
+    title: wall equipment inside a window is an EQP-02 error
+    validate:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 1000, height_mm: 1800},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: eqp02_above_window
+    claims: [S80]
+    title: wall equipment above a window is not EQP-02
+    validate:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 1000, height_mm: 1801},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: eqp02_at_window_edge
+    claims: [S80]
+    title: wall equipment exactly at the end of a window is not EQP-02
+    validate:
+      base: minimal_1k
+      patch:
+        - append: buildings.0.unit_types.0.levels.0.equipment
+          value: {id: q_win, type: outlet, mount: {kind: wall, edge: w_ab, face: room, offset_mm: 2090, height_mm: 1000},
+                  spec: {gangs: 1, grounding: none, voltage: 100}}
+  - name: edg02_unknown_beyond
+    claims: [S79]
+    title: a one-sided wall without beyond is an EDG-02 warning when the building has no floors
+    validate:
+      base: minimal_1k
+      patch:
+        - delete: buildings.0.unit_types.0.levels.0.edges[id=w_bc].wall.beyond
+  - name: edg02_beyond_on_shared_wall
+    claims: [S79]
+    title: beyond on a wall with spaces on both sides is an EDG-02 error
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.edges[id=w_be].wall.beyond
+          value: outdoor
+  - name: schema_stops_later_stages
+    claims: [S49, S50]
+    title: a schema violation hides later validation codes
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.spaces.0.color
+          value: red
+        - set: buildings.0.unit_types.0.levels.0.openings.0.edge
+          value: nope
+  - name: schema_unquoted_date
+    claims: [S1, S50]
+    title: a date value where the schema expects a string
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.built
+          value: 2015-04-01
+  - name: opening_exceeds_edge_by_half
+    claims: [S54]
+    title: an opening that ends exactly at the end of its edge is not OPN-02
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.openings[id=win_south].width_mm
+          value: 2330
+  - name: opening_exceeds_edge
+    claims: [S54]
+    title: an opening longer than its edge by 1 mm is OPN-02
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.openings[id=win_south].width_mm
+          value: 2331
+  - name: fixture_touching_boundary
+    claims: [S54]
+    title: a fixture whose footprint touches the space boundary is inside
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.fixtures[id=counter].center
+          value: [3800, 3340]
+  - name: fixture_out_by_one
+    claims: [S54]
+    title: a fixture whose footprint leaves the space by 1 mm is FIX-01
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.fixtures[id=counter].center
+          value: [3801, 3340]
+  - name: fixture_out_by_half
+    claims: [S54]
+    title: a fixture whose footprint leaves the space by 0.5 mm
+    validate:
+      base: minimal_1k
+      patch:
+        - set: buildings.0.unit_types.0.levels.0.fixtures[id=counter].size.width_mm
+          value: 1501
+        - set: buildings.0.unit_types.0.levels.0.fixtures[id=counter].center
+          value: [3800, 3340]

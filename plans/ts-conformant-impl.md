@@ -690,6 +690,9 @@ Groups that can run in parallel: P1-1, P1-2, P1-3; P2-1, P2-2; P3-2, P3-3 (after
 | A template `{"a:b"}` splits the format at the last colon, even inside a string literal, giving EVL-07 | fixture `render-colon_in_string_literal` / SPEC 5.4 | The spec document does not say how to find the format separator. Follow the reference implementation |
 | `years_since` of a date after `as_of` returns a negative count (for example -2) | fixtures of `years_since` / SPEC 5.3 | The spec document is silent. Follow the reference implementation |
 | Parameters are all parsed in written order before being evaluated in name order, so a later syntax error (EVL-01) is reported before an earlier evaluation error | fixtures for S91 / SPEC 5.5 | The spec document is silent. Follow the reference implementation (S91) |
+| `to_json` returns `float(v)`, so a finite decimal with more digits than a double holds is rounded (for example 1000000000000000000876/25 becomes 40000000000000000000) | fixtures `to_json/random-0050.json`, `to_json/random-0082.json` / SPEC 5.3, 3.6 | Follow the spec document: write the exact decimal. Both fixtures are in `divergences.yaml` |
+| Number literals and `years_since` accept any Unicode digit (Python's `\d`) | `evaluate.py:43` / SPEC 5.3 (`digit` in the grammar) | Follow the spec document: accept ASCII digits only. No fixture covers it |
+| Equality of nested values treats `True == Fraction(1)` as equal inside lists and maps | `evaluate.py` (`==` on Python values) / SPEC 5.2 (maps are not a value kind) | Not reachable from a source document in practice; the TS implementation compares kinds strictly. No fixture covers it |
 | Validation reports carry no location (path). The spec document only requires the validator to "report what it finds along with the code", not a path | `validate.py:35-47` / SPEC 2.2 | Not applicable (not a bug). The TS implementation may carry locations, but they are not used in the comparison |
 
 ---

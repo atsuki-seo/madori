@@ -117,5 +117,8 @@
     1765
    ]
   ]
+ },
+ "float_check": {
+  "correctly_rounded": []
  }
 }

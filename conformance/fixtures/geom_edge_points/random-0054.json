@@ -61,5 +61,8 @@
     6110
    ]
   ]
+ },
+ "float_check": {
+  "correctly_rounded": []
  }
 }

@@ -126,6 +126,26 @@ describe("comparing a case", () => {
     expect(compareResult(fixture("geom_area", { expect: expectOk, float_check: near }), { ok: { signed_area: 1.5 } }).match).toBe(false);
   });
 
+  it("accepts a difference at a correctly_rounded path only when it equals the listed value", () => {
+    const expectOk = { ok: { area: 2.5, outline: [[1.25, 1.5000000000000002], [3, 4]] } };
+    const check = { correctly_rounded: [{ path: ["outline", 0, 1], value: 1.5 }] };
+    const f = fixture("geom_offset", { expect: expectOk, float_check: check });
+    const outline = (y: number) => ({ ok: { area: 2.5, outline: [[1.25, y], [3, 4]] } });
+    expect(compareResult(f, outline(1.5000000000000002))).toEqual({ match: true, floatLastUnit: false });
+    expect(compareResult(f, outline(1.5))).toEqual({ match: true, floatLastUnit: true });
+    expect(compareResult(f, outline(1.5000000000000004)).match).toBe(false);
+    expect(compareResult(f, { ok: { area: 2.4, outline: [[1.25, 1.5], [3, 4]] } }).match).toBe(false);
+  });
+
+  it("accepts a whole subtree listed under correctly_rounded", () => {
+    const f = fixture("geom_edge_points", {
+      expect: { ok: [[0, 0], [1, 1], [2, 0]] },
+      float_check: { correctly_rounded: [{ path: [], value: [[0, 0], [0.5, 0.75], [1, 1], [2, 0]] }] },
+    });
+    expect(compareResult(f, { ok: [[0, 0], [0.5, 0.75], [1, 1], [2, 0]] }).match).toBe(true);
+    expect(compareResult(f, { ok: [[0, 0], [0.5, 0.7], [1, 1], [2, 0]] }).match).toBe(false);
+  });
+
   it("treats a malformed adapter result as a mismatch", () => {
     const f = fixture("expr", { expect: { ok: 1 } });
     expect(compareResult(f, 1).match).toBe(false);

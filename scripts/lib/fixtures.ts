@@ -54,12 +54,18 @@ export type Kind = (typeof KINDS)[number];
 
 export type Expect = { ok: Value } | { error: ValueObject };
 
+export interface CorrectlyRounded {
+  path: Path;
+  value: Value;
+}
+
 export interface Fixture {
   id: string;
   kind: Kind;
   input: Value;
   expect: Expect;
   nearSites: number;
+  correctlyRounded: CorrectlyRounded[];
 }
 
 export type Adapter = (input: Value) => unknown;
@@ -167,7 +173,23 @@ export function parseFixture(id: string, text: string): Fixture {
     input: f.input ?? null,
     expect: toExpect(f.expect, `${id} expect`),
     nearSites: Array.isArray(near) ? near.length : 0,
+    correctlyRounded: parseCorrectlyRounded(check?.correctly_rounded, `${id} float_check.correctly_rounded`),
   };
+}
+
+function parseCorrectlyRounded(v: Value | undefined, what: string): CorrectlyRounded[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) throw new Error(`${what} is not an array`);
+  return v.map((entry, i) => {
+    const o = asObject(entry, `${what}[${i}]`);
+    if (!Array.isArray(o.path) || !Object.hasOwn(o, "value")) throw new Error(`${what}[${i}] needs path and value`);
+    const path = o.path.map((seg): string | number => {
+      if (typeof seg === "string") return seg;
+      if (seg instanceof Num && seg.den === 1n) return Number(seg.num);
+      throw new Error(`${what}[${i}] has a bad path segment ${show(seg)}`);
+    });
+    return { path, value: o.value! };
+  });
 }
 
 export function loadFixtures(dir: string): Fixture[] {
@@ -232,6 +254,19 @@ export function differences(expected: Value, actual: Value, path: Path = [], out
 export function valuesEqual(a: Value, b: Value): boolean {
   return differences(a, b).length === 0;
 }
+
+function valueAt(v: Value, path: Path): Value | undefined {
+  let cur: Value | undefined = v;
+  for (const seg of path) {
+    if (Array.isArray(cur) && typeof seg === "number") cur = cur[seg];
+    else if (isPlainObject(cur) && typeof seg === "string" && Object.hasOwn(cur, seg)) cur = (cur as ValueObject)[seg];
+    else return undefined;
+  }
+  return cur;
+}
+
+const isPrefix = (prefix: Path, path: Path) =>
+  prefix.length <= path.length && prefix.every((seg, i) => seg === path[i]);
 
 export function severityCodes(items: Value | undefined): Set<string> {
   if (!Array.isArray(items)) throw new Error("issue list is not an array");
@@ -319,10 +354,19 @@ export function compareExpect(fixture: Fixture, actual: Expect): Verdict {
   }
   const diffs = differences(e, a);
   if (diffs.length === 0) return { match: true, floatLastUnit: false };
-  // `float_check` says a rounding site lies within the SPEC 3.6 tolerance of its boundary but not where
-  // in the output it lands (a flipped area propagates into sums, m2 and jo), so a fixture with such a
-  // site accepts any difference that changes only numbers or strings, never the shape (plan D9).
-  if (fixture.nearSites > 0 && diffs.every((d) => d.scalar)) return { match: true, floatLastUnit: true };
+  // `float_check.near` says a rounding site lies within the SPEC 3.6 tolerance of its boundary but not
+  // where in the output it lands (a flipped area propagates into sums, m2 and jo), so a fixture with such
+  // a site accepts any difference that changes only numbers or strings, never the shape. A difference
+  // under a `float_check.correctly_rounded` location passes only when the result there equals the
+  // reference algorithm run with correctly rounded trigonometry (plan D9).
+  const atCorrectlyRounded = (d: Difference) =>
+    fixture.correctlyRounded.some((cr) => {
+      const got = valueAt(a, cr.path);
+      return got !== undefined && isPrefix(cr.path, d.path) && valuesEqual(cr.value, got);
+    });
+  if (diffs.every((d) => (fixture.nearSites > 0 && d.scalar) || atCorrectlyRounded(d))) {
+    return { match: true, floatLastUnit: true };
+  }
   const first = diffs[0]!;
   const more = diffs.length > 1 ? ` (+${diffs.length - 1} more)` : "";
   return { match: false, reason: `${showPath(first.path)}: ${first.detail}${more}` };

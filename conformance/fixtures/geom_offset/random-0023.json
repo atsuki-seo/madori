@@ -239,6 +239,16 @@
   "exact_boundary_sites": 0,
   "min_margin": "0.0515919",
   "near": [],
-  "reference_matches_exact": true
+  "reference_matches_exact": true,
+  "correctly_rounded": [
+   {
+    "path": [
+     "outline",
+     27,
+     0
+    ],
+    "value": -190.3687543002461
+   }
+  ]
  }
 }

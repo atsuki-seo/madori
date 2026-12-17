@@ -141,5 +141,8 @@
     -3124
    ]
   ]
+ },
+ "float_check": {
+  "correctly_rounded": []
  }
 }

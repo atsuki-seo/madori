@@ -10,56 +10,9 @@
 #   ts:        what the TypeScript implementation does
 #   test:      name of the TypeScript test that checks the spec-conformant behavior
 #
-# float-last-unit differences are accepted automatically when the fixture's float_check lists a site
-# within tolerance, so they need no entry. An entry of that type needs only `case`.
-- case: geom_edge_points/random-0002.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0004.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0014.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0032.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0042.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/random-0051.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_edge_points/test_build-0001.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
-- case: geom_offset/random-0023.json
-  type: float-last-unit
-  spec: "3.6"
-  reference: glibc's sin/cos/asin/acos/atan2, which miss the correctly rounded double by one unit for some arguments
-  ts: correctly rounded trigonometric functions; equals the reference algorithm run with correctly rounded trigonometry, differing from the fixture only in the last unit of some coordinates
-  test: test/geom.test.ts > trigonometric functions are correctly rounded
+# float-last-unit differences need no entry: the comparison accepts them when the fixture's float_check
+# lists a rounding site within tolerance (`near`), or when the result equals the reference algorithm run
+# with correctly rounded trigonometry (`correctly_rounded`). An entry of that type needs only `case`.
 - case: geom_overlap/case-geom-overlap_triangle_half.json
   type: spec-governs
   spec: "8.2"

@@ -67,13 +67,25 @@ gate_runner_selftest() {
 }
 
 # Report only until the adapters exist: it fails only when the runner cannot produce a report.
+# Fixture kinds whose implementation is finished; the conformance gate fails on any failure in them.
+# Extended at each phase gate until it becomes "all" (P5-G).
+REQUIRED_KINDS="expr,to_json"
+
 gate_conformance_report() {
-  mkdir -p .cache &&
-    npx tsx scripts/conformance.ts --json > .cache/conformance.json &&
-    node -e '
+  mkdir -p .cache
+  local status=0
+  npx tsx scripts/conformance.ts --json --require "$REQUIRED_KINDS" > .cache/conformance.json || status=$?
+  node -e '
       const r = require("./.cache/conformance.json");
       const keys = ["checked", "passed", "failed", "unimplemented", "divergences", "stale", "incomplete"];
-      console.log(keys.map((k) => k + "=" + r[k]).join(" ") + " (report only)");'
+      console.log(keys.map((k) => k + "=" + r[k]).join(" ") + " (required: '"$REQUIRED_KINDS"')");' || return 1
+  return "$status"
+}
+
+gate_exact() {
+  local hits
+  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts || true)
+  [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
 
 gates=(
@@ -83,6 +95,7 @@ gates=(
   "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
+  "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
 )
 [ -f conformance/export.py ] && gates+=("G-MD-FIXTURES-FRESH gate_fixtures_fresh")

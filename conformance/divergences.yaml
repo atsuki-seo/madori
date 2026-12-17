@@ -12,4 +12,15 @@
 #
 # float-last-unit differences are accepted automatically when the fixture's float_check lists a site
 # within tolerance, so they need no entry. An entry of that type needs only `case`.
-[]
+- case: to_json/random-0050.json
+  type: spec-governs
+  spec: "5.3, 3.6"
+  reference: "to_json returns float(v), so 1000000000000000000876/25 is written as 40000000000000000000"
+  ts: "writes the exact finite decimal 40000000000000000035.04"
+  test: "test/expr.test.ts > result conversion (S15) > keeps decimals that a double cannot hold"
+- case: to_json/random-0082.json
+  type: spec-governs
+  spec: "5.3, 3.6"
+  reference: "to_json returns float(v), so 200000000000000000005/2 is written as 100000000000000000000"
+  ts: "writes the exact finite decimal 100000000000000000002.5"
+  test: "test/expr.test.ts > result conversion (S15) > keeps decimals that a double cannot hold"

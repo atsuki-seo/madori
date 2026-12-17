@@ -1,6 +1,6 @@
 import { decimalString } from "../num/decimal.ts";
 import { Rational } from "../num/rational.ts";
-import { type Ast, parseExpr } from "./parser.ts";
+import { type Ast, type BinaryOp, type CompareOp, parseExpr } from "./parser.ts";
 import { type Env, EvalError, isMap, kindOf, type Path, show, type Value, valuesEqual } from "./value.ts";
 
 function needNum(v: Value, path: Path, what: string): Rational {
@@ -27,7 +27,7 @@ function lookup(parts: string[], env: Env, path: Path): Value {
   return v;
 }
 
-function binary(op: string, a: Rational, b: Rational, path: Path): Rational {
+function binary(op: BinaryOp, a: Rational, b: Rational, path: Path): Rational {
   switch (op) {
     case "+":
       return a.add(b);
@@ -47,7 +47,7 @@ function binary(op: string, a: Rational, b: Rational, path: Path): Rational {
   }
 }
 
-function compare(op: string, a: Value, b: Value, path: Path): boolean {
+function compare(op: CompareOp, a: Value, b: Value, path: Path): boolean {
   if (a === null || b === null) throw new EvalError("EVL-15", path, "comparison operand is unknown (null)");
   if (kindOf(a) !== kindOf(b)) {
     throw new EvalError("EVL-03", path, `cannot compare values of different kinds (${show(a)} and ${show(b)})`);

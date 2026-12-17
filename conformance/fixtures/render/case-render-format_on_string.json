@@ -1,0 +1,24 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "a format applied to a string is EVL-03",
+ "claims": [
+  "S17",
+  "S18"
+ ],
+ "input": {
+  "template": "{s:02}",
+  "env": {
+   "s": "ab"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "テンプレートに入れられるのは整数か文字列です（'ab'）"
+  }
+ }
+}

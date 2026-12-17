@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "parameters are evaluated in dependency order",
+ "claims": [
+  "S21"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {c: =b + 1, b: =a * 2, a: 1}\nsite: {v: =c}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 3
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "c3bda74dea36064178ca47e8649ec35148c45f0eb958369ee2d25d0fa3d813bf",
+    "params": {
+     "a": 1,
+     "b": 2,
+     "c": 3
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "kind": "to_json",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 有限小数にならない結果",
+ "site": "test_eval.py:95",
+ "input": {
+  "value": {
+   "$frac": "1/3"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "結果 1/3 は有限小数になりません（丸める場合は floor などを使ってください）"
+  }
+ }
+}

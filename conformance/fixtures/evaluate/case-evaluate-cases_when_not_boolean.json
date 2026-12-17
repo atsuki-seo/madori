@@ -1,0 +1,29 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a cases condition that is not a boolean is EVL-03",
+ "claims": [
+  "S28"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: {cases: [{when: =1, then: 2}, {else: 3}]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "site",
+    "v",
+    "cases",
+    0,
+    "when"
+   ],
+   "message": "when は真偽値です（1）"
+  }
+ }
+}

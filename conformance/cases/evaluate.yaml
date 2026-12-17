@@ -1,0 +1,529 @@
+description: >-
+  Evaluating source documents (SPEC 5 and 6) beyond the reference tests. Each case writes `files` into a
+  copy of spec/examples/ and evaluates `entry` (default case.src.yaml) with `params` applied as
+  `--param name=value` would (each value parsed as YAML). Most documents are fragments: evaluation does
+  not validate unless the document has rules.
+cases:
+  - name: yaml11_yes
+    claims: [S1]
+    title: an unquoted yes parameter (YAML 1.2 reads a string)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {p: yes}
+          site: {v: =p}
+  - name: yaml11_on
+    claims: [S1]
+    title: an unquoted on value in the document (YAML 1.2 reads a string)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: on, w: off, x: y}
+  - name: yaml11_exponent
+    claims: [S1]
+    title: 1e3 (YAML 1.2 reads the number 1000)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {p: 1e3}
+          site: {v: 1e3, w: =p}
+  - name: yaml11_octal
+    claims: [S1]
+    title: 010 (YAML 1.2 reads the number 10)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: 010, w: 0o10}
+  - name: yaml11_date_value
+    claims: [S1]
+    title: an unquoted date value is copied (YAML 1.2 reads a string)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: 2026-12-14}
+  - name: yaml11_date_param
+    claims: [S1]
+    title: an unquoted date parameter used in an expression
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {as_of: 2026-12-14}
+          site: {v: '=years_since("2019-12")'}
+  - name: yaml11_key_yes
+    claims: [S1, S3]
+    title: an unquoted yes key (YAML 1.2 reads a string key)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {yes: 1}
+  - name: numeric_key
+    claims: [S3]
+    title: a numeric key is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {1: a}
+  - name: big_integer_param
+    claims: [S2]
+    title: an integer parameter above 2^53 is not rounded
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: 9007199254740993}
+          site: {v: =big, w: =big - 9007199254740992, x: =0.1 + 0.2 == 0.3}
+  - name: decimal_result
+    claims: [S15]
+    title: a finite decimal result is written as a decimal, an integer as an integer
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: =1/4, w: =7280/2, x: =0.5 + 0.5}
+  - name: non_terminating_result
+    claims: [S15]
+    title: a result of 1/3 is EVL-03
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: =1/3}
+  - name: boolean_result
+    claims: [S15]
+    title: a boolean expression result is written as a boolean
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: =1 < 2}
+  - name: text_field_template_only
+    claims: [S16]
+    title: a text field is a template, not an expression
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 3}
+          site: {name: "=n+1", remarks: "n={n}"}
+  - name: ext_not_evaluated
+    claims: [S6]
+    title: ext is copied without evaluating expressions, templates, or reserved words
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site:
+            ext:
+              acme: {f: =1+1, t: "{x}", r: [{repeat: {i: "1..3"}, v: =i}], c: {cases: [{else: 1}]}}
+  - name: node_table_key_template
+    claims: [S19]
+    title: keys of a node table and a heights table are templates
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {i: 3}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: {"p{i}": [0, 0], "q{i+1}": [=i*10, 0]}
+                      spaces:
+                        - id: s
+                          ceiling: {heights: {"p{i}": 2400, "q{i+1}": =2400+i}}
+  - name: other_table_key_not_template
+    claims: [S19]
+    title: keys of other tables are not templates
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {i: 3}
+          site: {"k{i}": 1}
+  - name: template_result_not_expression
+    claims: [S20]
+    title: a string parameter "=1" inserted by a template stays a string
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {s: '="=1"'}
+          site: {v: "{s}", w: "x{s}", x: =s}
+  - name: params_reverse_order
+    claims: [S21]
+    title: parameters are evaluated in dependency order
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {c: =b + 1, b: =a * 2, a: 1}
+          site: {v: =c}
+  - name: params_self_cycle
+    claims: [S21]
+    title: a parameter that refers to itself is EVL-04
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {a: =a + 1}
+  - name: choices_override_ok
+    claims: [S22]
+    title: overriding a parameter with choices to another choice
+    evaluate:
+      params: {k: gas}
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: {choices: [ih, gas], value: ih}}
+          site: {v: =k}
+  - name: choices_number_override
+    claims: [S22, S98]
+    title: a --param value is parsed as YAML before the choices check
+    evaluate:
+      params: {n: "2"}
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: {choices: [1, 2], value: 1}}
+          site: {v: =n * 10}
+  - name: choices_extra_key
+    claims: [S22]
+    title: a parameter table with keys other than choices and value is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: {choices: [a], value: a, note: x}}
+  - name: param_override_number
+    claims: [S98]
+    title: per_floor=8 becomes a number
+    evaluate:
+      params: {per_floor: "8", kitchen: gas}
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {per_floor: 10, kitchen: ih}
+          site: {v: =per_floor * 2, w: =kitchen}
+  - name: param_override_string_number
+    claims: [S98]
+    title: a quoted --param value stays a string
+    evaluate:
+      params: {per_floor: '"8"'}
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {per_floor: 10}
+          site: {v: =per_floor}
+  - name: param_named_building
+    claims: [S24]
+    title: a parameter named building is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {building: 1}
+  - name: param_bad_name
+    claims: [S24]
+    title: a parameter name with an upper-case letter is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {Width: 1}
+  - name: repeat_value_array
+    claims: [S25]
+    title: a range given as an array of values keeps its order
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: 5}
+          site: {xs: [{repeat: {i: [3, 1, =k, "a"]}, v: =i}]}
+  - name: repeat_empty_range
+    claims: [S25]
+    title: a range whose start is greater than its end has zero items
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{v: 0}, {repeat: {i: "3..2"}, v: =i}, {v: 9}]}
+  - name: repeat_nested_order
+    claims: [S25]
+    title: earlier repeat variables are outer loops and may be used by later ranges
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: [{i: "1..3"}, {j: "i..3"}], v: "{i}{j}"}]}
+  - name: repeat_spaces_in_range
+    claims: [S25]
+    title: a range with spaces and expressions at both ends
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 2}
+          site: {xs: [{repeat: {i: " n - 1 .. n * 2 "}, v: =i}]}
+  - name: repeat_limit_exact_filtered
+    claims: [S26]
+    title: a range of exactly 100,000 values filtered by when to one element
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..100000"}, when: "=i == 100000", v: =i}]}
+  - name: repeat_limit_over_filtered
+    claims: [S26]
+    title: a range of 100,001 values filtered by when to one element
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..100001"}, when: "=i == 1", v: =i}]}
+  - name: repeat_limit_exact
+    claims: [S26]
+    title: exactly 100,000 elements from one repeat
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..100000"}}]}
+  - name: repeat_limit_over
+    claims: [S26]
+    title: 100,001 elements from one repeat is EVL-06
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..100001"}}]}
+  - name: repeat_limit_total_over
+    claims: [S26]
+    title: a total of 100,001 elements across two repeats is EVL-06
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..50000"}}], ys: [{repeat: {i: "1..50001"}}]}
+  - name: repeat_limit_nested_over
+    claims: [S26]
+    title: two nested repeats of 400 x 251 combinations
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: [{i: "1..400"}, {j: "1..251"}], when: "=i == 1 and j == 1"}]}
+  - name: repeat_range_string_end
+    claims: [S26]
+    title: a range whose end is a string is EVL-06
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {x: abc}
+          site: {xs: [{repeat: {i: "1..x"}, v: =i}]}
+  - name: repeat_range_decimal_end
+    claims: [S26]
+    title: a range whose end is not an integer is EVL-06
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..2.5"}, v: =i}]}
+  - name: repeat_two_variables_one_entry
+    claims: [S25]
+    title: two variables in one repeat entry is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {i: "1..2", j: "1..2"}, v: =i}]}
+  - name: repeat_variable_named_unit
+    claims: [S24]
+    title: a repeat variable named unit is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{repeat: {unit: "1..2"}, v: 1}]}
+  - name: when_not_boolean
+    claims: [S27]
+    title: "when: =1 is EVL-03"
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{when: =1, v: 1}]}
+  - name: when_false
+    claims: [S27]
+    title: when without repeat drops the element when false
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {xs: [{when: =false, v: 1}, {when: =true, v: 2}]}
+  - name: cases_first_true
+    claims: [S28]
+    title: cases takes the first true branch, not the last
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 4}
+          site: {v: {cases: [{when: =n > 1, then: a}, {when: =n > 2, then: b}, {else: c}]}}
+  - name: cases_extra_key
+    claims: [S89]
+    title: another key next to cases is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: {cases: [{else: 1}], x: 1}}
+  - name: cases_else_not_last
+    claims: [S28]
+    title: an else that is not last is EVL-05
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: {cases: [{else: 1}, {when: =true, then: 2}, {else: 3}]}}
+  - name: cases_when_not_boolean
+    claims: [S28]
+    title: a cases condition that is not a boolean is EVL-03
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: {cases: [{when: =1, then: 2}, {else: 3}]}}
+  - name: nodes_array_form
+    claims: [S29]
+    title: the array form of nodes becomes a table
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes:
+                        - {id: a, at: [0, 0]}
+                        - repeat: {i: "1..3"}
+                          id: p{i}
+                          at: [=i*910, 0]
+  - name: nodes_array_bad_item
+    claims: [S29]
+    title: a node array item with an extra key is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: [{id: a, at: [0, 0], z: 1}]
+  - name: repeat_scope_inner_wins
+    claims: [S83]
+    title: an inner repeat variable with the same name takes precedence
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site:
+            xs:
+              - repeat: {i: "1..2"}
+                outer: =i
+                ys: [{repeat: {i: "5..6"}, inner: =i}]
+  - name: repeat_scope_outside
+    claims: [S83]
+    title: a repeat variable used outside its element is EVL-02
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site:
+            xs: [{repeat: {i: "1..2"}, v: =i}]
+            y: =i
+  - name: repeat_scope_shadows_param
+    claims: [S83]
+    title: a repeat variable shadows a parameter with the same name
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {i: 100}
+          site: {xs: [{repeat: {i: "1..2"}, v: =i}], y: =i}
+  - name: reserved_word_params_nested
+    claims: [S5]
+    title: params below the top level is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {params: {a: 1}}
+  - name: reserved_word_when_in_table
+    claims: [S5]
+    title: when in a table that is not an array element is EVL-12
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {when: =true}
+  - name: provenance_input_dropped
+    claims: [S43]
+    title: a provenance written in the source is replaced
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {a: =1/2}
+          provenance: {evaluator: {name: x, version: "0"}, source_sha256: "0"}
+          site: {v: =a}
+  - name: provenance_param_list
+    claims: [S43]
+    title: a list parameter in the provenance
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {xs: [1, 2.5, a]}
+          site: {v: 1}
+  - name: first_error_parameter_order
+    claims: [S91]
+    title: with two failing parameters, the first in name order is reported
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {b: =zz, a: =1/0}
+  - name: first_error_syntax_before_evaluation
+    claims: [S91]
+    title: a syntax error in a later parameter is reported before evaluation errors
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {b: =zz, a: =1/0, c: =1 +}
+  - name: first_error_document_order
+    claims: [S91, S92]
+    title: with two failing values, the first in document order is reported with its path
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {b: =1/0, a: =zz}
+          buildings: [{id: =1 +}]

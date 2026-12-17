@@ -1,0 +1,27 @@
+{
+ "kind": "render",
+ "origin": "recorded:test_eval",
+ "title": "EVL-07 使えない書式",
+ "site": "test_eval.py:105",
+ "input": {
+  "template": "{f:x}",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   },
+   "s": "A"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-07",
+   "path": [],
+   "message": "テンプレート「{f:x}」の書式「x」は使えません（例: 02）"
+  }
+ }
+}

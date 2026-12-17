@@ -1,0 +1,57 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "include on a building floor",
+ "claims": [
+  "S31"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  c: {nodes: {p: [0, 0]}, spaces: [{id: s, kind: common_corridor, boundary: [p]}]}\nbuildings:\n  - id: b\n    floors:\n      - id: f1\n        nodes: {z: [1, 1]}\n        include: [{component: c, as: k, at: [10, 10]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "floors": [
+      {
+       "id": "f1",
+       "nodes": {
+        "z": [
+         1,
+         1
+        ],
+        "k_p": [
+         10,
+         10
+        ]
+       },
+       "spaces": [
+        {
+         "id": "k_s",
+         "kind": "common_corridor",
+         "boundary": [
+          "k_p"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "19885a96dbd8bd73957fcba6c1c3f024d759d32f4c32c0425806b2d06f12c244",
+    "params": {}
+   }
+  }
+ }
+}

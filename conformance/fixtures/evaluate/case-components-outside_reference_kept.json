@@ -1,0 +1,123 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a component door opens into the including document's kitchen",
+ "claims": [
+  "S31"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  door_wall:\n    nodes: {a: [0, 0], b: [1820, 0]}\n    edges:\n      - {id: w, from: a, to: b, kind: wall, wall: {thickness_mm: 100}}\n    openings:\n      - {id: d, edge: w, kind: door, offset_mm: 100, width_mm: 800, height_mm: 2000,\n         door: {leaf: single, into: kitchen, hinge: from, role: interior}}\n    equipment:\n      - {id: sw, type: switch, mount: {kind: wall, edge: w, face: kitchen, offset_mm: 1000, height_mm: 1200},\n         controls: [light_k, la], group: g}\n      - {id: la, type: light, mount: {kind: ceiling, space: kitchen, at: [100, 100]}}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes: {p: [0, 0]}\n            spaces: [{id: kitchen, kind: k, boundary: [p]}]\n            include:\n              - {component: door_wall, as: x, at: [100, 200]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "p": [
+           0,
+           0
+          ],
+          "x_a": [
+           100,
+           200
+          ],
+          "x_b": [
+           1920,
+           200
+          ]
+         },
+         "spaces": [
+          {
+           "id": "kitchen",
+           "kind": "k",
+           "boundary": [
+            "p"
+           ]
+          }
+         ],
+         "edges": [
+          {
+           "id": "x_w",
+           "from": "x_a",
+           "to": "x_b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          }
+         ],
+         "openings": [
+          {
+           "id": "x_d",
+           "edge": "x_w",
+           "kind": "door",
+           "offset_mm": 100,
+           "width_mm": 800,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "kitchen",
+            "hinge": "from",
+            "role": "interior"
+           }
+          }
+         ],
+         "equipment": [
+          {
+           "id": "x_sw",
+           "type": "switch",
+           "mount": {
+            "kind": "wall",
+            "edge": "x_w",
+            "face": "kitchen",
+            "offset_mm": 1000,
+            "height_mm": 1200
+           },
+           "controls": [
+            "light_k",
+            "x_la"
+           ],
+           "group": "x_g"
+          },
+          {
+           "id": "x_la",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "kitchen",
+            "at": [
+             200,
+             300
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "9306f9a5d39d892d95eb604bfec052c9d06b1d5fd2fbf55edfca3fe7bc10abca",
+    "params": {}
+   }
+  }
+ }
+}

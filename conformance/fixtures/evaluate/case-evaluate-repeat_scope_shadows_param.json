@@ -1,0 +1,41 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a repeat variable shadows a parameter with the same name",
+ "claims": [
+  "S83"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {i: 100}\nsite: {xs: [{repeat: {i: \"1..2\"}, v: =i}], y: =i}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "v": 1
+     },
+     {
+      "v": 2
+     }
+    ],
+    "y": 100
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "44f11e623ed39f84a1d6ec87fb9b123a94f42f41ac9ee78b071d962e06c08d9a",
+    "params": {
+     "i": 100
+    }
+   }
+  }
+ }
+}

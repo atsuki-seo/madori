@@ -1,0 +1,23 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "a boolean in a template is EVL-03",
+ "claims": [
+  "S17"
+ ],
+ "input": {
+  "template": "x{t}",
+  "env": {
+   "t": true
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "テンプレートに入れられるのは整数か文字列です（True）"
+  }
+ }
+}

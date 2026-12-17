@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a component name that is not an id is EVL-12",
+ "claims": [
+  "S89"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  Box: {nodes: {p: [0, 0]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "components",
+    "Box"
+   ],
+   "message": "部品名「Box」は英小文字・数字・_ で書きます"
+  }
+ }
+}

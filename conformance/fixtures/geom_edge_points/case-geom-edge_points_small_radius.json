@@ -1,0 +1,44 @@
+{
+ "kind": "geom_edge_points",
+ "origin": "case:geom.yaml",
+ "title": "an arc whose radius is below the tolerance",
+ "claims": [
+  "S55"
+ ],
+ "input": {
+  "p": [
+   0,
+   0
+  ],
+  "q": [
+   0,
+   1
+  ],
+  "sagitta": 0.4,
+  "arc_tol_mm": 0.5
+ },
+ "expect": {
+  "ok": [
+   [
+    0,
+    0
+   ],
+   [
+    -0.2876952648395531,
+    0.17984378812835766
+   ],
+   [
+    -0.4,
+    0.5000000000000001
+   ],
+   [
+    -0.28769526483955293,
+    0.8201562118716426
+   ],
+   [
+    0,
+    1
+   ]
+  ]
+ }
+}

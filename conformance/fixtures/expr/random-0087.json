@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 87",
+ "input": {
+  "src": "if(37 <= 7, years_since(\"2019-02-15\") // years_since(\"2030-01\"), if(not t, min(5, 100000000000000000000, 1), -obj.x)) == s",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "型の違う値を比較しています（Fraction(-3, 1) と 'ih'）"
+  }
+ }
+}

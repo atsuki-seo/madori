@@ -1,0 +1,14 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "and は短絡する",
+ "site": "test_eval.py:81",
+ "input": {
+  "src": "false and 1/0 == 1",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": false
+ }
+}

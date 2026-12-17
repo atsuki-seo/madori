@@ -1,0 +1,46 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a range with spaces and expressions at both ends",
+ "claims": [
+  "S25"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {n: 2}\nsite: {xs: [{repeat: {i: \" n - 1 .. n * 2 \"}, v: =i}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "v": 1
+     },
+     {
+      "v": 2
+     },
+     {
+      "v": 3
+     },
+     {
+      "v": 4
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "8be1ad08c4d6f5a0b9ad876357bf760b513be39627d81d8f05a8735a9c503283",
+    "params": {
+     "n": 2
+    }
+   }
+  }
+ }
+}

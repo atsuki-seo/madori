@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "overriding a parameter with choices to another choice",
+ "claims": [
+  "S22"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {k: {choices: [ih, gas], value: ih}}\nsite: {v: =k}\n"
+  },
+  "params": {
+   "k": "gas"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": "gas"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "d24973fded320898f1a970525d08824a61f0e9e6a2556cfb48d2d32be7402ec7",
+    "params": {
+     "k": "gas"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 83",
+ "input": {
+  "src": "min((c), obj.x / years_since(\"2028-12-15\"), obj.x / 41) @ floor(min(obj.x, 11, 0.29))",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「min((c), obj.x / years_since(\"2028-12-15\"), obj.x / 41) @ floor(min(obj.x, 11, 0.29))」の 56 文字目を読めません"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 数と真偽値の足し算",
+ "site": "test_eval.py:92",
+ "input": {
+  "src": "1 + true",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "+ の右辺は数である必要があります（True）"
+  }
+ }
+}

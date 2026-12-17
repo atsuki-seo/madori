@@ -1,0 +1,37 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 88",
+ "input": {
+  "src": "if(f, if(t or t, if(t, \"a\\\"b\", s), if(false, \"a\\\"b\", s)), if((f), if(true, \"gas\", \"ih\"), if(t, \"a\\\"b\", \"ih\")))",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "a\"b"
+ }
+}

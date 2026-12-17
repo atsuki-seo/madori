@@ -1,0 +1,18 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "an integer literal above 2^53 is exact",
+ "claims": [
+  "S2"
+ ],
+ "input": {
+  "src": "9007199254740993 - 9007199254740992",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "1/1"
+  }
+ }
+}

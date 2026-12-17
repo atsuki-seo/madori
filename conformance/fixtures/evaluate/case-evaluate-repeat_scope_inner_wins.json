@@ -1,0 +1,54 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an inner repeat variable with the same name takes precedence",
+ "claims": [
+  "S83"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite:\n  xs:\n    - repeat: {i: \"1..2\"}\n      outer: =i\n      ys: [{repeat: {i: \"5..6\"}, inner: =i}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "outer": 1,
+      "ys": [
+       {
+        "inner": 5
+       },
+       {
+        "inner": 6
+       }
+      ]
+     },
+     {
+      "outer": 2,
+      "ys": [
+       {
+        "inner": 5
+       },
+       {
+        "inner": 6
+       }
+      ]
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "4ee9e7466e5cde76b3a789a72b6cff5a96077178ff6f5f710f3f5635a54939fc",
+    "params": {}
+   }
+  }
+ }
+}

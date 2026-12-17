@@ -1,0 +1,783 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "mirroring and the four rotations applied to nodes, arcs, fixtures, equipment, and stairs",
+ "claims": [
+  "S32"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  c:\n    nodes: {p: [0, 0], q: [1000, 0], r: [1000, 500]}\n    edges:\n      - {id: e, from: p, to: q, kind: wall, wall: {thickness_mm: 100}, arc: {sagitta_mm: 100}}\n    openings:\n      - {id: o, edge: e, kind: window, offset_mm: 100, width_mm: 300, height_mm: 900}\n    fixtures:\n      - {id: fx, kind: toilet, space: s, center: [100, 200], size: {width_mm: 400, depth_mm: 650}, front_deg: 30}\n    equipment:\n      - {id: q1, type: light, mount: {kind: ceiling, space: s, at: [300, 400]}}\n      - {id: q2, type: outlet, mount: {kind: wall, edge: e, face: s, offset_mm: 50, height_mm: 250}}\n    spaces:\n      - {id: s, kind: stairs, boundary: [p, q, r], spec: {to_level: lv2, run: {from: [10, 20], to: [30, 40]}}}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include:\n              - repeat: [{m: [false, true]}, {r: [0, 90, 180, 270]}]\n                component: c\n                as: \"c_{if(m, 1, 0)}_{r}\"\n                at: [5000, 7000]\n                rotation_deg: =r\n                mirror: =m\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "c_0_0_p": [
+           5000,
+           7000
+          ],
+          "c_0_0_q": [
+           6000,
+           7000
+          ],
+          "c_0_0_r": [
+           6000,
+           7500
+          ],
+          "c_0_90_p": [
+           5000,
+           7000
+          ],
+          "c_0_90_q": [
+           5000,
+           8000
+          ],
+          "c_0_90_r": [
+           4500,
+           8000
+          ],
+          "c_0_180_p": [
+           5000,
+           7000
+          ],
+          "c_0_180_q": [
+           4000,
+           7000
+          ],
+          "c_0_180_r": [
+           4000,
+           6500
+          ],
+          "c_0_270_p": [
+           5000,
+           7000
+          ],
+          "c_0_270_q": [
+           5000,
+           6000
+          ],
+          "c_0_270_r": [
+           5500,
+           6000
+          ],
+          "c_1_0_p": [
+           5000,
+           7000
+          ],
+          "c_1_0_q": [
+           4000,
+           7000
+          ],
+          "c_1_0_r": [
+           4000,
+           7500
+          ],
+          "c_1_90_p": [
+           5000,
+           7000
+          ],
+          "c_1_90_q": [
+           5000,
+           6000
+          ],
+          "c_1_90_r": [
+           4500,
+           6000
+          ],
+          "c_1_180_p": [
+           5000,
+           7000
+          ],
+          "c_1_180_q": [
+           6000,
+           7000
+          ],
+          "c_1_180_r": [
+           6000,
+           6500
+          ],
+          "c_1_270_p": [
+           5000,
+           7000
+          ],
+          "c_1_270_q": [
+           5000,
+           8000
+          ],
+          "c_1_270_r": [
+           5500,
+           8000
+          ]
+         },
+         "edges": [
+          {
+           "id": "c_0_0_e",
+           "from": "c_0_0_p",
+           "to": "c_0_0_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": 100
+           }
+          },
+          {
+           "id": "c_0_90_e",
+           "from": "c_0_90_p",
+           "to": "c_0_90_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": 100
+           }
+          },
+          {
+           "id": "c_0_180_e",
+           "from": "c_0_180_p",
+           "to": "c_0_180_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": 100
+           }
+          },
+          {
+           "id": "c_0_270_e",
+           "from": "c_0_270_p",
+           "to": "c_0_270_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": 100
+           }
+          },
+          {
+           "id": "c_1_0_e",
+           "from": "c_1_0_p",
+           "to": "c_1_0_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": -100
+           }
+          },
+          {
+           "id": "c_1_90_e",
+           "from": "c_1_90_p",
+           "to": "c_1_90_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": -100
+           }
+          },
+          {
+           "id": "c_1_180_e",
+           "from": "c_1_180_p",
+           "to": "c_1_180_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": -100
+           }
+          },
+          {
+           "id": "c_1_270_e",
+           "from": "c_1_270_p",
+           "to": "c_1_270_q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           },
+           "arc": {
+            "sagitta_mm": -100
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "c_0_0_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_0_0_p",
+            "c_0_0_q",
+            "c_0_0_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              5010,
+              7020
+             ],
+             "to": [
+              5030,
+              7040
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_0_90_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_0_90_p",
+            "c_0_90_q",
+            "c_0_90_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              4980,
+              7010
+             ],
+             "to": [
+              4960,
+              7030
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_0_180_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_0_180_p",
+            "c_0_180_q",
+            "c_0_180_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              4990,
+              6980
+             ],
+             "to": [
+              4970,
+              6960
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_0_270_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_0_270_p",
+            "c_0_270_q",
+            "c_0_270_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              5020,
+              6990
+             ],
+             "to": [
+              5040,
+              6970
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_1_0_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_1_0_p",
+            "c_1_0_q",
+            "c_1_0_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              4990,
+              7020
+             ],
+             "to": [
+              4970,
+              7040
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_1_90_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_1_90_p",
+            "c_1_90_q",
+            "c_1_90_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              4980,
+              6990
+             ],
+             "to": [
+              4960,
+              6970
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_1_180_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_1_180_p",
+            "c_1_180_q",
+            "c_1_180_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              5010,
+              6980
+             ],
+             "to": [
+              5030,
+              6960
+             ]
+            }
+           }
+          },
+          {
+           "id": "c_1_270_s",
+           "kind": "stairs",
+           "boundary": [
+            "c_1_270_p",
+            "c_1_270_q",
+            "c_1_270_r"
+           ],
+           "spec": {
+            "to_level": "lv2",
+            "run": {
+             "from": [
+              5020,
+              7010
+             ],
+             "to": [
+              5040,
+              7030
+             ]
+            }
+           }
+          }
+         ],
+         "openings": [
+          {
+           "id": "c_0_0_o",
+           "edge": "c_0_0_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_0_90_o",
+           "edge": "c_0_90_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_0_180_o",
+           "edge": "c_0_180_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_0_270_o",
+           "edge": "c_0_270_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_1_0_o",
+           "edge": "c_1_0_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_1_90_o",
+           "edge": "c_1_90_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_1_180_o",
+           "edge": "c_1_180_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          },
+          {
+           "id": "c_1_270_o",
+           "edge": "c_1_270_e",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 300,
+           "height_mm": 900
+          }
+         ],
+         "fixtures": [
+          {
+           "id": "c_0_0_fx",
+           "kind": "toilet",
+           "space": "c_0_0_s",
+           "center": [
+            5100,
+            7200
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 30
+          },
+          {
+           "id": "c_0_90_fx",
+           "kind": "toilet",
+           "space": "c_0_90_s",
+           "center": [
+            4800,
+            7100
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 120
+          },
+          {
+           "id": "c_0_180_fx",
+           "kind": "toilet",
+           "space": "c_0_180_s",
+           "center": [
+            4900,
+            6800
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 210
+          },
+          {
+           "id": "c_0_270_fx",
+           "kind": "toilet",
+           "space": "c_0_270_s",
+           "center": [
+            5200,
+            6900
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 300
+          },
+          {
+           "id": "c_1_0_fx",
+           "kind": "toilet",
+           "space": "c_1_0_s",
+           "center": [
+            4900,
+            7200
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 150
+          },
+          {
+           "id": "c_1_90_fx",
+           "kind": "toilet",
+           "space": "c_1_90_s",
+           "center": [
+            4800,
+            6900
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 240
+          },
+          {
+           "id": "c_1_180_fx",
+           "kind": "toilet",
+           "space": "c_1_180_s",
+           "center": [
+            5100,
+            6800
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 330
+          },
+          {
+           "id": "c_1_270_fx",
+           "kind": "toilet",
+           "space": "c_1_270_s",
+           "center": [
+            5200,
+            7100
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 60
+          }
+         ],
+         "equipment": [
+          {
+           "id": "c_0_0_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_0_0_s",
+            "at": [
+             5300,
+             7400
+            ]
+           }
+          },
+          {
+           "id": "c_0_0_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_0_0_e",
+            "face": "c_0_0_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_0_90_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_0_90_s",
+            "at": [
+             4600,
+             7300
+            ]
+           }
+          },
+          {
+           "id": "c_0_90_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_0_90_e",
+            "face": "c_0_90_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_0_180_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_0_180_s",
+            "at": [
+             4700,
+             6600
+            ]
+           }
+          },
+          {
+           "id": "c_0_180_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_0_180_e",
+            "face": "c_0_180_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_0_270_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_0_270_s",
+            "at": [
+             5400,
+             6700
+            ]
+           }
+          },
+          {
+           "id": "c_0_270_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_0_270_e",
+            "face": "c_0_270_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_1_0_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_1_0_s",
+            "at": [
+             4700,
+             7400
+            ]
+           }
+          },
+          {
+           "id": "c_1_0_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_1_0_e",
+            "face": "c_1_0_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_1_90_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_1_90_s",
+            "at": [
+             4600,
+             6700
+            ]
+           }
+          },
+          {
+           "id": "c_1_90_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_1_90_e",
+            "face": "c_1_90_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_1_180_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_1_180_s",
+            "at": [
+             5300,
+             6600
+            ]
+           }
+          },
+          {
+           "id": "c_1_180_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_1_180_e",
+            "face": "c_1_180_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "c_1_270_q1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "c_1_270_s",
+            "at": [
+             5400,
+             7300
+            ]
+           }
+          },
+          {
+           "id": "c_1_270_q2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "c_1_270_e",
+            "face": "c_1_270_s",
+            "offset_mm": 50,
+            "height_mm": 250
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "4f163f928ab340f913cc3293768aa2ab17f9158af1ea96114ebf366bc2b3a487",
+    "params": {}
+   }
+  }
+ }
+}

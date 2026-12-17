@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a parameter table with keys other than choices and value is EVL-12",
+ "claims": [
+  "S22"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {k: {choices: [a], value: a, note: x}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "params",
+    "k"
+   ],
+   "message": "選択肢付きのパラメータは {choices: [...], value: 値} で書きます"
+  }
+ }
+}

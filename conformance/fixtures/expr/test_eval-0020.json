@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-02 未定義の関数",
+ "site": "test_eval.py:91",
+ "input": {
+  "src": "sqrt(2)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [],
+   "message": "関数「sqrt」は定義されていません"
+  }
+ }
+}

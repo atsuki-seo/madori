@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 if の条件が数",
+ "site": "test_eval.py:93",
+ "input": {
+  "src": "if(1, 2, 3)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "if の条件は真偽値である必要があります（Fraction(1, 1)）"
+  }
+ }
+}

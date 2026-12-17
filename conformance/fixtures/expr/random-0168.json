@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 168",
+ "input": {
+  "src": "ceil(48) < years_since(\"2027-04\") + 100000000000000000000 // 7.23 < ceil(48)",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「ceil(48) < years_since(\"2027-04\") + 100000000000000000000 // 7.23 < ceil(48)」: 比較は連結できません"
+  }
+ }
+}

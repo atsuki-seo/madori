@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an unquoted date parameter used in an expression",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {as_of: 2026-12-14}\nsite: {v: '=years_since(\"2019-12\")'}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "params",
+    "as_of"
+   ],
+   "message": "式の結果 datetime.date(2026, 12, 14) は値として使えません"
+  }
+ }
+}

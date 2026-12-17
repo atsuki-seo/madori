@@ -1,0 +1,51 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "ext is copied without evaluating expressions, templates, or reserved words",
+ "claims": [
+  "S6"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite:\n  ext:\n    acme: {f: =1+1, t: \"{x}\", r: [{repeat: {i: \"1..3\"}, v: =i}], c: {cases: [{else: 1}]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "ext": {
+     "acme": {
+      "f": "=1+1",
+      "t": "{x}",
+      "r": [
+       {
+        "repeat": {
+         "i": "1..3"
+        },
+        "v": "=i"
+       }
+      ],
+      "c": {
+       "cases": [
+        {
+         "else": 1
+        }
+       ]
+      }
+     }
+    }
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "6ddfedb6289c021988eb5ecc44d26fb049eaa35f76990ce9535cae757963fa27",
+    "params": {}
+   }
+  }
+ }
+}

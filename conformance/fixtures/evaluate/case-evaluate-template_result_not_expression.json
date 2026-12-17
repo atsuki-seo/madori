@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a string parameter \"=1\" inserted by a template stays a string",
+ "claims": [
+  "S20"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {s: '=\"=1\"'}\nsite: {v: \"{s}\", w: \"x{s}\", x: =s}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": "=1",
+    "w": "x=1",
+    "x": "=1"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "8e5e441c55da85fa3da602f7975aaf8609e0961262eb1771b74607cafeb6df35",
+    "params": {
+     "s": "=1"
+    }
+   }
+  }
+ }
+}

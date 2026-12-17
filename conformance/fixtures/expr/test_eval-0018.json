@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-01 比較の連結",
+ "site": "test_eval.py:89",
+ "input": {
+  "src": "1 < 2 < 3",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「1 < 2 < 3」: 比較は連結できません"
+  }
+ }
+}

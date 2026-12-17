@@ -1,0 +1,22 @@
+{
+ "kind": "render",
+ "origin": "recorded:test_eval",
+ "title": "テンプレートの書式",
+ "site": "test_eval.py:102",
+ "input": {
+  "template": "u{f}{n:02}",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   },
+   "s": "A"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "u503"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 92",
+ "input": {
+  "src": "if(if(true, false, f), ceil(17.92))",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "if は引数を3つ取ります: if(条件, 真のとき, 偽のとき)"
+  }
+ }
+}

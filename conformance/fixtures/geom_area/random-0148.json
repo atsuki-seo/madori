@@ -1,0 +1,42 @@
+{
+ "kind": "geom_area",
+ "origin": "random",
+ "title": "random ring 148",
+ "input": {
+  "ring": [
+   [
+    -604,
+    1353,
+    472
+   ],
+   [
+    -2803,
+    -1786,
+    0
+   ],
+   [
+    -3602,
+    -690,
+    30
+   ],
+   [
+    -3105,
+    3810,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": -10007951.521305056,
+   "area_mm2": 10007952
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.021305",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

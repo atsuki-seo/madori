@@ -1,0 +1,25 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a numeric key is EVL-12",
+ "claims": [
+  "S3"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {1: a}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "site"
+   ],
+   "message": "キー 1 が文字列として読めません。YAML 1.1 で真偽値・数になる y/n/yes/no/on/off などは引用符で囲んでください"
+  }
+ }
+}

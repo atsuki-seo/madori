@@ -1,0 +1,18 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "braces produced by a template are not evaluated again",
+ "claims": [
+  "S20"
+ ],
+ "input": {
+  "template": "{s}",
+  "env": {
+   "s": "{n}"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "{n}"
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since with a value that is not a year-month or date",
+ "claims": [
+  "S13"
+ ],
+ "input": {
+  "src": "years_since(\"2019\")",
+  "env": {
+   "as_of": "2026-12-14"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "years_since の引数と as_of は年月・日付の文字列です（'2019', '2026-12-14'）"
+  }
+ }
+}

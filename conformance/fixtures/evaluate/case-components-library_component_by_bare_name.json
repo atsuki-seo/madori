@@ -1,0 +1,57 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a library component includes another component of the same library by name alone",
+ "claims": [
+  "S84"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nimports:\n  lb: {path: libs/lib_b.yaml, sha256: \"760aa3abc5aff4b765dad8cac1d59d4646787ec9d29df5845d85ff77eb7242c6\"}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: lb.outer, as: k}]\n",
+   "libs/lib_b.yaml": "madori_library: \"1.0\"\ncomponents:\n  inner:\n    params: {x: {default: 7}}\n    nodes: {p: [=x, 0]}\n  outer:\n    nodes: {o: [0, 0]}\n    include: [{component: inner, as: i, at: [100, 0], params: {x: 3}}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "k_o": [
+           0,
+           0
+          ],
+          "k_i_p": [
+           103,
+           0
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "2ddb1ef7a522fd73518dbb48e12bf5a3c1ed588116ef3557f0d70fbd5a2075a3",
+    "params": {},
+    "imports": {
+     "lb": "760aa3abc5aff4b765dad8cac1d59d4646787ec9d29df5845d85ff77eb7242c6"
+    }
+   }
+  }
+ }
+}

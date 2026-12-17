@@ -1,0 +1,18 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "years_since 誕生日前",
+ "site": "test_eval.py:85",
+ "input": {
+  "src": "years_since(\"2019-12-15\")",
+  "env": {
+   "as_of": "2026-12-14"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "6/1"
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "abs with two arguments is EVL-01",
+ "claims": [
+  "S87"
+ ],
+ "input": {
+  "src": "abs(1, 2)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "abs は引数を1つ取ります"
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "two nested repeats of 400 x 251 combinations",
+ "claims": [
+  "S26"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: [{i: \"1..400\"}, {j: \"1..251\"}], when: \"=i == 1 and j == 1\"}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-06",
+   "path": [
+    "site",
+    "xs",
+    0,
+    "repeat"
+   ],
+   "message": "繰り返しで作る要素が上限 100000 を超えます"
+  }
+ }
+}

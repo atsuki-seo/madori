@@ -1,0 +1,1215 @@
+{
+ "kind": "evaluate",
+ "origin": "recorded:test_eval",
+ "title": "恒等性 {p.name}",
+ "site": "test_eval.py:298",
+ "input": {
+  "entry": "cottage.yaml",
+  "files": {
+   "cottage.yaml": "# 曲線の壁・独立柱・勾配天井・土間・ロフトと吹き抜け(中間層)・屋根・敷地の例(平屋＋ロフトの一戸建て)\nmadori: \"1.0\"\n\nlisting:\n  title: 森の平屋\n  target: {kind: building, ref: cottage}\n  transaction: sale\n  sale: {price_yen: 24800000, price_tax: included, condition: used, handover: {kind: negotiable}}\n  address: {prefecture: 長野県, municipality: 北佐久郡軽井沢町}\n  access:\n    - {line: しなの鉄道, station: 中軽井沢, walk_min: 25}\n  remarks: [冬季は前面道路の除雪あり]\n\nsite:\n  id: site\n  registered_area_m2: 210.5\n  boundary: [[0, 0], [15000, 0], [15000, 14000], [0, 14000]]\n  location: {lat: 36.35, lon: 138.6}\n  land_category: residential\n  rights: ownership\n  zoning: none\n  building_coverage_pct: 20\n  floor_area_ratio_pct: 20\n  roads:\n    - {boundary_edge: 0, kind: public, width_mm: 4500, frontage_mm: 15000, setback_required: false}\n  parking:\n    - {id: parking_1, spaces: 2, roofed: false}\n\nbuildings:\n  - id: cottage\n    kind: detached\n    structure: w\n    floors_above: 1\n    built: 2016-10\n    placement: {origin: [3500, 4000], rotation_deg: 0}\n\n    roof:                         # 片流れ屋根。高さは order 0 のレベルの床から\n      nodes:\n        r1: [-455, -1055]\n        r2: [7735, -1055]\n        r3: [7735, 5005]\n        r4: [-455, 5005]\n      planes:\n        - {id: roof_1, boundary: [r1, r2, r3, r4], heights: {r1: 2800, r2: 2800, r3: 5000, r4: 5000}}\n\n    unit_types:\n      - id: cottage_type\n        name: 平屋\n        equipment:\n          - {id: vent24, type: ventilation_24h, mount: {kind: unit}}\n        levels:\n          - id: f1\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes:\n              a: [0, 0]\n              b: [5460, 0]\n              c: [7280, 0]\n              d: [7280, 1820]\n              e: [5460, 1820]\n              f: [7280, 2730]\n              g: [6370, 2730]\n              h: [5460, 2730]\n              i: [7280, 4550]\n              j: [6370, 4550]\n              k: [5460, 4550]\n              l: [0, 4550]\n              s: [0, 1820]\n              t: [2730, 4550]\n              u: [2730, 1820]\n              p1: [2184, 819]           # 独立柱(364角)\n              p2: [2548, 819]\n              p3: [2548, 1183]\n              p4: [2184, 1183]\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, arc: {sagitta_mm: -600}, wall: {thickness_mm: 150, beyond: outdoor}}  # 南に張り出す曲線の壁\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_ed, from: e, to: d, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_be, from: b, to: e, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_df, from: d, to: f, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_eh, from: e, to: h, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_hg, from: h, to: g, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_gf, from: g, to: f, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_fi, from: f, to: i, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_gj, from: g, to: j, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_ij, from: i, to: j, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_jk, from: j, to: k, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_hk, from: h, to: k, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_kt, from: k, to: t, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_tl, from: t, to: l, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_ls, from: l, to: s, kind: wall, wall: {thickness_mm: 150, beyond: outdoor, load_bearing: true}}\n              - {id: w_sa, from: s, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor, load_bearing: true}}\n              - {id: w_su, from: s, to: u, kind: wall, wall: {thickness_mm: 100}}\n              - {id: w_ut, from: u, to: t, kind: wall, wall: {thickness_mm: 100}}\n              - {id: col_1, from: p1, to: p2, kind: wall, wall: {thickness_mm: 0, load_bearing: true}}   # 厚さ0 = 柱の仕上げ面\n              - {id: col_2, from: p2, to: p3, kind: wall, wall: {thickness_mm: 0, load_bearing: true}}\n              - {id: col_3, from: p3, to: p4, kind: wall, wall: {thickness_mm: 0, load_bearing: true}}\n              - {id: col_4, from: p4, to: p1, kind: wall, wall: {thickness_mm: 0, load_bearing: true}}\n            spaces:\n              - id: ldk\n                kind: ldk\n                name: LDK\n                boundary: [a, b, e, h, k, t, u, s]\n                holes: [[p1, p4, p3, p2]]\n                floor_finish: flooring\n                ceiling:                  # 北へ上がる勾配天井(穴の点も含め、すべて1つの平面上)\n                  heights: {a: 2400, b: 2400, e: 3040, h: 3360, k: 4000, t: 4000, u: 3040, s: 3040,\n                            p1: 2688, p2: 2688, p3: 2816, p4: 2816}\n              - {id: bedroom, kind: western, name: 寝室, boundary: [s, u, t, l], floor_finish: flooring}\n              - {id: bath, kind: bathroom, name: 浴室, boundary: [b, c, d, e], spec: {unit_bath_size: \"1616\"}}\n              - {id: wash, kind: washroom, name: 洗面所, boundary: [e, d, f, g, h]}\n              - {id: wc, kind: toilet, name: トイレ, boundary: [g, f, i, j]}\n              - {id: genkan, kind: entrance, name: 玄関, boundary: [h, g, j, k], floor_offset_mm: -150, floor_finish: tile}\n            openings:\n              - {id: win_s, edge: w_ab, kind: window, offset_mm: 1200, width_mm: 3000, height_mm: 2000,\n                 window: {style: sliding, sill_mm: 0, glazing: triple}}\n              - {id: win_w, edge: w_ls, kind: window, offset_mm: 800, width_mm: 1200, height_mm: 1100,\n                 window: {style: double_hung, sill_mm: 900, glazing: triple}}\n              - {id: win_bath, edge: w_cd, kind: window, offset_mm: 500, width_mm: 800, height_mm: 900,\n                 window: {style: casement, sill_mm: 1200, accessories: [grille]}}\n              - {id: door_bed, edge: w_ut, kind: door, offset_mm: 200, width_mm: 750, height_mm: 2000,\n                 door: {leaf: single, into: bedroom, hinge: from, role: interior}}\n              - {id: fold_bath, edge: w_ed, kind: folding_door, offset_mm: 400, width_mm: 800, height_mm: 1900,\n                 folding_door: {into: bath, panels: 2}}\n              - {id: door_wash, edge: w_hg, kind: door, offset_mm: 50, width_mm: 750, height_mm: 2000,\n                 door: {leaf: single, into: wash, hinge: from, role: interior}}\n              - {id: door_wc, edge: w_gj, kind: door, offset_mm: 100, width_mm: 650, height_mm: 2000,\n                 door: {leaf: single, into: genkan, hinge: to, role: interior}}\n              - {id: door_entr, edge: w_jk, kind: door, offset_mm: 50, width_mm: 800, height_mm: 2000,\n                 door: {leaf: single, into: exterior, hinge: from, role: entrance}}\n              - {id: pass_ent, edge: w_hk, kind: passage, offset_mm: 200, width_mm: 1000, height_mm: 2000}\n            fixtures:\n              - {id: tub, kind: bathtub, space: bath, center: [6370, 400], size: {width_mm: 1600, depth_mm: 700}, front_deg: 90,\n                 spec: {reheating: true}}\n              - {id: vanity, kind: vanity, space: wash, center: [5810, 2275], size: {width_mm: 750, depth_mm: 500}, front_deg: 0}\n              - {id: washer, kind: washer_space, space: wash, center: [6800, 2275], size: {width_mm: 640, depth_mm: 640}, front_deg: 180}\n              - {id: toilet, kind: toilet, space: wc, center: [6825, 4150], size: {width_mm: 400, depth_mm: 650}, front_deg: 270}\n              - {id: counter, kind: kitchen_counter, space: ldk, center: [4100, 3700], size: {width_mm: 2200, depth_mm: 650},\n                 front_deg: 270, spec: {layout: peninsula, style: face_to_face}}\n              - {id: hob, kind: cooktop, space: ldk, center: [4700, 3700], size: {width_mm: 600, depth_mm: 500}, front_deg: 270,\n                 spec: {fuel: ih, burners: 3}}\n            equipment:\n              - {id: stove, type: heater, mount: {kind: floor, space: ldk, at: [1200, 900]}, spec: {kind: wood_stove, fuel: wood}}\n              - {id: pendant, type: light, mount: {kind: ceiling, space: ldk, at: [3500, 2500]}, spec: {kind: pendant}}\n              - {id: out_l1, type: outlet, mount: {kind: wall, edge: w_sa, face: ldk, offset_mm: 600, height_mm: 250},\n                 spec: {gangs: 2, grounding: none, voltage: 100}}\n              - {id: out_l2, type: outlet, mount: {kind: wall, edge: w_kt, face: ldk, offset_mm: 2500, height_mm: 250},\n                 spec: {gangs: 2, grounding: none, voltage: 100}}\n              - {id: ac, type: aircon, mount: {kind: wall, edge: w_tl, face: bedroom, offset_mm: 1365, height_mm: 2100},\n                 spec: {capacity_kw: 2.2, rated_room_jo: 6, voltage: 100, width_mm: 800}}\n              - {id: eco, type: water_heater, mount: {kind: wall, edge: w_cd, face: exterior, offset_mm: 1500, height_mm: 0},\n                 spec: {kind: eco_cute}}\n              - {id: remote, type: water_heater_remote, mount: {kind: wall, edge: w_eh, face: ldk, offset_mm: 450, height_mm: 1100}}\n              - {id: fan_bath, type: ventilation_fan, mount: {kind: ceiling, space: bath, at: [6370, 1300]}}\n              - {id: alarm_l, type: fire_alarm, mount: {kind: ceiling, space: ldk, at: [4000, 1500]}, spec: {sensor: smoke}}\n              - {id: alarm_b, type: fire_alarm, mount: {kind: ceiling, space: bedroom, at: [1365, 3185]}, spec: {sensor: smoke}}\n              - {id: floor_heat, type: floor_heating, mount: {kind: space, space: ldk}, spec: {kind: hot_water}}\n          - id: f2\n            name: ロフト階\n            kind: mezzanine\n            order: 1\n            elevation_mm: 2400\n            nodes:\n              q: [0, 0]\n              m: [5460, 0]\n              n: [7280, 0]\n              o: [7280, 4550]\n              p: [5460, 4550]\n              t2: [2730, 4550]\n              u2: [2730, 1820]\n              s2: [0, 1820]\n              r: [0, 4550]\n            edges:\n              - {id: u_qm, from: q, to: m, kind: wall, arc: {sagitta_mm: -600}, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_mn, from: m, to: n, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_no, from: n, to: o, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_op, from: o, to: p, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_pm, from: p, to: m, kind: wall, wall: {thickness_mm: 100, height_mm: 1100}}     # ロフトの腰壁\n              - {id: u_pt, from: p, to: t2, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_tu, from: t2, to: u2, kind: wall, wall: {thickness_mm: 100}}\n              - {id: u_us, from: u2, to: s2, kind: wall, wall: {thickness_mm: 100}}\n              - {id: u_sq, from: s2, to: q, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_tr, from: t2, to: r, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: u_rs, from: r, to: s2, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: loft, kind: loft, name: ロフト, boundary: [m, n, o, p], spec: {access: ladder},\n                 ceiling: {heights: {m: 600, n: 600, o: 1400, p: 1400}}}\n              - {id: void, kind: void, name: 吹き抜け, boundary: [q, m, p, t2, u2, s2]}\n              - {id: attic, kind: attic_storage, name: 小屋裏収納, boundary: [s2, u2, t2, r], spec: {access: ladder},\n                 ceiling: {height_mm: 1400}}\n            equipment:\n              - {id: alarm_loft, type: fire_alarm, mount: {kind: ceiling, space: loft, at: [6370, 2275]}, spec: {sensor: smoke}}\n\n    units:\n      - {id: house, room_number: \"1\", type: cottage_type, mirror: false, floor: 1, north_deg: 15}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "listing": {
+    "title": "森の平屋",
+    "target": {
+     "kind": "building",
+     "ref": "cottage"
+    },
+    "transaction": "sale",
+    "sale": {
+     "price_yen": 24800000,
+     "price_tax": "included",
+     "condition": "used",
+     "handover": {
+      "kind": "negotiable"
+     }
+    },
+    "address": {
+     "prefecture": "長野県",
+     "municipality": "北佐久郡軽井沢町"
+    },
+    "access": [
+     {
+      "line": "しなの鉄道",
+      "station": "中軽井沢",
+      "walk_min": 25
+     }
+    ],
+    "remarks": [
+     "冬季は前面道路の除雪あり"
+    ]
+   },
+   "site": {
+    "id": "site",
+    "registered_area_m2": 210.5,
+    "boundary": [
+     [
+      0,
+      0
+     ],
+     [
+      15000,
+      0
+     ],
+     [
+      15000,
+      14000
+     ],
+     [
+      0,
+      14000
+     ]
+    ],
+    "location": {
+     "lat": 36.35,
+     "lon": 138.6
+    },
+    "land_category": "residential",
+    "rights": "ownership",
+    "zoning": "none",
+    "building_coverage_pct": 20,
+    "floor_area_ratio_pct": 20,
+    "roads": [
+     {
+      "boundary_edge": 0,
+      "kind": "public",
+      "width_mm": 4500,
+      "frontage_mm": 15000,
+      "setback_required": false
+     }
+    ],
+    "parking": [
+     {
+      "id": "parking_1",
+      "spaces": 2,
+      "roofed": false
+     }
+    ]
+   },
+   "buildings": [
+    {
+     "id": "cottage",
+     "kind": "detached",
+     "structure": "w",
+     "floors_above": 1,
+     "built": "2016-10",
+     "placement": {
+      "origin": [
+       3500,
+       4000
+      ],
+      "rotation_deg": 0
+     },
+     "roof": {
+      "nodes": {
+       "r1": [
+        -455,
+        -1055
+       ],
+       "r2": [
+        7735,
+        -1055
+       ],
+       "r3": [
+        7735,
+        5005
+       ],
+       "r4": [
+        -455,
+        5005
+       ]
+      },
+      "planes": [
+       {
+        "id": "roof_1",
+        "boundary": [
+         "r1",
+         "r2",
+         "r3",
+         "r4"
+        ],
+        "heights": {
+         "r1": 2800,
+         "r2": 2800,
+         "r3": 5000,
+         "r4": 5000
+        }
+       }
+      ]
+     },
+     "unit_types": [
+      {
+       "id": "cottage_type",
+       "name": "平屋",
+       "equipment": [
+        {
+         "id": "vent24",
+         "type": "ventilation_24h",
+         "mount": {
+          "kind": "unit"
+         }
+        }
+       ],
+       "levels": [
+        {
+         "id": "f1",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           5460,
+           0
+          ],
+          "c": [
+           7280,
+           0
+          ],
+          "d": [
+           7280,
+           1820
+          ],
+          "e": [
+           5460,
+           1820
+          ],
+          "f": [
+           7280,
+           2730
+          ],
+          "g": [
+           6370,
+           2730
+          ],
+          "h": [
+           5460,
+           2730
+          ],
+          "i": [
+           7280,
+           4550
+          ],
+          "j": [
+           6370,
+           4550
+          ],
+          "k": [
+           5460,
+           4550
+          ],
+          "l": [
+           0,
+           4550
+          ],
+          "s": [
+           0,
+           1820
+          ],
+          "t": [
+           2730,
+           4550
+          ],
+          "u": [
+           2730,
+           1820
+          ],
+          "p1": [
+           2184,
+           819
+          ],
+          "p2": [
+           2548,
+           819
+          ],
+          "p3": [
+           2548,
+           1183
+          ],
+          "p4": [
+           2184,
+           1183
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "arc": {
+            "sagitta_mm": -600
+           },
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_ed",
+           "from": "e",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_be",
+           "from": "b",
+           "to": "e",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_df",
+           "from": "d",
+           "to": "f",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_eh",
+           "from": "e",
+           "to": "h",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_hg",
+           "from": "h",
+           "to": "g",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_gf",
+           "from": "g",
+           "to": "f",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_fi",
+           "from": "f",
+           "to": "i",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_gj",
+           "from": "g",
+           "to": "j",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_ij",
+           "from": "i",
+           "to": "j",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_jk",
+           "from": "j",
+           "to": "k",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_hk",
+           "from": "h",
+           "to": "k",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_kt",
+           "from": "k",
+           "to": "t",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_tl",
+           "from": "t",
+           "to": "l",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_ls",
+           "from": "l",
+           "to": "s",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor",
+            "load_bearing": true
+           }
+          },
+          {
+           "id": "w_sa",
+           "from": "s",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor",
+            "load_bearing": true
+           }
+          },
+          {
+           "id": "w_su",
+           "from": "s",
+           "to": "u",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "w_ut",
+           "from": "u",
+           "to": "t",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "col_1",
+           "from": "p1",
+           "to": "p2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 0,
+            "load_bearing": true
+           }
+          },
+          {
+           "id": "col_2",
+           "from": "p2",
+           "to": "p3",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 0,
+            "load_bearing": true
+           }
+          },
+          {
+           "id": "col_3",
+           "from": "p3",
+           "to": "p4",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 0,
+            "load_bearing": true
+           }
+          },
+          {
+           "id": "col_4",
+           "from": "p4",
+           "to": "p1",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 0,
+            "load_bearing": true
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "ldk",
+           "kind": "ldk",
+           "name": "LDK",
+           "boundary": [
+            "a",
+            "b",
+            "e",
+            "h",
+            "k",
+            "t",
+            "u",
+            "s"
+           ],
+           "holes": [
+            [
+             "p1",
+             "p4",
+             "p3",
+             "p2"
+            ]
+           ],
+           "floor_finish": "flooring",
+           "ceiling": {
+            "heights": {
+             "a": 2400,
+             "b": 2400,
+             "e": 3040,
+             "h": 3360,
+             "k": 4000,
+             "t": 4000,
+             "u": 3040,
+             "s": 3040,
+             "p1": 2688,
+             "p2": 2688,
+             "p3": 2816,
+             "p4": 2816
+            }
+           }
+          },
+          {
+           "id": "bedroom",
+           "kind": "western",
+           "name": "寝室",
+           "boundary": [
+            "s",
+            "u",
+            "t",
+            "l"
+           ],
+           "floor_finish": "flooring"
+          },
+          {
+           "id": "bath",
+           "kind": "bathroom",
+           "name": "浴室",
+           "boundary": [
+            "b",
+            "c",
+            "d",
+            "e"
+           ],
+           "spec": {
+            "unit_bath_size": "1616"
+           }
+          },
+          {
+           "id": "wash",
+           "kind": "washroom",
+           "name": "洗面所",
+           "boundary": [
+            "e",
+            "d",
+            "f",
+            "g",
+            "h"
+           ]
+          },
+          {
+           "id": "wc",
+           "kind": "toilet",
+           "name": "トイレ",
+           "boundary": [
+            "g",
+            "f",
+            "i",
+            "j"
+           ]
+          },
+          {
+           "id": "genkan",
+           "kind": "entrance",
+           "name": "玄関",
+           "boundary": [
+            "h",
+            "g",
+            "j",
+            "k"
+           ],
+           "floor_offset_mm": -150,
+           "floor_finish": "tile"
+          }
+         ],
+         "openings": [
+          {
+           "id": "win_s",
+           "edge": "w_ab",
+           "kind": "window",
+           "offset_mm": 1200,
+           "width_mm": 3000,
+           "height_mm": 2000,
+           "window": {
+            "style": "sliding",
+            "sill_mm": 0,
+            "glazing": "triple"
+           }
+          },
+          {
+           "id": "win_w",
+           "edge": "w_ls",
+           "kind": "window",
+           "offset_mm": 800,
+           "width_mm": 1200,
+           "height_mm": 1100,
+           "window": {
+            "style": "double_hung",
+            "sill_mm": 900,
+            "glazing": "triple"
+           }
+          },
+          {
+           "id": "win_bath",
+           "edge": "w_cd",
+           "kind": "window",
+           "offset_mm": 500,
+           "width_mm": 800,
+           "height_mm": 900,
+           "window": {
+            "style": "casement",
+            "sill_mm": 1200,
+            "accessories": [
+             "grille"
+            ]
+           }
+          },
+          {
+           "id": "door_bed",
+           "edge": "w_ut",
+           "kind": "door",
+           "offset_mm": 200,
+           "width_mm": 750,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "bedroom",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "fold_bath",
+           "edge": "w_ed",
+           "kind": "folding_door",
+           "offset_mm": 400,
+           "width_mm": 800,
+           "height_mm": 1900,
+           "folding_door": {
+            "into": "bath",
+            "panels": 2
+           }
+          },
+          {
+           "id": "door_wash",
+           "edge": "w_hg",
+           "kind": "door",
+           "offset_mm": 50,
+           "width_mm": 750,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "wash",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "door_wc",
+           "edge": "w_gj",
+           "kind": "door",
+           "offset_mm": 100,
+           "width_mm": 650,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "genkan",
+            "hinge": "to",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "door_entr",
+           "edge": "w_jk",
+           "kind": "door",
+           "offset_mm": 50,
+           "width_mm": 800,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "exterior",
+            "hinge": "from",
+            "role": "entrance"
+           }
+          },
+          {
+           "id": "pass_ent",
+           "edge": "w_hk",
+           "kind": "passage",
+           "offset_mm": 200,
+           "width_mm": 1000,
+           "height_mm": 2000
+          }
+         ],
+         "fixtures": [
+          {
+           "id": "tub",
+           "kind": "bathtub",
+           "space": "bath",
+           "center": [
+            6370,
+            400
+           ],
+           "size": {
+            "width_mm": 1600,
+            "depth_mm": 700
+           },
+           "front_deg": 90,
+           "spec": {
+            "reheating": true
+           }
+          },
+          {
+           "id": "vanity",
+           "kind": "vanity",
+           "space": "wash",
+           "center": [
+            5810,
+            2275
+           ],
+           "size": {
+            "width_mm": 750,
+            "depth_mm": 500
+           },
+           "front_deg": 0
+          },
+          {
+           "id": "washer",
+           "kind": "washer_space",
+           "space": "wash",
+           "center": [
+            6800,
+            2275
+           ],
+           "size": {
+            "width_mm": 640,
+            "depth_mm": 640
+           },
+           "front_deg": 180
+          },
+          {
+           "id": "toilet",
+           "kind": "toilet",
+           "space": "wc",
+           "center": [
+            6825,
+            4150
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 270
+          },
+          {
+           "id": "counter",
+           "kind": "kitchen_counter",
+           "space": "ldk",
+           "center": [
+            4100,
+            3700
+           ],
+           "size": {
+            "width_mm": 2200,
+            "depth_mm": 650
+           },
+           "front_deg": 270,
+           "spec": {
+            "layout": "peninsula",
+            "style": "face_to_face"
+           }
+          },
+          {
+           "id": "hob",
+           "kind": "cooktop",
+           "space": "ldk",
+           "center": [
+            4700,
+            3700
+           ],
+           "size": {
+            "width_mm": 600,
+            "depth_mm": 500
+           },
+           "front_deg": 270,
+           "spec": {
+            "fuel": "ih",
+            "burners": 3
+           }
+          }
+         ],
+         "equipment": [
+          {
+           "id": "stove",
+           "type": "heater",
+           "mount": {
+            "kind": "floor",
+            "space": "ldk",
+            "at": [
+             1200,
+             900
+            ]
+           },
+           "spec": {
+            "kind": "wood_stove",
+            "fuel": "wood"
+           }
+          },
+          {
+           "id": "pendant",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "ldk",
+            "at": [
+             3500,
+             2500
+            ]
+           },
+           "spec": {
+            "kind": "pendant"
+           }
+          },
+          {
+           "id": "out_l1",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_sa",
+            "face": "ldk",
+            "offset_mm": 600,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none",
+            "voltage": 100
+           }
+          },
+          {
+           "id": "out_l2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_kt",
+            "face": "ldk",
+            "offset_mm": 2500,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none",
+            "voltage": 100
+           }
+          },
+          {
+           "id": "ac",
+           "type": "aircon",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_tl",
+            "face": "bedroom",
+            "offset_mm": 1365,
+            "height_mm": 2100
+           },
+           "spec": {
+            "capacity_kw": 2.2,
+            "rated_room_jo": 6,
+            "voltage": 100,
+            "width_mm": 800
+           }
+          },
+          {
+           "id": "eco",
+           "type": "water_heater",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_cd",
+            "face": "exterior",
+            "offset_mm": 1500,
+            "height_mm": 0
+           },
+           "spec": {
+            "kind": "eco_cute"
+           }
+          },
+          {
+           "id": "remote",
+           "type": "water_heater_remote",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_eh",
+            "face": "ldk",
+            "offset_mm": 450,
+            "height_mm": 1100
+           }
+          },
+          {
+           "id": "fan_bath",
+           "type": "ventilation_fan",
+           "mount": {
+            "kind": "ceiling",
+            "space": "bath",
+            "at": [
+             6370,
+             1300
+            ]
+           }
+          },
+          {
+           "id": "alarm_l",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "ldk",
+            "at": [
+             4000,
+             1500
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "alarm_b",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "bedroom",
+            "at": [
+             1365,
+             3185
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "floor_heat",
+           "type": "floor_heating",
+           "mount": {
+            "kind": "space",
+            "space": "ldk"
+           },
+           "spec": {
+            "kind": "hot_water"
+           }
+          }
+         ]
+        },
+        {
+         "id": "f2",
+         "name": "ロフト階",
+         "kind": "mezzanine",
+         "order": 1,
+         "elevation_mm": 2400,
+         "nodes": {
+          "q": [
+           0,
+           0
+          ],
+          "m": [
+           5460,
+           0
+          ],
+          "n": [
+           7280,
+           0
+          ],
+          "o": [
+           7280,
+           4550
+          ],
+          "p": [
+           5460,
+           4550
+          ],
+          "t2": [
+           2730,
+           4550
+          ],
+          "u2": [
+           2730,
+           1820
+          ],
+          "s2": [
+           0,
+           1820
+          ],
+          "r": [
+           0,
+           4550
+          ]
+         },
+         "edges": [
+          {
+           "id": "u_qm",
+           "from": "q",
+           "to": "m",
+           "kind": "wall",
+           "arc": {
+            "sagitta_mm": -600
+           },
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_mn",
+           "from": "m",
+           "to": "n",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_no",
+           "from": "n",
+           "to": "o",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_op",
+           "from": "o",
+           "to": "p",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_pm",
+           "from": "p",
+           "to": "m",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100,
+            "height_mm": 1100
+           }
+          },
+          {
+           "id": "u_pt",
+           "from": "p",
+           "to": "t2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_tu",
+           "from": "t2",
+           "to": "u2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "u_us",
+           "from": "u2",
+           "to": "s2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "u_sq",
+           "from": "s2",
+           "to": "q",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_tr",
+           "from": "t2",
+           "to": "r",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "u_rs",
+           "from": "r",
+           "to": "s2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "loft",
+           "kind": "loft",
+           "name": "ロフト",
+           "boundary": [
+            "m",
+            "n",
+            "o",
+            "p"
+           ],
+           "spec": {
+            "access": "ladder"
+           },
+           "ceiling": {
+            "heights": {
+             "m": 600,
+             "n": 600,
+             "o": 1400,
+             "p": 1400
+            }
+           }
+          },
+          {
+           "id": "void",
+           "kind": "void",
+           "name": "吹き抜け",
+           "boundary": [
+            "q",
+            "m",
+            "p",
+            "t2",
+            "u2",
+            "s2"
+           ]
+          },
+          {
+           "id": "attic",
+           "kind": "attic_storage",
+           "name": "小屋裏収納",
+           "boundary": [
+            "s2",
+            "u2",
+            "t2",
+            "r"
+           ],
+           "spec": {
+            "access": "ladder"
+           },
+           "ceiling": {
+            "height_mm": 1400
+           }
+          }
+         ],
+         "equipment": [
+          {
+           "id": "alarm_loft",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "loft",
+            "at": [
+             6370,
+             2275
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "house",
+       "room_number": "1",
+       "type": "cottage_type",
+       "mirror": false,
+       "floor": 1,
+       "north_deg": 15
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "79b42c154ec919c8b7f13a1358f38c92984ed3bcb65c2dd8957c2bfa23331391",
+    "params": {}
+   }
+  }
+ }
+}

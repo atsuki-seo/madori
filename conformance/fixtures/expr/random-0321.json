@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 321",
+ "input": {
+  "src": "16 % years_since(\"2029-10\") / obj.x / min(c, 6) == if((years_since(\"2022-10-25\") <= obj.x), if(\"ih\" != \"ih\", \"a\\\"b\", \"gas\"), if(if(true, f, t), if(t, \"ih\", \"gas\"), obj.y))",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "0 で割っています"
+  }
+ }
+}

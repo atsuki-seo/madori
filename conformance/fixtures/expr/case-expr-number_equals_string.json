@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "comparing a number and a string is EVL-03",
+ "claims": [
+  "S10"
+ ],
+ "input": {
+  "src": "1 == \"a\"",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "型の違う値を比較しています（Fraction(1, 1) と 'a'）"
+  }
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "kind": "geom_area",
+ "origin": "random",
+ "title": "random small triangle 26",
+ "input": {
+  "ring": [
+   [
+    -1,
+    -5,
+    0
+   ],
+   [
+    3,
+    -2,
+    0
+   ],
+   [
+    2,
+    -5,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": -4.5,
+   "area_mm2": 5
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 1,
+  "min_margin": null,
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

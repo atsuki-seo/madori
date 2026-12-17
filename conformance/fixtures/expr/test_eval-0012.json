@@ -1,0 +1,20 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "名前の参照",
+ "site": "test_eval.py:83",
+ "input": {
+  "src": "4*m",
+  "env": {
+   "m": {
+    "$frac": "910/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "3640/1"
+  }
+ }
+}

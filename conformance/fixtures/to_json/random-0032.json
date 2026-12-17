@@ -1,0 +1,19 @@
+{
+ "kind": "to_json",
+ "origin": "random",
+ "title": "random expression 108 (to_json)",
+ "input": {
+  "value": {
+   "$frac": "5/18014398509481986"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "結果 5/18014398509481986 は有限小数になりません（丸める場合は floor などを使ってください）"
+  }
+ }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "jp-fair-display",
+  "version": "1.1",
+  "basis": [
+    "不動産の表示に関する公正競争規約・同施行規則（畳数は1畳あたり1.62㎡以上で換算）",
+    "DK・LDKの広さの目安（不動産公正取引協議会連合会の指導基準、2011年）"
+  ],
+  "params": {
+    "tatami_mm2": 1620000,
+    "jo_rounding": "floor_tenths",
+    "tsubo_per_m2_x10000": 3025,
+    "bearing_rounding": "half_up_tenths",
+    "area_rounding": "mm2_half_up",
+    "dk_min_jo_tenths": {
+      "single": 45,
+      "multi": 60
+    },
+    "ldk_min_jo_tenths": {
+      "single": 80,
+      "multi": 100
+    },
+    "habitable_kinds": [
+      "western",
+      "japanese"
+    ],
+    "service_kinds": [
+      "service_room"
+    ],
+    "kitchen_kinds": [
+      "ldk",
+      "ld",
+      "dk",
+      "l",
+      "d",
+      "k"
+    ],
+    "excluded_from_floor_area": [
+      "loft",
+      "attic_storage",
+      "void"
+    ],
+    "daylight_ratio": [
+      1,
+      7
+    ],
+    "corner_min_exposure_mm": 1820,
+    "corner_min_angle_deg": 60,
+    "facing_source": "widest_window_of_kitchen_group_else_largest_habitable"
+  }
+}

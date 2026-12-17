@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "if with two arguments is EVL-01",
+ "claims": [
+  "S87"
+ ],
+ "input": {
+  "src": "if(true, 1)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "if は引数を3つ取ります: if(条件, 真のとき, 偽のとき)"
+  }
+ }
+}

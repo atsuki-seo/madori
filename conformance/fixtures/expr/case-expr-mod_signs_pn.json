@@ -1,0 +1,18 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "7 % -2",
+ "claims": [
+  "S8"
+ ],
+ "input": {
+  "src": "7 % -2",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "-1/1"
+  }
+ }
+}

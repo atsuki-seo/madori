@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an else that is not last is EVL-05",
+ "claims": [
+  "S28"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: {cases: [{else: 1}, {when: =true, then: 2}, {else: 3}]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-05",
+   "path": [
+    "site",
+    "v"
+   ],
+   "message": "cases は {when, then} を並べ、最後に {else} を1つだけ書きます"
+  }
+ }
+}

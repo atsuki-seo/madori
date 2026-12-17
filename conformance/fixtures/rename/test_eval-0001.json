@@ -1,0 +1,95 @@
+{
+ "kind": "rename",
+ "origin": "recorded:test_eval",
+ "title": "部品の id に接頭辞が付く",
+ "site": "test_eval.py:166",
+ "input": {
+  "fragment": {
+   "nodes": {
+    "p": [
+     0,
+     0
+    ],
+    "q": [
+     1000,
+     0
+    ]
+   },
+   "edges": [
+    {
+     "id": "e",
+     "from": "p",
+     "to": "q",
+     "kind": "wall",
+     "wall": {
+      "thickness_mm": 100
+     },
+     "arc": {
+      "sagitta_mm": 100
+     }
+    }
+   ],
+   "fixtures": [
+    {
+     "id": "fx",
+     "kind": "toilet",
+     "space": "room",
+     "center": [
+      100,
+      200
+     ],
+     "size": {
+      "width_mm": 400,
+      "depth_mm": 650
+     },
+     "front_deg": 30
+    }
+   ]
+  },
+  "prefix": "b1_"
+ },
+ "expect": {
+  "ok": {
+   "nodes": {
+    "b1_p": [
+     0,
+     0
+    ],
+    "b1_q": [
+     1000,
+     0
+    ]
+   },
+   "edges": [
+    {
+     "id": "b1_e",
+     "from": "b1_p",
+     "to": "b1_q",
+     "kind": "wall",
+     "wall": {
+      "thickness_mm": 100
+     },
+     "arc": {
+      "sagitta_mm": 100
+     }
+    }
+   ],
+   "fixtures": [
+    {
+     "id": "b1_fx",
+     "kind": "toilet",
+     "space": "room",
+     "center": [
+      100,
+      200
+     ],
+     "size": {
+      "width_mm": 400,
+      "depth_mm": 650
+     },
+     "front_deg": 30
+    }
+   ]
+  }
+ }
+}

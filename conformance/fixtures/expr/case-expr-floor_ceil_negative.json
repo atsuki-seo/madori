@@ -1,0 +1,18 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "floor and ceil of a negative decimal",
+ "claims": [
+  "S12"
+ ],
+ "input": {
+  "src": "floor(-2.5) * 10 + ceil(-2.5)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "-32/1"
+  }
+ }
+}

@@ -1,0 +1,107 @@
+{
+ "kind": "geom_offset",
+ "origin": "case:geom.yaml",
+ "title": "net interior area with a zero-thickness (virtual) edge",
+ "claims": [
+  "S59"
+ ],
+ "input": {
+  "steps": [
+   [
+    [
+     0,
+     0
+    ],
+    [
+     3000,
+     0
+    ],
+    0,
+    0
+   ],
+   [
+    [
+     3000,
+     0
+    ],
+    [
+     3000,
+     2000
+    ],
+    0,
+    150
+   ],
+   [
+    [
+     3000,
+     2000
+    ],
+    [
+     0,
+     2000
+    ],
+    0,
+    150
+   ],
+   [
+    [
+     0,
+     2000
+    ],
+    [
+     0,
+     0
+    ],
+    0,
+    150
+   ]
+  ],
+  "interior_left": true
+ },
+ "expect": {
+  "ok": {
+   "area": 5486250.0,
+   "outline": [
+    [
+     75.0,
+     0.0
+    ],
+    [
+     2925.0,
+     0.0
+    ],
+    [
+     2925.0,
+     0.0
+    ],
+    [
+     2925.0,
+     1925.0
+    ],
+    [
+     2925.0,
+     1925.0
+    ],
+    [
+     75.0,
+     1925.0
+    ],
+    [
+     75.0,
+     1925.0
+    ],
+    [
+     75.0,
+     0.0
+    ]
+   ]
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.5",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

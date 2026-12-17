@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      # G-MD-SPEC-UNCHANGED diffs against the import commit b6ef7b1, which a shallow clone lacks.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          if [ -f conformance/requirements.txt ]; then
+            .venv/bin/pip install -r conformance/requirements.txt
+          fi
+
+      - run: npm ci
+
+      - run: bash scripts/gates.sh

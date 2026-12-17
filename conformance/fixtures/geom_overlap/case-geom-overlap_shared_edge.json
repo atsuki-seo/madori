@@ -1,0 +1,55 @@
+{
+ "kind": "geom_overlap",
+ "origin": "case:geom.yaml",
+ "title": "two rectangles sharing an edge do not overlap",
+ "claims": [
+  "S54"
+ ],
+ "input": {
+  "a": [
+   [
+    0,
+    0
+   ],
+   [
+    1000,
+    0
+   ],
+   [
+    1000,
+    1000
+   ],
+   [
+    0,
+    1000
+   ]
+  ],
+  "b": [
+   [
+    1000,
+    0
+   ],
+   [
+    2000,
+    0
+   ],
+   [
+    2000,
+    1000
+   ],
+   [
+    1000,
+    1000
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 0.0,
+   "overlap": false,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a --param value is parsed as YAML before the choices check",
+ "claims": [
+  "S22",
+  "S98"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {n: {choices: [1, 2], value: 1}}\nsite: {v: =n * 10}\n"
+  },
+  "params": {
+   "n": "2"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 20
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "daff7ef32523789d068681b071259dc952c2a649fac87cc8bd7839623bbf866f",
+    "params": {
+     "n": 2
+    }
+   }
+  }
+ }
+}

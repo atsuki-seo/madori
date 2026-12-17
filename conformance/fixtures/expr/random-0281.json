@@ -1,0 +1,42 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 281",
+ "input": {
+  "src": "(if(4 % 18 >= obj.x, if(true, 16.43 % obj.x, years_since(\"2023-11-14\") / 8), min(if(t, 9007199254740993, obj.x), max(years_since(\"2030-12\"), 1), 3 * 47))",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「(if(4 % 18 >= obj.x, if(true, 16.43 % obj.x, years_since(\"2023-11-14\") / 8), min(if(t, 9007199254740993, obj.x), max(years_since(\"2030-12\"), 1), 3 * 47))」: ) が必要な所に None があります"
+  }
+ }
+}

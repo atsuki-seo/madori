@@ -1,0 +1,37 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "the SHA-256 of each imported library is recorded in the provenance, even when unused",
+ "claims": [
+  "S43"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nimports:\n  le: {path: libs/lib_e.yaml, sha256: \"a64e9e66f3b4d404c50cc6420486abb1fb7d2ae1579844fa0cdd322cacf07d3f\"}\n  mx: {path: libs/maker_x.yaml, sha256: \"a15c71db556559353433e64528d28a9f1bd13733b61e58a32a12f796fcedfe37\"}\nsite: {v: 1}\n",
+   "libs/lib_e.yaml": "madori_library: \"1.0\"\ncomponents: {}\n",
+   "libs/maker_x.yaml": "# 外部ライブラリの例: メーカーのユニットバス(部品だけを持つ)。ライブラリの部品は文書のパラメータを見ない。\nmadori_library: \"1.0\"\ncomponents:\n  unit_bath:\n    params:\n      space: {}                    # 置く浴室の id(必須)\n      size: {default: \"1216\"}      # 呼び寸法\n    fixtures:\n      - id: tub\n        kind: bathtub\n        space: \"{space}\"\n        center: [0, 0]\n        size: {width_mm: '=if(size == \"1616\", 1500, 1100)', depth_mm: 700}\n        front_deg: 90\n        spec: {reheating: true}\n    equipment:\n      - {id: dryer, type: bathroom_dryer, mount: {kind: ceiling, space: \"{space}\", at: [0, 600]}, spec: {heating: true}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 1
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "cf442ab378dacfd72fc042b9abf3c7c6ef96bb317e0641ec4ea4012efd9cc7d8",
+    "params": {},
+    "imports": {
+     "le": "a64e9e66f3b4d404c50cc6420486abb1fb7d2ae1579844fa0cdd322cacf07d3f",
+     "mx": "a15c71db556559353433e64528d28a9f1bd13733b61e58a32a12f796fcedfe37"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since does not count the year one day before the anniversary",
+ "claims": [
+  "S13"
+ ],
+ "input": {
+  "src": "years_since(\"2019-12-15\")",
+  "env": {
+   "as_of": "2026-12-14"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "6/1"
+  }
+ }
+}

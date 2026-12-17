@@ -1,0 +1,39 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an integer parameter above 2^53 is not rounded",
+ "claims": [
+  "S2"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {big: 9007199254740993}\nsite: {v: =big, w: =big - 9007199254740992, x: =0.1 + 0.2 == 0.3}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": {
+     "$int": "9007199254740993"
+    },
+    "w": 1,
+    "x": true
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "7e8915b71887ca73fc3b7e0d1504d50d75ef29822b3198545503d4fc7f81e52d",
+    "params": {
+     "big": {
+      "$int": "9007199254740993"
+     }
+    }
+   }
+  }
+ }
+}

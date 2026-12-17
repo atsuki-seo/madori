@@ -1,0 +1,15 @@
+# Cases where the TypeScript implementation follows the spec document and so differs from the reference
+# implementation's fixture (plan decision D9). `scripts/conformance.ts` accepts a listed case only while it
+# still differs; a listed case that matches is reported as stale and fails `--require`.
+#
+# Each entry is a mapping with these fields (all required, non-empty strings):
+#   case:      fixture path relative to conformance/fixtures, e.g. validate/test_rules-0001.json
+#   type:      spec-governs | float-last-unit
+#   spec:      SPEC section that governs, e.g. "8.2"
+#   reference: what the reference implementation does
+#   ts:        what the TypeScript implementation does
+#   test:      name of the TypeScript test that checks the spec-conformant behavior
+#
+# float-last-unit differences are accepted automatically when the fixture's float_check lists a site
+# within tolerance, so they need no entry. An entry of that type needs only `case`.
+[]

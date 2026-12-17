@@ -1,0 +1,66 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "keys of a node table and a heights table are templates",
+ "claims": [
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {i: 3}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes: {\"p{i}\": [0, 0], \"q{i+1}\": [=i*10, 0]}\n            spaces:\n              - id: s\n                ceiling: {heights: {\"p{i}\": 2400, \"q{i+1}\": =2400+i}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "p3": [
+           0,
+           0
+          ],
+          "q4": [
+           30,
+           0
+          ]
+         },
+         "spaces": [
+          {
+           "id": "s",
+           "ceiling": {
+            "heights": {
+             "p3": 2400,
+             "q4": 2403
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "e9a1f1d27963e237205eb5a295c5703f90497c0adb1595eea071e3aa3009f3df",
+    "params": {
+     "i": 3
+    }
+   }
+  }
+ }
+}

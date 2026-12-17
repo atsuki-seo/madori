@@ -1,0 +1,34 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a text field is a template, not an expression",
+ "claims": [
+  "S16"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {n: 3}\nsite: {name: \"=n+1\", remarks: \"n={n}\"}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "name": "=n+1",
+    "remarks": "n=3"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "220319f574b5e0823a656e03c53fce4a71da5768668d22877aab4d047619698c",
+    "params": {
+     "n": 3
+    }
+   }
+  }
+ }
+}

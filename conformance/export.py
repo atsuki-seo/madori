@@ -771,9 +771,8 @@ def add_geom_overlap(rec, a, b):
     pa, pb = Polygon(a), Polygon(b)
     try:
         area = pa.intersection(pb).area
-        expect = {"ok": {"intersection_area": enc(float(area)), "overlap": bool(area > 1),
-                         "a_contains_b": bool(pa.buffer(0.5).contains(pb)), "a_valid": bool(pa.is_valid),
-                         "b_valid": bool(pb.is_valid)}}
+        expect = {"ok": {"overlap": bool(area > 1), "a_contains_b": bool(pa.buffer(0.5).contains(pb)),
+                         "a_valid": bool(pa.is_valid), "b_valid": bool(pb.is_valid)}}
     except Exception as e:
         expect = {"error": rec.error(e)}
     rec.add("geom_overlap", {"a": enc([list(p) for p in a]), "b": enc([list(p) for p in b])}, expect)

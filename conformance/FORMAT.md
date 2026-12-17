@@ -99,7 +99,7 @@ Unless stated, `path` in an input is the evaluator path argument (an array, `[]`
 | `geom_offset` | `geom.offset_ring_area(steps, interior_left)` | `{steps, interior_left}`; each step is `[[px, py], [qx, qy], sagitta or 0, thickness]` | `{"area": float, "outline": [[x, y], ...]}` |
 | `geom_edge_points` | `geom.edge_points(p, q, sagitta)` | `{p, q, sagitta, arc_tol_mm}` | Array of points from `p` to `q` |
 | `geom_area` | `geom.ring_signed_area` and `geom.round_half_up` | `{ring}`; each item is `[x, y, sagitta]`, the sagitta belonging to the edge to the next point (positive bulges left) | `{"signed_area": float, "area_mm2": round_half_up(abs(signed_area))}` |
-| `geom_overlap` | shapely, as `validate.py` uses it | `{a, b}`; two rings of integer points | `{"intersection_area", "overlap" (area > 1), "a_contains_b" (a.buffer(0.5).contains(b)), "a_valid", "b_valid"}` |
+| `geom_overlap` | shapely, as `validate.py` uses it | `{a, b}`; two rings of integer points | `{"overlap" (intersection area > 1), "a_contains_b" (a.buffer(0.5).contains(b)), "a_valid", "b_valid"}` |
 
 Details:
 
@@ -123,6 +123,9 @@ Details:
   current fixture depends on it, so no fixture carries the field today.
 - `geom_edge_points`: `arc_tol_mm` is the reference's `geom.ARC_TOL_MM` at the call (0.5, or 0.001 in
   the one call recorded from `test_build.py`).
+- `geom_overlap`: only the tests' outcomes are recorded. The intersection area is not: SPEC 8.2 defines
+  whether two regions overlap, not the area, and shapely's floating-point area differs from the exact one
+  in the last digits.
 
 ## Recording
 

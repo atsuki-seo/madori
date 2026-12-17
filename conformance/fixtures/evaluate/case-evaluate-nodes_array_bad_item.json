@@ -1,0 +1,31 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a node array item with an extra key is EVL-12",
+ "claims": [
+  "S29"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes: [{id: a, at: [0, 0], z: 1}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "buildings",
+    0,
+    "unit_types",
+    0,
+    "levels",
+    0,
+    "nodes"
+   ],
+   "message": "ノードの配列は {id, at} の形で書きます"
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "kind": "to_json",
+ "origin": "recorded:test_eval",
+ "title": "整数になる結果は整数",
+ "site": "test_eval.py:86",
+ "input": {
+  "value": {
+   "$frac": "3640/1"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": 3640
+ }
+}

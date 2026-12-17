@@ -1,0 +1,61 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "the array form of nodes becomes a table",
+ "claims": [
+  "S29"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes:\n              - {id: a, at: [0, 0]}\n              - repeat: {i: \"1..3\"}\n                id: p{i}\n                at: [=i*910, 0]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "p1": [
+           910,
+           0
+          ],
+          "p2": [
+           1820,
+           0
+          ],
+          "p3": [
+           2730,
+           0
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "439f42f836ca8ddc4e5e98a931cb38efccf0c54dcf64b7b29ec01a2cdf2ee81a",
+    "params": {}
+   }
+  }
+ }
+}

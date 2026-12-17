@@ -1,0 +1,22 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "a change document without madori_changes is CHG-01",
+ "claims": [
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "base: {path: apartment.yaml, sha256: \"6e87afff65c7f54ec7da155984e021891db3f3dd7efa961594e7ca6c6a7609fe\"}\nchanges: []\n"
+  }
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "CHG-01",
+   "path": [],
+   "message": "変更文書には madori_changes: \"1.0\" が必要です"
+  }
+ }
+}

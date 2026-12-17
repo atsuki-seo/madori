@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-11 as_of なしの years_since",
+ "site": "test_eval.py:97",
+ "input": {
+  "src": "years_since(\"2019-03\")",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-11",
+   "path": [],
+   "message": "years_since を使うには、パラメータ as_of(基準日 YYYY-MM-DD)が必要です"
+  }
+ }
+}

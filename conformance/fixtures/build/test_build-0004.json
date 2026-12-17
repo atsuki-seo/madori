@@ -1,0 +1,2489 @@
+{
+ "kind": "build",
+ "origin": "recorded:test_build",
+ "title": "201 西の壁の先",
+ "site": "test_build.py:59",
+ "input": {
+  "doc": {
+   "madori": "1.0",
+   "listing": {
+    "title": "コーポ南風 201",
+    "target": {
+     "kind": "unit",
+     "ref": "u201"
+    },
+    "transaction": "rent",
+    "rent": {
+     "rent_yen": 64000,
+     "management_fee_yen": 3000,
+     "deposit": {
+      "months": 1
+     },
+     "key_money": {
+      "months": 0
+     },
+     "contract": {
+      "kind": "ordinary",
+      "term_months": 24
+     },
+     "available": {
+      "kind": "month",
+      "year_month": "2027-03"
+     }
+    },
+    "address": {
+     "prefecture": "東京都",
+     "municipality": "杉並区",
+     "town": "高円寺北"
+    },
+    "access": [
+     {
+      "line": "JR中央線",
+      "station": "高円寺",
+      "walk_min": 7
+     }
+    ],
+    "conditions": {
+     "pets": "negotiable",
+     "musical_instruments": "prohibited"
+    }
+   },
+   "buildings": [
+    {
+     "id": "bldg",
+     "name": "コーポ南風",
+     "kind": "apartment",
+     "structure": "w",
+     "floors_above": 2,
+     "total_units": 6,
+     "built": "2018-02",
+     "amenities": [
+      "bicycle_parking",
+      "delivery_box"
+     ],
+     "north_deg": 0,
+     "floors": [
+      {
+       "id": "bf2",
+       "number": 2,
+       "elevation_mm": 2900,
+       "nodes": {
+        "c1": [
+         0,
+         7280
+        ],
+        "c2": [
+         10920,
+         7280
+        ],
+        "c3": [
+         10920,
+         8780
+        ],
+        "c4": [
+         0,
+         8780
+        ],
+        "s1": [
+         10920,
+         -1000
+        ],
+        "s2": [
+         12740,
+         -1000
+        ],
+        "s3": [
+         12740,
+         8780
+        ]
+       },
+       "edges": [
+        {
+         "id": "bf2_c12",
+         "from": "c1",
+         "to": "c2",
+         "kind": "virtual"
+        },
+        {
+         "id": "bf2_c23",
+         "from": "c2",
+         "to": "c3",
+         "kind": "virtual"
+        },
+        {
+         "id": "bf2_c34",
+         "from": "c3",
+         "to": "c4",
+         "kind": "railing",
+         "railing": {
+          "height_mm": 1100,
+          "type": "handrail"
+         }
+        },
+        {
+         "id": "bf2_c41",
+         "from": "c4",
+         "to": "c1",
+         "kind": "railing",
+         "railing": {
+          "height_mm": 1100,
+          "type": "handrail"
+         }
+        },
+        {
+         "id": "bf2_s1c2",
+         "from": "s1",
+         "to": "c2",
+         "kind": "virtual"
+        },
+        {
+         "id": "bf2_s12",
+         "from": "s1",
+         "to": "s2",
+         "kind": "wall",
+         "wall": {
+          "thickness_mm": 150
+         }
+        },
+        {
+         "id": "bf2_s23",
+         "from": "s2",
+         "to": "s3",
+         "kind": "wall",
+         "wall": {
+          "thickness_mm": 150
+         }
+        },
+        {
+         "id": "bf2_s3c3",
+         "from": "s3",
+         "to": "c3",
+         "kind": "wall",
+         "wall": {
+          "thickness_mm": 150
+         }
+        }
+       ],
+       "spaces": [
+        {
+         "id": "corridor2",
+         "kind": "common_corridor",
+         "name": "外廊下",
+         "boundary": [
+          "c1",
+          "c2",
+          "c3",
+          "c4"
+         ]
+        },
+        {
+         "id": "stairs_c",
+         "kind": "common_stairs",
+         "name": "共用階段",
+         "boundary": [
+          "s1",
+          "s2",
+          "s3",
+          "c3",
+          "c2"
+         ]
+        }
+       ]
+      }
+     ],
+     "unit_types": [
+      {
+       "id": "type_1k",
+       "name": "1Kタイプ",
+       "equipment": [
+        {
+         "id": "vent24",
+         "type": "ventilation_24h",
+         "mount": {
+          "kind": "unit"
+         },
+         "circuit": "c1"
+        }
+       ],
+       "levels": [
+        {
+         "id": "lv",
+         "name": "室内",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           3640,
+           0
+          ],
+          "c": [
+           3640,
+           3640
+          ],
+          "d": [
+           1820,
+           3640
+          ],
+          "e": [
+           0,
+           3640
+          ],
+          "f": [
+           0,
+           5005
+          ],
+          "g": [
+           1820,
+           5005
+          ],
+          "h": [
+           0,
+           6370
+          ],
+          "i": [
+           1820,
+           6370
+          ],
+          "j": [
+           2730,
+           6370
+          ],
+          "k": [
+           3640,
+           6370
+          ],
+          "l": [
+           0,
+           7280
+          ],
+          "m": [
+           1820,
+           7280
+          ],
+          "n": [
+           2730,
+           7280
+          ],
+          "o": [
+           3640,
+           7280
+          ],
+          "p": [
+           0,
+           -1000
+          ],
+          "q": [
+           3640,
+           -1000
+          ]
+         },
+         "edges": [
+          {
+           "id": "e_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "e_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_dc",
+           "from": "d",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_de",
+           "from": "d",
+           "to": "e",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_ea",
+           "from": "e",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_ef",
+           "from": "e",
+           "to": "f",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_dg",
+           "from": "d",
+           "to": "g",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_fg",
+           "from": "f",
+           "to": "g",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_fh",
+           "from": "f",
+           "to": "h",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_gi",
+           "from": "g",
+           "to": "i",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_hi",
+           "from": "h",
+           "to": "i",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_hl",
+           "from": "h",
+           "to": "l",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_im",
+           "from": "i",
+           "to": "m",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "e_lm",
+           "from": "l",
+           "to": "m",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "e_mn",
+           "from": "m",
+           "to": "n",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "e_nj",
+           "from": "n",
+           "to": "j",
+           "kind": "virtual"
+          },
+          {
+           "id": "e_jk",
+           "from": "j",
+           "to": "k",
+           "kind": "virtual"
+          },
+          {
+           "id": "e_no",
+           "from": "n",
+           "to": "o",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "e_ko",
+           "from": "k",
+           "to": "o",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_ck",
+           "from": "c",
+           "to": "k",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          },
+          {
+           "id": "e_pq",
+           "from": "p",
+           "to": "q",
+           "kind": "railing",
+           "railing": {
+            "height_mm": 1100,
+            "type": "parapet"
+           }
+          },
+          {
+           "id": "e_qb",
+           "from": "q",
+           "to": "b",
+           "kind": "railing"
+          },
+          {
+           "id": "e_ap",
+           "from": "a",
+           "to": "p",
+           "kind": "railing"
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "name": "洋室",
+           "boundary": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+           ],
+           "floor_finish": "flooring",
+           "ceiling": {
+            "height_mm": 3600
+           }
+          },
+          {
+           "id": "bath",
+           "kind": "bathroom",
+           "name": "浴室",
+           "boundary": [
+            "e",
+            "d",
+            "g",
+            "f"
+           ],
+           "ceiling": {
+            "height_mm": 2100
+           },
+           "spec": {
+            "unit_bath_size": "1216"
+           }
+          },
+          {
+           "id": "wash",
+           "kind": "washroom",
+           "name": "洗面所",
+           "boundary": [
+            "f",
+            "g",
+            "i",
+            "h"
+           ],
+           "ceiling": {
+            "height_mm": 2100
+           }
+          },
+          {
+           "id": "wc",
+           "kind": "toilet",
+           "name": "トイレ",
+           "boundary": [
+            "h",
+            "i",
+            "m",
+            "l"
+           ],
+           "ceiling": {
+            "height_mm": 2100
+           }
+          },
+          {
+           "id": "kitchen",
+           "kind": "k",
+           "name": "キッチン",
+           "boundary": [
+            "d",
+            "c",
+            "k",
+            "j",
+            "n",
+            "m",
+            "i",
+            "g"
+           ],
+           "floor_finish": "cushion_floor"
+          },
+          {
+           "id": "genkan",
+           "kind": "entrance",
+           "name": "玄関",
+           "boundary": [
+            "j",
+            "k",
+            "o",
+            "n"
+           ],
+           "floor_offset_mm": -150,
+           "floor_finish": "tile"
+          },
+          {
+           "id": "balcony",
+           "kind": "balcony",
+           "name": "バルコニー",
+           "boundary": [
+            "p",
+            "q",
+            "b",
+            "a"
+           ],
+           "spec": {
+            "partition_board": true
+           }
+          }
+         ],
+         "openings": [
+          {
+           "id": "win_s",
+           "edge": "e_ab",
+           "kind": "window",
+           "offset_mm": 300,
+           "width_mm": 3040,
+           "height_mm": 2000,
+           "window": {
+            "style": "sliding",
+            "sill_mm": 0,
+            "glazing": "double",
+            "accessories": [
+             "screen"
+            ]
+           }
+          },
+          {
+           "id": "door_k",
+           "edge": "e_dc",
+           "kind": "sliding_door",
+           "offset_mm": 300,
+           "width_mm": 1200,
+           "height_mm": 2000,
+           "sliding_door": {
+            "style": "double",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "fold_bath",
+           "edge": "e_fg",
+           "kind": "folding_door",
+           "offset_mm": 400,
+           "width_mm": 800,
+           "height_mm": 1900,
+           "folding_door": {
+            "into": "bath",
+            "panels": 2
+           }
+          },
+          {
+           "id": "door_wash",
+           "edge": "e_gi",
+           "kind": "door",
+           "offset_mm": 300,
+           "width_mm": 700,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "wash",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "door_wc",
+           "edge": "e_im",
+           "kind": "door",
+           "offset_mm": 100,
+           "width_mm": 650,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "kitchen",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "door_entr",
+           "edge": "e_no",
+           "kind": "door",
+           "offset_mm": 50,
+           "width_mm": 800,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "exterior",
+            "hinge": "to",
+            "role": "entrance"
+           }
+          }
+         ],
+         "fixtures": [
+          {
+           "id": "tub",
+           "kind": "bathtub",
+           "space": "bath",
+           "center": [
+            910,
+            4015
+           ],
+           "size": {
+            "width_mm": 1600,
+            "depth_mm": 700
+           },
+           "front_deg": 90,
+           "spec": {
+            "reheating": true
+           }
+          },
+          {
+           "id": "vanity",
+           "kind": "vanity",
+           "space": "wash",
+           "center": [
+            300,
+            5687
+           ],
+           "size": {
+            "width_mm": 750,
+            "depth_mm": 500
+           },
+           "front_deg": 0
+          },
+          {
+           "id": "washer",
+           "kind": "washer_space",
+           "space": "wash",
+           "center": [
+            1350,
+            5687
+           ],
+           "size": {
+            "width_mm": 640,
+            "depth_mm": 640
+           },
+           "front_deg": 0,
+           "spec": {
+            "pan": true
+           }
+          },
+          {
+           "id": "toilet",
+           "kind": "toilet",
+           "space": "wc",
+           "center": [
+            350,
+            6825
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 0,
+           "spec": {
+            "warm_water_washing": true
+           }
+          },
+          {
+           "id": "counter",
+           "kind": "kitchen_counter",
+           "space": "kitchen",
+           "center": [
+            3340,
+            5000
+           ],
+           "size": {
+            "width_mm": 1800,
+            "depth_mm": 600
+           },
+           "front_deg": 180,
+           "spec": {
+            "layout": "i",
+            "style": "wall_facing"
+           }
+          },
+          {
+           "id": "hob",
+           "kind": "cooktop",
+           "space": "kitchen",
+           "center": [
+            3340,
+            5450
+           ],
+           "size": {
+            "width_mm": 450,
+            "depth_mm": 500
+           },
+           "front_deg": 180,
+           "spec": {
+            "fuel": "ih",
+            "burners": 2
+           }
+          },
+          {
+           "id": "fridge",
+           "kind": "refrigerator_space",
+           "space": "kitchen",
+           "center": [
+            2200,
+            6825
+           ],
+           "size": {
+            "width_mm": 600,
+            "depth_mm": 650
+           },
+           "front_deg": 0
+          }
+         ],
+         "equipment": [
+          {
+           "id": "board",
+           "type": "distribution_board",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ko",
+            "face": "genkan",
+            "offset_mm": 450,
+            "height_mm": 1800
+           },
+           "spec": {
+            "contract_ampere": 30,
+            "circuits": [
+             {
+              "id": "c1",
+              "number": 1,
+              "voltage": 100,
+              "ampere": 15,
+              "label": "照明・換気"
+             },
+             {
+              "id": "c2",
+              "number": 2,
+              "voltage": 100,
+              "ampere": 20,
+              "label": "洋室コンセント"
+             },
+             {
+              "id": "c3",
+              "number": 3,
+              "voltage": 100,
+              "ampere": 20,
+              "label": "キッチン"
+             },
+             {
+              "id": "c4",
+              "number": 4,
+              "voltage": 100,
+              "ampere": 20,
+              "label": "エアコン専用"
+             },
+             {
+              "id": "c5",
+              "number": 5,
+              "voltage": 100,
+              "ampere": 20,
+              "label": "洗面・浴室"
+             }
+            ]
+           }
+          },
+          {
+           "id": "out_w1",
+           "type": "outlet",
+           "circuit": "c2",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ea",
+            "face": "room",
+            "offset_mm": 900,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none",
+            "voltage": 100
+           }
+          },
+          {
+           "id": "tv1",
+           "type": "tv_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ea",
+            "face": "room",
+            "offset_mm": 1800,
+            "height_mm": 250
+           },
+           "spec": {
+            "bands": [
+             "terrestrial",
+             "bs",
+             "cs"
+            ]
+           }
+          },
+          {
+           "id": "opt1",
+           "type": "optical_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ea",
+            "face": "room",
+            "offset_mm": 2150,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "out_w2",
+           "type": "outlet",
+           "circuit": "c2",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ea",
+            "face": "room",
+            "offset_mm": 2700,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none",
+            "voltage": 100
+           }
+          },
+          {
+           "id": "ac",
+           "type": "aircon",
+           "circuit": "c4",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_de",
+            "face": "room",
+            "offset_mm": 910,
+            "height_mm": 2100
+           },
+           "spec": {
+            "capacity_kw": 2.2,
+            "rated_room_jo": 6,
+            "voltage": 100,
+            "width_mm": 800
+           }
+          },
+          {
+           "id": "out_ac",
+           "type": "outlet",
+           "circuit": "c4",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_de",
+            "face": "room",
+            "offset_mm": 1550,
+            "height_mm": 2000
+           },
+           "spec": {
+            "gangs": 1,
+            "grounding": "e",
+            "voltage": 100,
+            "purpose": "aircon"
+           }
+          },
+          {
+           "id": "light_w",
+           "type": "light",
+           "circuit": "c1",
+           "mount": {
+            "kind": "ceiling",
+            "space": "room",
+            "at": [
+             1820,
+             1820
+            ]
+           },
+           "spec": {
+            "kind": "ceiling_socket"
+           }
+          },
+          {
+           "id": "sw_w",
+           "type": "switch",
+           "controls": [
+            "light_w"
+           ],
+           "mount": {
+            "kind": "wall",
+            "edge": "e_bc",
+            "face": "room",
+            "offset_mm": 3300,
+            "height_mm": 1200
+           },
+           "spec": {
+            "ways": 1
+           }
+          },
+          {
+           "id": "alarm_w",
+           "type": "fire_alarm",
+           "circuit": "c1",
+           "mount": {
+            "kind": "ceiling",
+            "space": "room",
+            "at": [
+             900,
+             2800
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "out_bal",
+           "type": "outlet",
+           "circuit": "c2",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ab",
+            "face": "balcony",
+            "offset_mm": 3450,
+            "height_mm": 300
+           },
+           "spec": {
+            "gangs": 1,
+            "grounding": "e",
+            "waterproof": true,
+            "voltage": 100
+           }
+          },
+          {
+           "id": "od_unit",
+           "type": "outdoor_unit",
+           "mount": {
+            "kind": "floor",
+            "space": "balcony",
+            "at": [
+             3000,
+             -500
+            ]
+           }
+          },
+          {
+           "id": "dl_k",
+           "type": "light",
+           "circuit": "c1",
+           "mount": {
+            "kind": "ceiling",
+            "space": "kitchen",
+            "at": [
+             2730,
+             4800
+            ]
+           },
+           "spec": {
+            "kind": "downlight"
+           }
+          },
+          {
+           "id": "sw_k1",
+           "type": "switch",
+           "controls": [
+            "dl_k"
+           ],
+           "group": "g_hall",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ko",
+            "face": "genkan",
+            "offset_mm": 750,
+            "height_mm": 1200
+           },
+           "spec": {
+            "ways": 3
+           }
+          },
+          {
+           "id": "sw_k2",
+           "type": "switch",
+           "controls": [
+            "dl_k"
+           ],
+           "group": "g_hall",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_bc",
+            "face": "room",
+            "offset_mm": 3000,
+            "height_mm": 1200
+           },
+           "spec": {
+            "ways": 3
+           }
+          },
+          {
+           "id": "dl_e",
+           "type": "light",
+           "circuit": "c1",
+           "mount": {
+            "kind": "ceiling",
+            "space": "genkan",
+            "at": [
+             3185,
+             6825
+            ]
+           },
+           "spec": {
+            "kind": "downlight"
+           }
+          },
+          {
+           "id": "sw_e",
+           "type": "switch",
+           "controls": [
+            "dl_e"
+           ],
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ko",
+            "face": "genkan",
+            "offset_mm": 150,
+            "height_mm": 1200
+           },
+           "spec": {
+            "ways": 1
+           }
+          },
+          {
+           "id": "out_k",
+           "type": "outlet",
+           "circuit": "c3",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ck",
+            "face": "kitchen",
+            "offset_mm": 1200,
+            "height_mm": 1100
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "e",
+            "voltage": 100,
+            "purpose": "kitchen"
+           }
+          },
+          {
+           "id": "intercom",
+           "type": "intercom",
+           "circuit": "c1",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_ck",
+            "face": "kitchen",
+            "offset_mm": 2550,
+            "height_mm": 1400
+           },
+           "spec": {
+            "role": "master",
+            "tv_monitor": true
+           }
+          },
+          {
+           "id": "alarm_k",
+           "type": "fire_alarm",
+           "circuit": "c1",
+           "mount": {
+            "kind": "ceiling",
+            "space": "kitchen",
+            "at": [
+             2200,
+             4300
+            ]
+           },
+           "spec": {
+            "sensor": "heat"
+           }
+          },
+          {
+           "id": "fan_bath",
+           "type": "ventilation_fan",
+           "circuit": "c5",
+           "mount": {
+            "kind": "ceiling",
+            "space": "bath",
+            "at": [
+             910,
+             4700
+            ]
+           }
+          },
+          {
+           "id": "fan_wc",
+           "type": "ventilation_fan",
+           "circuit": "c5",
+           "mount": {
+            "kind": "ceiling",
+            "space": "wc",
+            "at": [
+             1300,
+             6825
+            ]
+           }
+          },
+          {
+           "id": "out_wash",
+           "type": "outlet",
+           "circuit": "c5",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_fh",
+            "face": "wash",
+            "offset_mm": 1000,
+            "height_mm": 1100
+           },
+           "spec": {
+            "gangs": 1,
+            "grounding": "e",
+            "voltage": 100,
+            "purpose": "washer"
+           }
+          },
+          {
+           "id": "remote",
+           "type": "water_heater_remote",
+           "mount": {
+            "kind": "wall",
+            "edge": "e_fg",
+            "face": "bath",
+            "offset_mm": 1500,
+            "height_mm": 1100
+           }
+          }
+         ]
+        },
+        {
+         "id": "lv_loft",
+         "name": "ロフト",
+         "kind": "mezzanine",
+         "order": 1,
+         "elevation_mm": 2250,
+         "nodes": {
+          "r1": [
+           0,
+           3640
+          ],
+          "r2": [
+           1820,
+           3640
+          ],
+          "r3": [
+           1820,
+           7280
+          ],
+          "r4": [
+           0,
+           7280
+          ]
+         },
+         "edges": [
+          {
+           "id": "l_12",
+           "from": "r1",
+           "to": "r2",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100,
+            "height_mm": 900
+           }
+          },
+          {
+           "id": "l_23",
+           "from": "r2",
+           "to": "r3",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100
+           }
+          },
+          {
+           "id": "l_34",
+           "from": "r3",
+           "to": "r4",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "l_41",
+           "from": "r4",
+           "to": "r1",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 180
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "loft",
+           "kind": "loft",
+           "name": "ロフト",
+           "boundary": [
+            "r1",
+            "r2",
+            "r3",
+            "r4"
+           ],
+           "ceiling": {
+            "height_mm": 1300
+           },
+           "spec": {
+            "access": "ladder"
+           }
+          }
+         ]
+        }
+       ],
+       "layouts": [
+        {
+         "id": "lay_a",
+         "name": "ベッドと机の配置例",
+         "items": [
+          {
+           "id": "bed",
+           "kind": "bed_single",
+           "level": "lv",
+           "space": "room",
+           "center": [
+            560,
+            1500
+           ],
+           "size": {
+            "width_mm": 1950,
+            "depth_mm": 970
+           },
+           "front_deg": 0
+          },
+          {
+           "id": "desk",
+           "kind": "desk",
+           "level": "lv",
+           "space": "room",
+           "center": [
+            3340,
+            2700
+           ],
+           "size": {
+            "width_mm": 1000,
+            "depth_mm": 600
+           },
+           "front_deg": 180
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u201",
+       "room_number": "201",
+       "type": "type_1k",
+       "mirror": false,
+       "placement": {
+        "floor": "bf2",
+        "origin": [
+         0,
+         0
+        ],
+        "rotation_deg": 0
+       },
+       "external_ids": {
+        "fudosan_id": "1234567890123-0201"
+       }
+      },
+      {
+       "id": "u202",
+       "room_number": "202",
+       "type": "type_1k",
+       "mirror": true,
+       "placement": {
+        "floor": "bf2",
+        "origin": [
+         7280,
+         0
+        ],
+        "rotation_deg": 0
+       }
+      },
+      {
+       "id": "u203",
+       "room_number": "203",
+       "type": "type_1k",
+       "mirror": false,
+       "placement": {
+        "floor": "bf2",
+        "origin": [
+         7280,
+         0
+        ],
+        "rotation_deg": 0
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "source": "t"
+ },
+ "expect": {
+  "ok": {
+   "build": {
+    "generator": {
+     "name": "madori-reference",
+     "version": "0.2"
+    },
+    "ruleset": {
+     "id": "jp-fair-display",
+     "version": "1.1"
+    },
+    "source": "t",
+    "madori": "1.0"
+   },
+   "units": [
+    {
+     "unit": "u201",
+     "room_number": "201",
+     "type": "type_1k",
+     "mirror": false,
+     "layout": {
+      "habitable": 1,
+      "service": 0,
+      "kitchen": {
+       "type": "K",
+       "declared": "K",
+       "spaces": [
+        "kitchen"
+       ],
+       "jo": 3.5
+      },
+      "code": "1K"
+     },
+     "area": {
+      "basis": "wall_center",
+      "floor_area_mm2": 26499200,
+      "floor_area_m2": 26.4992,
+      "inner_floor_area_mm2": 23636300,
+      "tsubo": 8.01,
+      "outdoor_mm2": 3640000,
+      "excluded_mm2": 6624800,
+      "by_level": [
+       {
+        "level": "lv",
+        "kind": "storey",
+        "floor_number": 2,
+        "elevation_mm": 0,
+        "area_mm2": 26499200
+       },
+       {
+        "level": "lv_loft",
+        "kind": "mezzanine",
+        "floor_number": null,
+        "elevation_mm": 2250,
+        "area_mm2": 0
+       }
+      ]
+     },
+     "floors": {
+      "storeys": [
+       {
+        "level": "lv",
+        "number": 2
+       }
+      ],
+      "top_floor": true
+     },
+     "facing": {
+      "bearing_deg": 180.0,
+      "dir8": "S",
+      "opening": "win_s"
+     },
+     "corner": {
+      "value": true,
+      "source": "derived",
+      "exposures": [
+       {
+        "bearing_deg": 180,
+        "length_mm": 3640
+       },
+       {
+        "bearing_deg": 270,
+        "length_mm": 7280
+       }
+      ]
+     },
+     "beyond": [
+      {
+       "edge": "e_bc",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ea",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ef",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "e_fh",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "e_hl",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "e_lm",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_mn",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_no",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ko",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ck",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      }
+     ],
+     "spaces": [
+      {
+       "space": "room",
+       "level": "lv",
+       "kind": "western",
+       "area_mm2": 13249600,
+       "area_m2": 13.2496,
+       "jo": 8.1,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 12161900,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 3600,
+        "max_mm": 3600
+       }
+      },
+      {
+       "space": "bath",
+       "level": "lv",
+       "kind": "bathroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wash",
+       "level": "lv",
+       "kind": "washroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wc",
+       "level": "lv",
+       "kind": "toilet",
+       "area_mm2": 1656200,
+       "area_m2": 1.6562,
+       "jo": 1.0,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 1318800,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "kitchen",
+       "level": "lv",
+       "kind": "k",
+       "area_mm2": 5796700,
+       "area_m2": 5.7967,
+       "jo": 3.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 5220500,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2400,
+        "max_mm": 2400
+       }
+      },
+      {
+       "space": "genkan",
+       "level": "lv",
+       "kind": "entrance",
+       "area_mm2": 828100,
+       "area_m2": 0.8281,
+       "jo": 0.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 684700,
+       "floor_offset_mm": -150,
+       "ceiling_height": {
+        "min_mm": 2550,
+        "max_mm": 2550
+       }
+      },
+      {
+       "space": "balcony",
+       "level": "lv",
+       "kind": "balcony",
+       "area_mm2": 3640000,
+       "area_m2": 3.64,
+       "jo": 2.2,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": null
+      },
+      {
+       "space": "loft",
+       "level": "lv_loft",
+       "kind": "loft",
+       "area_mm2": 6624800,
+       "area_m2": 6.6248,
+       "jo": 4.0,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 1300,
+        "max_mm": 1300
+       }
+      }
+     ],
+     "connections": [
+      {
+       "via": "door_k",
+       "kind": "sliding_door",
+       "between": [
+        "kitchen",
+        "room"
+       ]
+      },
+      {
+       "via": "fold_bath",
+       "kind": "folding_door",
+       "between": [
+        "wash",
+        "bath"
+       ]
+      },
+      {
+       "via": "door_wash",
+       "kind": "door",
+       "between": [
+        "wash",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_wc",
+       "kind": "door",
+       "between": [
+        "wc",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_entr",
+       "kind": "door",
+       "between": [
+        "exterior",
+        "genkan"
+       ]
+      },
+      {
+       "via": "e_nj",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "e_jk",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      }
+     ],
+     "features": [
+      {
+       "code": "separate_bath_toilet"
+      },
+      {
+       "code": "loft"
+      },
+      {
+       "code": "reheating"
+      },
+      {
+       "code": "independent_vanity"
+      },
+      {
+       "code": "indoor_washer_space"
+      },
+      {
+       "code": "warm_water_toilet_seat"
+      },
+      {
+       "code": "ih_cooktop"
+      },
+      {
+       "code": "bs_cs"
+      },
+      {
+       "code": "optical_outlet"
+      },
+      {
+       "code": "tv_intercom"
+      },
+      {
+       "code": "ventilation_24h"
+      },
+      {
+       "code": "aircon",
+       "count": 1
+      },
+      {
+       "code": "corner_unit"
+      },
+      {
+       "code": "top_floor"
+      },
+      {
+       "code": "bicycle_parking",
+       "source": "building"
+      },
+      {
+       "code": "delivery_box",
+       "source": "building"
+      }
+     ],
+     "left_behind": []
+    },
+    {
+     "unit": "u202",
+     "room_number": "202",
+     "type": "type_1k",
+     "mirror": true,
+     "layout": {
+      "habitable": 1,
+      "service": 0,
+      "kitchen": {
+       "type": "K",
+       "declared": "K",
+       "spaces": [
+        "kitchen"
+       ],
+       "jo": 3.5
+      },
+      "code": "1K"
+     },
+     "area": {
+      "basis": "wall_center",
+      "floor_area_mm2": 26499200,
+      "floor_area_m2": 26.4992,
+      "inner_floor_area_mm2": 23636300,
+      "tsubo": 8.01,
+      "outdoor_mm2": 3640000,
+      "excluded_mm2": 6624800,
+      "by_level": [
+       {
+        "level": "lv",
+        "kind": "storey",
+        "floor_number": 2,
+        "elevation_mm": 0,
+        "area_mm2": 26499200
+       },
+       {
+        "level": "lv_loft",
+        "kind": "mezzanine",
+        "floor_number": null,
+        "elevation_mm": 2250,
+        "area_mm2": 0
+       }
+      ]
+     },
+     "floors": {
+      "storeys": [
+       {
+        "level": "lv",
+        "number": 2
+       }
+      ],
+      "top_floor": true
+     },
+     "facing": {
+      "bearing_deg": 180.0,
+      "dir8": "S",
+      "opening": "win_s"
+     },
+     "corner": {
+      "value": false,
+      "source": "derived",
+      "exposures": [
+       {
+        "bearing_deg": 180,
+        "length_mm": 3640
+       }
+      ]
+     },
+     "beyond": [
+      {
+       "edge": "e_bc",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ea",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ef",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_fh",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_hl",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_lm",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_mn",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_no",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ko",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ck",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      }
+     ],
+     "spaces": [
+      {
+       "space": "room",
+       "level": "lv",
+       "kind": "western",
+       "area_mm2": 13249600,
+       "area_m2": 13.2496,
+       "jo": 8.1,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 12161900,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 3600,
+        "max_mm": 3600
+       }
+      },
+      {
+       "space": "bath",
+       "level": "lv",
+       "kind": "bathroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wash",
+       "level": "lv",
+       "kind": "washroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wc",
+       "level": "lv",
+       "kind": "toilet",
+       "area_mm2": 1656200,
+       "area_m2": 1.6562,
+       "jo": 1.0,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 1318800,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "kitchen",
+       "level": "lv",
+       "kind": "k",
+       "area_mm2": 5796700,
+       "area_m2": 5.7967,
+       "jo": 3.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 5220500,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2400,
+        "max_mm": 2400
+       }
+      },
+      {
+       "space": "genkan",
+       "level": "lv",
+       "kind": "entrance",
+       "area_mm2": 828100,
+       "area_m2": 0.8281,
+       "jo": 0.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 684700,
+       "floor_offset_mm": -150,
+       "ceiling_height": {
+        "min_mm": 2550,
+        "max_mm": 2550
+       }
+      },
+      {
+       "space": "balcony",
+       "level": "lv",
+       "kind": "balcony",
+       "area_mm2": 3640000,
+       "area_m2": 3.64,
+       "jo": 2.2,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": null
+      },
+      {
+       "space": "loft",
+       "level": "lv_loft",
+       "kind": "loft",
+       "area_mm2": 6624800,
+       "area_m2": 6.6248,
+       "jo": 4.0,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 1300,
+        "max_mm": 1300
+       }
+      }
+     ],
+     "connections": [
+      {
+       "via": "door_k",
+       "kind": "sliding_door",
+       "between": [
+        "kitchen",
+        "room"
+       ]
+      },
+      {
+       "via": "fold_bath",
+       "kind": "folding_door",
+       "between": [
+        "wash",
+        "bath"
+       ]
+      },
+      {
+       "via": "door_wash",
+       "kind": "door",
+       "between": [
+        "wash",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_wc",
+       "kind": "door",
+       "between": [
+        "wc",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_entr",
+       "kind": "door",
+       "between": [
+        "exterior",
+        "genkan"
+       ]
+      },
+      {
+       "via": "e_nj",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "e_jk",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      }
+     ],
+     "features": [
+      {
+       "code": "separate_bath_toilet"
+      },
+      {
+       "code": "loft"
+      },
+      {
+       "code": "reheating"
+      },
+      {
+       "code": "independent_vanity"
+      },
+      {
+       "code": "indoor_washer_space"
+      },
+      {
+       "code": "warm_water_toilet_seat"
+      },
+      {
+       "code": "ih_cooktop"
+      },
+      {
+       "code": "bs_cs"
+      },
+      {
+       "code": "optical_outlet"
+      },
+      {
+       "code": "tv_intercom"
+      },
+      {
+       "code": "ventilation_24h"
+      },
+      {
+       "code": "aircon",
+       "count": 1
+      },
+      {
+       "code": "top_floor"
+      },
+      {
+       "code": "bicycle_parking",
+       "source": "building"
+      },
+      {
+       "code": "delivery_box",
+       "source": "building"
+      }
+     ],
+     "left_behind": []
+    },
+    {
+     "unit": "u203",
+     "room_number": "203",
+     "type": "type_1k",
+     "mirror": false,
+     "layout": {
+      "habitable": 1,
+      "service": 0,
+      "kitchen": {
+       "type": "K",
+       "declared": "K",
+       "spaces": [
+        "kitchen"
+       ],
+       "jo": 3.5
+      },
+      "code": "1K"
+     },
+     "area": {
+      "basis": "wall_center",
+      "floor_area_mm2": 26499200,
+      "floor_area_m2": 26.4992,
+      "inner_floor_area_mm2": 23636300,
+      "tsubo": 8.01,
+      "outdoor_mm2": 3640000,
+      "excluded_mm2": 6624800,
+      "by_level": [
+       {
+        "level": "lv",
+        "kind": "storey",
+        "floor_number": 2,
+        "elevation_mm": 0,
+        "area_mm2": 26499200
+       },
+       {
+        "level": "lv_loft",
+        "kind": "mezzanine",
+        "floor_number": null,
+        "elevation_mm": 2250,
+        "area_mm2": 0
+       }
+      ]
+     },
+     "floors": {
+      "storeys": [
+       {
+        "level": "lv",
+        "number": 2
+       }
+      ],
+      "top_floor": true
+     },
+     "facing": {
+      "bearing_deg": 180.0,
+      "dir8": "S",
+      "opening": "win_s"
+     },
+     "corner": {
+      "value": false,
+      "source": "derived",
+      "exposures": [
+       {
+        "bearing_deg": 180,
+        "length_mm": 3640
+       }
+      ]
+     },
+     "beyond": [
+      {
+       "edge": "e_bc",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ea",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ef",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_fh",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_hl",
+       "level": "lv",
+       "value": "other_unit",
+       "source": "derived"
+      },
+      {
+       "edge": "e_lm",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_mn",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_no",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ko",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "e_ck",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      }
+     ],
+     "spaces": [
+      {
+       "space": "room",
+       "level": "lv",
+       "kind": "western",
+       "area_mm2": 13249600,
+       "area_m2": 13.2496,
+       "jo": 8.1,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 12161900,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 3600,
+        "max_mm": 3600
+       }
+      },
+      {
+       "space": "bath",
+       "level": "lv",
+       "kind": "bathroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wash",
+       "level": "lv",
+       "kind": "washroom",
+       "area_mm2": 2484300,
+       "area_m2": 2.4843,
+       "jo": 1.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 2125200,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "wc",
+       "level": "lv",
+       "kind": "toilet",
+       "area_mm2": 1656200,
+       "area_m2": 1.6562,
+       "jo": 1.0,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 1318800,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2100,
+        "max_mm": 2100
+       }
+      },
+      {
+       "space": "kitchen",
+       "level": "lv",
+       "kind": "k",
+       "area_mm2": 5796700,
+       "area_m2": 5.7967,
+       "jo": 3.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 5220500,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2400,
+        "max_mm": 2400
+       }
+      },
+      {
+       "space": "genkan",
+       "level": "lv",
+       "kind": "entrance",
+       "area_mm2": 828100,
+       "area_m2": 0.8281,
+       "jo": 0.5,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 684700,
+       "floor_offset_mm": -150,
+       "ceiling_height": {
+        "min_mm": 2550,
+        "max_mm": 2550
+       }
+      },
+      {
+       "space": "balcony",
+       "level": "lv",
+       "kind": "balcony",
+       "area_mm2": 3640000,
+       "area_m2": 3.64,
+       "jo": 2.2,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": null
+      },
+      {
+       "space": "loft",
+       "level": "lv_loft",
+       "kind": "loft",
+       "area_mm2": 6624800,
+       "area_m2": 6.6248,
+       "jo": 4.0,
+       "counted_in_floor_area": false,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 1300,
+        "max_mm": 1300
+       }
+      }
+     ],
+     "connections": [
+      {
+       "via": "door_k",
+       "kind": "sliding_door",
+       "between": [
+        "kitchen",
+        "room"
+       ]
+      },
+      {
+       "via": "fold_bath",
+       "kind": "folding_door",
+       "between": [
+        "wash",
+        "bath"
+       ]
+      },
+      {
+       "via": "door_wash",
+       "kind": "door",
+       "between": [
+        "wash",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_wc",
+       "kind": "door",
+       "between": [
+        "wc",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "door_entr",
+       "kind": "door",
+       "between": [
+        "exterior",
+        "genkan"
+       ]
+      },
+      {
+       "via": "e_nj",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      },
+      {
+       "via": "e_jk",
+       "kind": "virtual",
+       "between": [
+        "genkan",
+        "kitchen"
+       ]
+      }
+     ],
+     "features": [
+      {
+       "code": "separate_bath_toilet"
+      },
+      {
+       "code": "loft"
+      },
+      {
+       "code": "reheating"
+      },
+      {
+       "code": "independent_vanity"
+      },
+      {
+       "code": "indoor_washer_space"
+      },
+      {
+       "code": "warm_water_toilet_seat"
+      },
+      {
+       "code": "ih_cooktop"
+      },
+      {
+       "code": "bs_cs"
+      },
+      {
+       "code": "optical_outlet"
+      },
+      {
+       "code": "tv_intercom"
+      },
+      {
+       "code": "ventilation_24h"
+      },
+      {
+       "code": "aircon",
+       "count": 1
+      },
+      {
+       "code": "top_floor"
+      },
+      {
+       "code": "bicycle_parking",
+       "source": "building"
+      },
+      {
+       "code": "delivery_box",
+       "source": "building"
+      }
+     ],
+     "left_behind": []
+    }
+   ],
+   "issues": []
+  }
+ },
+ "float_check": {
+  "sites": 62,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.5",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

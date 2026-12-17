@@ -1,0 +1,844 @@
+description: Corner units and exterior-exposed lengths (SPEC 9.6) on a single placed unit. A common corridor on the building
+  floor covers the north and west sides of the unit, so only the other walls face outdoors. The slanted walls use integer
+  coordinates chosen so that their outward bearings round to the stated degrees.
+cases:
+- name: length_1820_1820
+  claims: [S96]
+  title: two exposed walls of 1,820 mm at 90 degrees make a corner unit
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1820]
+            h4: [1820, 1820]
+            h5: [1820, 3320]
+            h6: [-1500, 3320]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [1820, 0]
+              c: [1820, 1820]
+              d: [0, 1820]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: length_1820_1819
+  claims: [S96]
+  title: an exposed wall of 1,819 mm does not count toward a corner unit
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1819]
+            h4: [1820, 1819]
+            h5: [1820, 3319]
+            h6: [-1500, 3319]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [1820, 0]
+              c: [1820, 1819]
+              d: [0, 1819]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: angle_60
+  claims: [S96]
+  title: two exposed directions 60 degrees apart make a corner unit
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1732]
+            h4: [3000, 1732]
+            h5: [3000, 3232]
+            h6: [-1500, 3232]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [2000, 0]
+              c: [3000, 1732]
+              d: [0, 1732]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: angle_59
+  claims: [S96]
+  title: two exposed directions 59 degrees apart do not make a corner unit
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1714]
+            h4: [3030, 1714]
+            h5: [3030, 3214]
+            h6: [-1500, 3214]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [2000, 0]
+              c: [3030, 1714]
+              d: [0, 1714]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: wrap_350_10
+  claims: [S96]
+  title: directions of 350 and 10 degrees differ by 20 degrees across 0
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 170
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 684]
+            h4: [3879, 684]
+            h5: [3879, 2184]
+            h6: [-1500, 2184]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [2000, 0]
+              c: [3879, 684]
+              d: [0, 684]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: wrap_330_30
+  claims: [S96]
+  title: directions of 330 and 30 degrees differ by 60 degrees across 0
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 150
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1732]
+            h4: [3000, 1732]
+            h5: [3000, 3232]
+            h6: [-1500, 3232]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [2000, 0]
+              c: [3000, 1732]
+              d: [0, 1732]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: exposure_bin_0_4
+  claims: [S97]
+  title: walls 0.4 degrees apart round to the same degree and their lengths add up
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1820]
+            h4: [2000, 1820]
+            h5: [2000, 3320]
+            h6: [-1500, 3320]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              m: [1000, 0]
+              b: [2000, -7]
+              c: [2000, 1820]
+              d: [0, 1820]
+            edges:
+            - id: w_am
+              from: a
+              to: m
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_mb
+              from: m
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, m, b, c, d]
+            openings:
+            - id: win
+              edge: w_am
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: exposure_bin_0_6
+  claims: [S97]
+  title: walls 0.57 degrees apart round to different degrees and are summed separately
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1820]
+            h4: [2000, 1820]
+            h5: [2000, 3320]
+            h6: [-1500, 3320]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              m: [1000, 0]
+              b: [2000, -10]
+              c: [2000, 1820]
+              d: [0, 1820]
+            edges:
+            - id: w_am
+              from: a
+              to: m
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_mb
+              from: m
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, m, b, c, d]
+            openings:
+            - id: win
+              edge: w_am
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 0]
+            rotation_deg: 0
+- name: rotated_placement
+  claims: [S64, S96]
+  title: a unit placed with a rotation of 270 degrees
+  build:
+    doc:
+      madori: '1.0'
+      buildings:
+      - id: bldg
+        name: Corner test
+        kind: apartment
+        structure: rc
+        floors_above: 1
+        built: 2020-04
+        north_deg: 0
+        floors:
+        - id: bf1
+          number: 1
+          elevation_mm: 0
+          nodes:
+            h1: [-1500, 0]
+            h2: [0, 0]
+            h3: [0, 1820]
+            h4: [1820, 1820]
+            h5: [1820, 3320]
+            h6: [-1500, 3320]
+          edges:
+          - {id: hr1, from: h1, to: h2, kind: railing}
+          - {id: hv1, from: h2, to: h3, kind: virtual}
+          - {id: hv2, from: h3, to: h4, kind: virtual}
+          - {id: hr2, from: h4, to: h5, kind: railing}
+          - {id: hr3, from: h5, to: h6, kind: railing}
+          - {id: hr4, from: h6, to: h1, kind: railing}
+          spaces:
+          - id: hall
+            kind: common_corridor
+            boundary: [h1, h2, h3, h4, h5, h6]
+        unit_types:
+        - id: t
+          name: T
+          levels:
+          - id: lv
+            name: 1F
+            kind: storey
+            order: 0
+            default_ceiling_height_mm: 2400
+            nodes:
+              a: [0, 0]
+              b: [1820, 0]
+              c: [1820, 1820]
+              d: [0, 1820]
+            edges:
+            - id: w_ab
+              from: a
+              to: b
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_bc
+              from: b
+              to: c
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_cd
+              from: c
+              to: d
+              kind: wall
+              wall: {thickness_mm: 150}
+            - id: w_da
+              from: d
+              to: a
+              kind: wall
+              wall: {thickness_mm: 150}
+            spaces:
+            - id: room
+              kind: western
+              boundary: [a, b, c, d]
+            openings:
+            - id: win
+              edge: w_ab
+              kind: window
+              offset_mm: 100
+              width_mm: 800
+              height_mm: 1800
+              window: {style: sliding, sill_mm: 0, glazing: double}
+        units:
+        - id: u1
+          room_number: '101'
+          type: t
+          mirror: false
+          placement:
+            floor: bf1
+            origin: [0, 1820]
+            rotation_deg: 270

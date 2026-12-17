@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "min with no arguments is EVL-01",
+ "claims": [
+  "S87"
+ ],
+ "input": {
+  "src": "min()",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "min には引数が1つ以上必要です"
+  }
+ }
+}

@@ -1,0 +1,133 @@
+description: >-
+  Change documents (SPEC 7) beyond the reference tests. Files are written into a copy of spec/examples/
+  and `entry` (default case.changes.yaml) is applied. The base is spec/examples/apartment.yaml.
+cases:
+  - name: set_nested_array_path
+    claims: [S99]
+    title: "set with path spec.circuits.0.voltage"
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/board, path: spec.circuits.0.voltage, value: 200}
+  - name: set_nested_array_path_valid
+    claims: [S99]
+    title: "set with path spec.circuits.0.ampere"
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/board, path: spec.circuits.0.ampere, value: 20}
+  - name: set_creates_table
+    claims: [S99]
+    title: set through a missing table creates it
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: ceiling.height_mm, value: 2400}
+  - name: set_document_scope
+    claims: [S99]
+    title: set on a document-scope element addressed by id alone
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: u201, path: room_number, value: "201A"}
+  - name: add_creates_array
+    claims: [S100]
+    title: add to a level that has no equipment creates the array
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - op: add
+              parent: type_1k/lv_loft
+              collection: equipment
+              value: {id: loft_light, type: light, mount: {kind: ceiling, space: loft, at: [1820, 5000]}, spec: {kind: ceiling_socket}}
+  - name: changes_in_order
+    claims: [S46]
+    title: a later change sees the result of an earlier one
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: remove, target: type_1k/out_w2}
+            - op: add
+              parent: type_1k/lv
+              collection: equipment
+              value: {id: out_w2, type: outlet, mount: {kind: wall, edge: e_bc, face: room, offset_mm: 1500, height_mm: 250},
+                      spec: {gangs: 2, grounding: e, voltage: 100}}
+            - {op: set, target: type_1k/out_w2, path: mount.offset_mm, value: 1600}
+  - name: unknown_op
+    claims: [S47]
+    title: an unknown op is CHG-01
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: move, target: type_1k/out_w2}
+  - name: missing_version
+    claims: [S47]
+    title: a change document without madori_changes is CHG-01
+    changes:
+      files:
+        case.changes.yaml: |
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes: []
+  - name: empty_changes
+    claims: [S48]
+    title: an empty list of changes still records the change document hash
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes: []
+  - name: chained_changes
+    claims: [S48]
+    title: a change document applied to a resolved document that already has changes
+    changes:
+      files:
+        build/case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment_reform.resolved.yaml, sha256: "@sha256:apartment_reform.resolved.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: floor_finish, value: flooring}
+      entry: build/case.changes.yaml
+  - name: replace_document_scope_unit
+    claims: [S46]
+    title: replace a unit keeping its id
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - op: replace
+              target: u203
+              value: {id: u203, room_number: "203", type: type_1k, mirror: false, placement: {floor: bf2, origin: [7280, 0], rotation_deg: 0}}
+  - name: remove_unit_type_scope
+    claims: [S47]
+    title: a target in a scope that does not exist is CHG-01
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: remove, target: nope/room}

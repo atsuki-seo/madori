@@ -1,0 +1,34 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "1e3 (YAML 1.2 reads the number 1000)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {p: 1e3}\nsite: {v: 1e3, w: =p}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": "1e3",
+    "w": "1e3"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "5622c81253dc2b207c182889af036cbc0916c57ad5d6c35ea5b0c76a283d5b51",
+    "params": {
+     "p": "1e3"
+    }
+   }
+  }
+ }
+}

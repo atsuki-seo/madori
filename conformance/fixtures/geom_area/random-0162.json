@@ -1,0 +1,37 @@
+{
+ "kind": "geom_area",
+ "origin": "random",
+ "title": "random small triangle 2",
+ "input": {
+  "ring": [
+   [
+    4,
+    -4,
+    0
+   ],
+   [
+    5,
+    -4,
+    0
+   ],
+   [
+    5,
+    -5,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": -0.5,
+   "area_mm2": 1
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 1,
+  "min_margin": null,
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

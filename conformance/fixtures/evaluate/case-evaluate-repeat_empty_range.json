@@ -1,0 +1,38 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a range whose start is greater than its end has zero items",
+ "claims": [
+  "S25"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{v: 0}, {repeat: {i: \"3..2\"}, v: =i}, {v: 9}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "v": 0
+     },
+     {
+      "v": 9
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "12859772bb81336f9f6bc1e3cc66a4f61d078d47b11bf2cb2a4b9e1a0c51e27f",
+    "params": {}
+   }
+  }
+ }
+}

@@ -1,0 +1,84 @@
+description: >-
+  Templates (SPEC 5.4) beyond the reference tests. Each case calls `render` with `template` and an
+  environment built from `env` with `to_env`.
+cases:
+  - name: width3_positive
+    claims: [S86]
+    title: "{n:3} pads 5 with spaces"
+    render: {template: "<{n:3}>", env: {n: 5}}
+  - name: width3_negative
+    claims: [S86]
+    title: "{n:3} pads -3 with spaces"
+    render: {template: "<{n:3}>", env: {n: -3}}
+  - name: width3_wide
+    claims: [S86]
+    title: "{n:3} leaves 1234 as is"
+    render: {template: "<{n:3}>", env: {n: 1234}}
+  - name: zero3_positive
+    claims: [S86]
+    title: "{n:03} pads 5 with zeros"
+    render: {template: "<{n:03}>", env: {n: 5}}
+  - name: zero3_negative
+    claims: [S86]
+    title: "{n:03} pads -3 after the sign"
+    render: {template: "<{n:03}>", env: {n: -3}}
+  - name: zero3_wide
+    claims: [S86]
+    title: "{n:03} leaves 1234 as is"
+    render: {template: "<{n:03}>", env: {n: 1234}}
+  - name: zero2
+    claims: [S18]
+    title: "{n:02} pads to two digits"
+    render: {template: "u{n:02}", env: {n: 3}}
+  - name: bad_format_letter
+    claims: [S18]
+    title: "{n:x} is EVL-07"
+    render: {template: "{n:x}", env: {n: 3}}
+  - name: bad_format_double_zero
+    claims: [S18]
+    title: "{n:002} matches 0?[0-9]+"
+    render: {template: "{n:002}", env: {n: 3}}
+  - name: bad_format_empty
+    claims: [S18]
+    title: "{n:} has an empty format"
+    render: {template: "{n:}", env: {n: 3}}
+  - name: format_on_string
+    claims: [S17, S18]
+    title: a format applied to a string is EVL-03
+    render: {template: "{s:02}", env: {s: ab}}
+  - name: escaped_braces
+    claims: [S18]
+    title: "{{ and }} are literal braces"
+    render: {template: "{{n}} {n} }}{{", env: {n: 3}}
+  - name: unclosed_brace
+    claims: [S18]
+    title: an unclosed brace is EVL-07
+    render: {template: "a{n", env: {n: 3}}
+  - name: lone_closing_brace
+    claims: [S18]
+    title: a lone closing brace is EVL-07
+    render: {template: "a}b", env: {n: 3}}
+  - name: boolean_value
+    claims: [S17]
+    title: a boolean in a template is EVL-03
+    render: {template: "x{t}", env: {t: true}}
+  - name: decimal_value
+    claims: [S17]
+    title: a decimal in a template is EVL-03
+    render: {template: "x{d}", env: {d: 2.5}}
+  - name: expression_value
+    claims: [S17]
+    title: an expression inside a template
+    render: {template: "u{f * 100 + n:04}", env: {f: 5, n: 3}}
+  - name: equals_in_result
+    claims: [S20]
+    title: an = produced by a template is not evaluated again
+    render: {template: "{s}", env: {s: "=1+1"}}
+  - name: braces_in_result
+    claims: [S20]
+    title: braces produced by a template are not evaluated again
+    render: {template: "{s}", env: {s: "{n}"}}
+  - name: colon_in_string_literal
+    claims: [S18]
+    title: the format is split at the last colon
+    render: {template: '{"a:b"}', env: {}}

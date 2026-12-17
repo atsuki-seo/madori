@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "two variables in one repeat entry is EVL-12",
+ "claims": [
+  "S25"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: {i: \"1..2\", j: \"1..2\"}, v: =i}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "site",
+    "xs",
+    0,
+    "repeat"
+   ],
+   "message": "repeat は {変数: 範囲} か、その配列で書きます（1つの対応に変数は1つ）"
+  }
+ }
+}

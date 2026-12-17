@@ -1,0 +1,31 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a boolean expression result is written as a boolean",
+ "claims": [
+  "S15"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: =1 < 2}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": true
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "ac5618b6f7540e726babc477223bc0a797f7eaf9f45d27a7f87aca68715037f0",
+    "params": {}
+   }
+  }
+ }
+}

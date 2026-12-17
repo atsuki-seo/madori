@@ -1,0 +1,29 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a bare name inside a library does not reach a document component of the same name",
+ "claims": [
+  "S84"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nimports:\n  lc: {path: libs/lib_c.yaml, sha256: \"f883fe1eee95a56605580bc330b7ea4cee5304c34ba26989129f231c59f50bfc\"}\ncomponents:\n  inner: {nodes: {p: [1, 1]}}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: lc.outer, as: k}]\n",
+   "libs/lib_c.yaml": "madori_library: \"1.0\"\ncomponents:\n  outer:\n    nodes: {o: [0, 0]}\n    include: [{component: inner, as: i}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-08",
+   "path": [
+    "components",
+    "lc.outer",
+    "include",
+    0
+   ],
+   "message": "部品「inner」がありません"
+  }
+ }
+}

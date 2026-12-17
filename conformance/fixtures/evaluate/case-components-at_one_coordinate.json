@@ -1,0 +1,22 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "at: [0] is EVL-03",
+ "claims": [
+  "S88"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  c: {nodes: {p: [0, 0]}}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: c, as: k, at: [0]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "crash",
+   "exception": "IndexError",
+   "message": "list index out of range"
+  }
+ }
+}

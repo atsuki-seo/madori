@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a repeat variable used outside its element is EVL-02",
+ "claims": [
+  "S83"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite:\n  xs: [{repeat: {i: \"1..2\"}, v: =i}]\n  y: =i\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [
+    "site",
+    "y"
+   ],
+   "message": "名前「i」が定義されていません"
+  }
+ }
+}

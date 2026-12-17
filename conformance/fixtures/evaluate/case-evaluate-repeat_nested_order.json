@@ -1,0 +1,50 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "earlier repeat variables are outer loops and may be used by later ranges",
+ "claims": [
+  "S25"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: [{i: \"1..3\"}, {j: \"i..3\"}], v: \"{i}{j}\"}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "v": "11"
+     },
+     {
+      "v": "12"
+     },
+     {
+      "v": "13"
+     },
+     {
+      "v": "22"
+     },
+     {
+      "v": "23"
+     },
+     {
+      "v": "33"
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "7fecc51bf28ce3cc5e7f9d94d1dad8d815dd888d607a973a326d708636aa3200",
+    "params": {}
+   }
+  }
+ }
+}

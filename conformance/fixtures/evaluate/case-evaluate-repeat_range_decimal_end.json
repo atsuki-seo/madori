@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a range whose end is not an integer is EVL-06",
+ "claims": [
+  "S26"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: {i: \"1..2.5\"}, v: =i}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-06",
+   "path": [
+    "site",
+    "xs",
+    0,
+    "repeat"
+   ],
+   "message": "範囲「1..2.5」の両端は整数です"
+  }
+ }
+}

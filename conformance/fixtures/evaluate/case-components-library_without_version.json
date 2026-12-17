@@ -1,0 +1,27 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a library without madori_library is EVL-09",
+ "claims": [
+  "S90"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nimports:\n  ld: {path: libs/lib_d.yaml, sha256: \"8189da3ec82160ccb932dce9f7035e332eb7d237c70999211b6f70ee61915aab\"}\n",
+   "libs/lib_d.yaml": "components:\n  c: {nodes: {p: [0, 0]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-09",
+   "path": [
+    "imports",
+    "ld"
+   ],
+   "message": "ライブラリには madori_library: \"1.0\" が必要です"
+  }
+ }
+}

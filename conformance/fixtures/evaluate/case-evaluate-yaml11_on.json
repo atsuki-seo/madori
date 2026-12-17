@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an unquoted on value in the document (YAML 1.2 reads a string)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: on, w: off, x: y}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": true,
+    "w": false,
+    "x": "y"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "2eb562279defe22af2f87eca1c57dff89bdbb696a57b22d2b7fd69d65c44a17a",
+    "params": {}
+   }
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an unquoted yes parameter (YAML 1.2 reads a string)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {p: yes}\nsite: {v: =p}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": true
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "0789b8fe1b9bf032a01ad43fd415011cc9aefbe462624607e2e3b803b33df0ff",
+    "params": {
+     "p": true
+    }
+   }
+  }
+ }
+}

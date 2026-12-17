@@ -1,0 +1,38 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "per_floor=8 becomes a number",
+ "claims": [
+  "S98"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {per_floor: 10, kitchen: ih}\nsite: {v: =per_floor * 2, w: =kitchen}\n"
+  },
+  "params": {
+   "per_floor": "8",
+   "kitchen": "gas"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 16,
+    "w": "gas"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "1cb24807ee8c70994edfd0e8ac6434ef15b443e0556af042274aaefef071e454",
+    "params": {
+     "kitchen": "gas",
+     "per_floor": 8
+    }
+   }
+  }
+ }
+}

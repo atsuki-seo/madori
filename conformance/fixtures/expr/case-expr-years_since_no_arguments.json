@@ -1,0 +1,23 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since with no arguments is EVL-01",
+ "claims": [
+  "S87"
+ ],
+ "input": {
+  "src": "years_since()",
+  "env": {
+   "as_of": "2026-12-14"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "years_since は引数を1つ取ります"
+  }
+ }
+}

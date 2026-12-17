@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-02 未定義の名前",
+ "site": "test_eval.py:90",
+ "input": {
+  "src": "x + 1",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [],
+   "message": "名前「x」が定義されていません"
+  }
+ }
+}

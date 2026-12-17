@@ -1,0 +1,37 @@
+{
+ "kind": "geom_area",
+ "origin": "random",
+ "title": "random small triangle 13",
+ "input": {
+  "ring": [
+   [
+    -3,
+    -3,
+    0
+   ],
+   [
+    -5,
+    1,
+    0
+   ],
+   [
+    3,
+    -2,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": -13.0,
+   "area_mm2": 13
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.5",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

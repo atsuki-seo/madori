@@ -1,0 +1,52 @@
+{
+ "kind": "geom_overlap",
+ "origin": "random",
+ "title": "random overlap 82",
+ "input": {
+  "a": [
+   [
+    1580,
+    1979
+   ],
+   [
+    5819,
+    1979
+   ],
+   [
+    5819,
+    5792
+   ],
+   [
+    1580,
+    5792
+   ]
+  ],
+  "b": [
+   [
+    1579,
+    1979
+   ],
+   [
+    5820,
+    1978
+   ],
+   [
+    5820,
+    5791
+   ],
+   [
+    1581,
+    5793
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 16161295.7495019,
+   "overlap": true,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

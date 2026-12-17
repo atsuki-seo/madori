@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an unquoted yes key (YAML 1.2 reads a string key)",
+ "claims": [
+  "S1",
+  "S3"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {yes: 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "site"
+   ],
+   "message": "キー True が文字列として読めません。YAML 1.1 で真偽値・数になる y/n/yes/no/on/off などは引用符で囲んでください"
+  }
+ }
+}

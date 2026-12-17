@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "1 // 0 is EVL-03",
+ "claims": [
+  "S9"
+ ],
+ "input": {
+  "src": "1 // 0",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "0 で割っています"
+  }
+ }
+}

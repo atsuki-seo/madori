@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-15 不明(null)の値で計算",
+ "site": "test_eval.py:98",
+ "input": {
+  "src": "x + 1",
+  "env": {
+   "x": null
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-15",
+   "path": [],
+   "message": "+ の左辺が不明(null)です"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 型の違う比較",
+ "site": "test_eval.py:96",
+ "input": {
+  "src": "1 == \"1\"",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "型の違う値を比較しています（Fraction(1, 1) と '1'）"
+  }
+ }
+}

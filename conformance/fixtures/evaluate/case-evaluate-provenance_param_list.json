@@ -1,0 +1,41 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a list parameter in the provenance",
+ "claims": [
+  "S43"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {xs: [1, 2.5, a]}\nsite: {v: 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 1
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "dd89f426f51464bc626e400be90594ca6f7f021ca1df4d92a6409e14c855c1e8",
+    "params": {
+     "xs": [
+      {
+       "$frac": "1/1"
+      },
+      {
+       "$frac": "5/2"
+      },
+      "a"
+     ]
+    }
+   }
+  }
+ }
+}

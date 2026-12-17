@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "with two failing parameters, the first in name order is reported",
+ "claims": [
+  "S91"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {b: =zz, a: =1/0}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "params",
+    "a"
+   ],
+   "message": "0 で割っています"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 0 で割る",
+ "site": "test_eval.py:94",
+ "input": {
+  "src": "1/0",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "0 で割っています"
+  }
+ }
+}

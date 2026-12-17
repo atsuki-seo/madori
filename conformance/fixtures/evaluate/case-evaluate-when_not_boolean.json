@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "when: =1 is EVL-03",
+ "claims": [
+  "S27"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{when: =1, v: 1}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "site",
+    "xs",
+    0,
+    "when"
+   ],
+   "message": "when は真偽値です（1）"
+  }
+ }
+}

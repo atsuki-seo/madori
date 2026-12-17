@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "keys of other tables are not templates",
+ "claims": [
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {i: 3}\nsite: {\"k{i}\": 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "k{i}": 1
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "18137fae79bbd30da6e12b476678be503ce1d6b3d8c195a3b46777a2dd0c8bcf",
+    "params": {
+     "i": 3
+    }
+   }
+  }
+ }
+}

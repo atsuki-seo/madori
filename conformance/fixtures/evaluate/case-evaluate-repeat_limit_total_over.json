@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a total of 100,001 elements across two repeats is EVL-06",
+ "claims": [
+  "S26"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: {i: \"1..50000\"}}], ys: [{repeat: {i: \"1..50001\"}}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-06",
+   "path": [
+    "site",
+    "ys"
+   ],
+   "message": "展開する要素が上限 100000 を超えます"
+  }
+ }
+}

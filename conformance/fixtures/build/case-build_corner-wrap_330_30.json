@@ -1,0 +1,360 @@
+{
+ "kind": "build",
+ "origin": "case:build_corner.yaml",
+ "title": "directions of 330 and 30 degrees differ by 60 degrees across 0",
+ "claims": [
+  "S96"
+ ],
+ "input": {
+  "doc": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "bldg",
+     "name": "Corner test",
+     "kind": "apartment",
+     "structure": "rc",
+     "floors_above": 1,
+     "built": "2020-04",
+     "north_deg": 150,
+     "floors": [
+      {
+       "id": "bf1",
+       "number": 1,
+       "elevation_mm": 0,
+       "nodes": {
+        "h1": [
+         -1500,
+         0
+        ],
+        "h2": [
+         0,
+         0
+        ],
+        "h3": [
+         0,
+         1732
+        ],
+        "h4": [
+         3000,
+         1732
+        ],
+        "h5": [
+         3000,
+         3232
+        ],
+        "h6": [
+         -1500,
+         3232
+        ]
+       },
+       "edges": [
+        {
+         "id": "hr1",
+         "from": "h1",
+         "to": "h2",
+         "kind": "railing"
+        },
+        {
+         "id": "hv1",
+         "from": "h2",
+         "to": "h3",
+         "kind": "virtual"
+        },
+        {
+         "id": "hv2",
+         "from": "h3",
+         "to": "h4",
+         "kind": "virtual"
+        },
+        {
+         "id": "hr2",
+         "from": "h4",
+         "to": "h5",
+         "kind": "railing"
+        },
+        {
+         "id": "hr3",
+         "from": "h5",
+         "to": "h6",
+         "kind": "railing"
+        },
+        {
+         "id": "hr4",
+         "from": "h6",
+         "to": "h1",
+         "kind": "railing"
+        }
+       ],
+       "spaces": [
+        {
+         "id": "hall",
+         "kind": "common_corridor",
+         "boundary": [
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6"
+         ]
+        }
+       ]
+      }
+     ],
+     "unit_types": [
+      {
+       "id": "t",
+       "name": "T",
+       "levels": [
+        {
+         "id": "lv",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           2000,
+           0
+          ],
+          "c": [
+           3000,
+           1732
+          ],
+          "d": [
+           0,
+           1732
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          },
+          {
+           "id": "w_da",
+           "from": "d",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "boundary": [
+            "a",
+            "b",
+            "c",
+            "d"
+           ]
+          }
+         ],
+         "openings": [
+          {
+           "id": "win",
+           "edge": "w_ab",
+           "kind": "window",
+           "offset_mm": 100,
+           "width_mm": 800,
+           "height_mm": 1800,
+           "window": {
+            "style": "sliding",
+            "sill_mm": 0,
+            "glazing": "double"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u1",
+       "room_number": "101",
+       "type": "t",
+       "mirror": false,
+       "placement": {
+        "floor": "bf1",
+        "origin": [
+         0,
+         0
+        ],
+        "rotation_deg": 0
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "source": "case.yaml"
+ },
+ "expect": {
+  "ok": {
+   "build": {
+    "generator": {
+     "name": "madori-reference",
+     "version": "0.2"
+    },
+    "ruleset": {
+     "id": "jp-fair-display",
+     "version": "1.1"
+    },
+    "source": "case.yaml",
+    "madori": "1.0"
+   },
+   "units": [
+    {
+     "unit": "u1",
+     "room_number": "101",
+     "type": "t",
+     "mirror": false,
+     "layout": {
+      "habitable": 1,
+      "service": 0,
+      "code": "1R"
+     },
+     "area": {
+      "basis": "wall_center",
+      "floor_area_mm2": 4330000,
+      "floor_area_m2": 4.33,
+      "inner_floor_area_mm2": 3699344,
+      "tsubo": 1.3,
+      "outdoor_mm2": 0,
+      "excluded_mm2": 0,
+      "by_level": [
+       {
+        "level": "lv",
+        "kind": "storey",
+        "floor_number": 1,
+        "elevation_mm": 0,
+        "area_mm2": 4330000
+       }
+      ]
+     },
+     "floors": {
+      "storeys": [
+       {
+        "level": "lv",
+        "number": 1
+       }
+      ],
+      "top_floor": true
+     },
+     "facing": {
+      "bearing_deg": 30.0,
+      "dir8": "NE",
+      "opening": "win"
+     },
+     "corner": {
+      "value": true,
+      "source": "derived",
+      "exposures": [
+       {
+        "bearing_deg": 30,
+        "length_mm": 2000
+       },
+       {
+        "bearing_deg": 330,
+        "length_mm": 2000
+       }
+      ]
+     },
+     "beyond": [
+      {
+       "edge": "w_ab",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "w_bc",
+       "level": "lv",
+       "value": "outdoor",
+       "source": "derived"
+      },
+      {
+       "edge": "w_cd",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      },
+      {
+       "edge": "w_da",
+       "level": "lv",
+       "value": "common_area",
+       "source": "derived"
+      }
+     ],
+     "spaces": [
+      {
+       "space": "room",
+       "level": "lv",
+       "kind": "western",
+       "area_mm2": 4330000,
+       "area_m2": 4.33,
+       "jo": 2.6,
+       "counted_in_floor_area": true,
+       "inner_area_mm2": 3699344,
+       "floor_offset_mm": 0,
+       "ceiling_height": {
+        "min_mm": 2400,
+        "max_mm": 2400
+       }
+      }
+     ],
+     "connections": [],
+     "features": [
+      {
+       "code": "corner_unit"
+      },
+      {
+       "code": "top_floor"
+      }
+     ],
+     "left_behind": []
+    }
+   ],
+   "issues": []
+  }
+ },
+ "float_check": {
+  "sites": 8,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.276361",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

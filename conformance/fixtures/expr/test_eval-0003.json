@@ -1,0 +1,16 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "優先順位",
+ "site": "test_eval.py:77",
+ "input": {
+  "src": "2 + 3 * 4",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "14/1"
+  }
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "an unclosed brace is EVL-07",
+ "claims": [
+  "S18"
+ ],
+ "input": {
+  "template": "a{n",
+  "env": {
+   "n": {
+    "$frac": "3/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-07",
+   "path": [],
+   "message": "テンプレート「a{n」の波括弧が閉じていません"
+  }
+ }
+}

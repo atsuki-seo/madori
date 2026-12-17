@@ -1,0 +1,143 @@
+description: >-
+  Rules (SPEC 5.11) beyond the reference tests. The source is spec/examples/mansion.src.yaml with
+  `patch` applied (see FORMAT.md), dumped with yaml.safe_dump, and evaluated from a copy of
+  spec/examples/ so that its library import resolves.
+cases:
+  - name: all_eleven_facts
+    claims: [S101, S36, S41, S42]
+    title: one rule for each of the 11 condition facts
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - set: rules
+            value:
+              - {id: f_corner, when: =unit.corner, add: [{level: lv, equipment: [{id: r_corner, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_top, when: =unit.top_floor, add: [{level: lv, equipment: [{id: r_top, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_floor, when: =unit.floor == 3, add: [{level: lv, equipment: [{id: r_floor, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_facing, when: '=unit.facing == "S"', add: [{level: lv, equipment: [{id: r_facing, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_area, when: =unit.floor_area_mm2 >= 26000000, add: [{level: lv, equipment: [{id: r_area, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_layout, when: '=unit.layout == "1K"', add: [{level: lv, equipment: [{id: r_layout, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_room, when: '=unit.room_number == "503"', add: [{level: lv, equipment: [{id: r_room, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_mirror, when: =unit.mirror and unit.floor == 2, add: [{level: lv, equipment: [{id: r_mirror, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_type, when: '=unit.type == "type_1k" and unit.floor == 4', add: [{level: lv, equipment: [{id: r_type, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_floors, when: =building.floors_above == unit.floor + 1, add: [{level: lv, equipment: [{id: r_floors, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_kind, when: '=building.kind == "mansion" and unit.room_number == "1010"', add: [{level: lv, equipment: [{id: r_kind, type: light, mount: {kind: space, space: room}}]}]}
+  - name: rule_type_id_clash
+    claims: [S85]
+    title: a written unit type id equal to one the rules create is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {duplicate: buildings.0.unit_types.0, id: type_1k__corner_outlet}
+  - name: double_underscore_id_no_clash
+    claims: [S85]
+    title: a written unit type id with __ that rules do not create
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {duplicate: buildings.0.unit_types.0, id: type_x__y}
+  - name: rule_without_add
+    claims: [S89]
+    title: a rule without add is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.corner}}
+  - name: rule_when_not_expression
+    claims: [S89]
+    title: a rule condition that is not an expression is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: true, add: []}}
+  - name: rule_add_without_level
+    claims: [S89]
+    title: an added entry without level is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.corner, add: [{equipment: []}]}}
+  - name: rule_add_spaces
+    claims: [S89]
+    title: a rule that adds spaces is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.mirror, add: [{level: lv, spaces: []}]}}
+  - name: rule_bad_id
+    claims: [S89]
+    title: a rule id that is not an id is EVL-12
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: Bad, when: =unit.mirror, add: []}}
+  - name: rule_unknown_level
+    claims: [S36]
+    title: a rule that adds to a missing level is EVL-02
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.mirror, add: [{level: nope, equipment: []}]}}
+  - name: rule_condition_number
+    claims: [S36]
+    title: a rule condition that is a number is EVL-03
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.floor, add: [{level: lv, equipment: []}]}}
+  - name: rule_reads_param
+    claims: [S36]
+    title: a rule condition and added content that read parameters
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - set: rules
+            value:
+              - {id: gas_top, when: '=kitchen == "ih" and unit.floor == top', add: [{level: lv, equipment: [{id: r_p, type: light, mount: {kind: ceiling, space: room, at: [=w / 2, =d / 2]}}]}]}
+  - name: rule_corner_adds_openings
+    claims: [S37]
+    title: a corner rule that adds openings (corner is not computed from openings)
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.corner, add: [{level: lv, openings: []}]}}
+  - name: rule_mirror_adds_openings
+    claims: [S37]
+    title: a mirror rule may add openings
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - set: rules
+            value:
+              - {id: ok_open, when: '=unit.mirror and unit.room_number == "202"', add: [{level: lv, openings: []}]}
+  - name: rule_add_building_reference
+    claims: [S38]
+    title: added content that reads building is EVL-13
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - {append: rules, value: {id: bad, when: =unit.mirror, add: [{level: lv, equipment: [{id: x, type: light, mount: {kind: space, space: room}, quantity: =building.floors_above}]}]}}
+  - name: rule_no_units_hit
+    claims: [S41]
+    title: rules that match no unit leave the unit types unchanged
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - set: rules
+            value:
+              - {id: never, when: =unit.floor > 100, add: [{level: lv, equipment: []}]}

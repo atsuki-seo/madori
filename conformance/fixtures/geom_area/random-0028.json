@@ -1,0 +1,37 @@
+{
+ "kind": "geom_area",
+ "origin": "random",
+ "title": "random ring 28",
+ "input": {
+  "ring": [
+   [
+    1925,
+    -1518,
+    -452
+   ],
+   [
+    1479,
+    618,
+    193
+   ],
+   [
+    3654,
+    -373,
+    -217
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": -1428843.7232111301,
+   "area_mm2": 1428844
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.223211",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

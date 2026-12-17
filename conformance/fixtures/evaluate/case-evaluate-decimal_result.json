@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a finite decimal result is written as a decimal, an integer as an integer",
+ "claims": [
+  "S15"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: =1/4, w: =7280/2, x: =0.5 + 0.5}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 0.25,
+    "w": 3640,
+    "x": 1
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "4248f04e2f6d017ba7ad0ac533dafc133a788c999a77cb44c00d6bd7f7b9e38f",
+    "params": {}
+   }
+  }
+ }
+}

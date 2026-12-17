@@ -1,0 +1,172 @@
+description: >-
+  Expressions (SPEC 5.3) beyond the reference tests. Each case evaluates `src` with `eval_expr` in an
+  environment built from `env` the same way test_eval.py does (`to_env` on every value).
+cases:
+  - name: years_since_same_month_day
+    claims: [S13]
+    title: years_since counts a full year on the same month and day
+    expr: {src: 'years_since("2019-12-14")', env: {as_of: "2026-12-14"}}
+  - name: years_since_day_before
+    claims: [S13]
+    title: years_since does not count the year one day before the anniversary
+    expr: {src: 'years_since("2019-12-15")', env: {as_of: "2026-12-14"}}
+  - name: years_since_year_month
+    claims: [S13]
+    title: years_since takes YYYY-MM as the first day of the month
+    expr: {src: 'years_since("2019-12")', env: {as_of: "2026-12-01"}}
+  - name: years_since_year_month_day_before
+    claims: [S13]
+    title: years_since with YYYY-MM one day before the first of that month
+    expr: {src: 'years_since("2019-12")', env: {as_of: "2026-11-30"}}
+  - name: years_since_leap_day
+    claims: [S13]
+    title: years_since from a leap day to the 28th of February
+    expr: {src: 'years_since("2024-02-29")', env: {as_of: "2025-02-28"}}
+  - name: years_since_future
+    claims: [S13]
+    title: years_since of a date after as_of is negative
+    expr: {src: 'years_since("2027-12-15")', env: {as_of: "2026-12-14"}}
+  - name: years_since_without_as_of
+    claims: [S13]
+    title: years_since without as_of is EVL-11
+    expr: {src: 'years_since("2019-12-14")'}
+  - name: years_since_bad_argument
+    claims: [S13]
+    title: years_since with a value that is not a year-month or date
+    expr: {src: 'years_since("2019")', env: {as_of: "2026-12-14"}}
+  - name: years_since_number_argument
+    claims: [S13]
+    title: years_since with a number argument
+    expr: {src: 'years_since(2019)', env: {as_of: "2026-12-14"}}
+  - name: abs_two_arguments
+    claims: [S87]
+    title: abs with two arguments is EVL-01
+    expr: {src: 'abs(1, 2)'}
+  - name: if_two_arguments
+    claims: [S87]
+    title: if with two arguments is EVL-01
+    expr: {src: 'if(true, 1)'}
+  - name: min_no_arguments
+    claims: [S87]
+    title: min with no arguments is EVL-01
+    expr: {src: 'min()'}
+  - name: years_since_no_arguments
+    claims: [S87]
+    title: years_since with no arguments is EVL-01
+    expr: {src: 'years_since()', env: {as_of: "2026-12-14"}}
+  - name: floor_div_signs_pp
+    claims: [S8]
+    title: 7 // 2
+    expr: {src: '7 // 2'}
+  - name: floor_div_signs_np
+    claims: [S8]
+    title: -7 // 2
+    expr: {src: '-7 // 2'}
+  - name: floor_div_signs_pn
+    claims: [S8]
+    title: 7 // -2
+    expr: {src: '7 // -2'}
+  - name: floor_div_signs_nn
+    claims: [S8]
+    title: -7 // -2
+    expr: {src: '-7 // -2'}
+  - name: mod_signs_pp
+    claims: [S8]
+    title: 7 % 2
+    expr: {src: '7 % 2'}
+  - name: mod_signs_np
+    claims: [S8]
+    title: -7 % 2
+    expr: {src: '-7 % 2'}
+  - name: mod_signs_pn
+    claims: [S8]
+    title: 7 % -2
+    expr: {src: '7 % -2'}
+  - name: mod_signs_nn
+    claims: [S8]
+    title: -7 % -2
+    expr: {src: '-7 % -2'}
+  - name: mod_fraction
+    claims: [S8]
+    title: modulo of decimals is exact
+    expr: {src: '7.5 % 2.25'}
+  - name: floor_div_by_zero
+    claims: [S9]
+    title: 1 // 0 is EVL-03
+    expr: {src: '1 // 0'}
+  - name: mod_by_zero
+    claims: [S9]
+    title: 1 % 0 is EVL-03
+    expr: {src: '1 % 0'}
+  - name: number_equals_string
+    claims: [S10]
+    title: comparing a number and a string is EVL-03
+    expr: {src: '1 == "a"'}
+  - name: bool_ordering
+    claims: [S10]
+    title: ordering booleans is EVL-03
+    expr: {src: 'true < false'}
+  - name: string_ordering
+    claims: [S10]
+    title: ordering strings is EVL-03
+    expr: {src: '"a" < "b"'}
+  - name: or_short_circuit
+    claims: [S11]
+    title: or does not evaluate the right side once true
+    expr: {src: 'true or 1/0 == 1'}
+  - name: if_false_branch_not_evaluated
+    claims: [S11]
+    title: if does not evaluate the branch not taken
+    expr: {src: 'if(false, zz, 2)'}
+  - name: round_half_up_negative_half
+    claims: [S12]
+    title: round_half_up(-0.5) is 0
+    expr: {src: 'round_half_up(-0.5)'}
+  - name: round_half_up_negative
+    claims: [S12]
+    title: round_half_up(-1.5) is -1
+    expr: {src: 'round_half_up(-1.5)'}
+  - name: floor_ceil_negative
+    claims: [S12]
+    title: floor and ceil of a negative decimal
+    expr: {src: 'floor(-2.5) * 10 + ceil(-2.5)'}
+  - name: min_max_mixed
+    claims: [S12]
+    title: min and max of fractions
+    expr: {src: 'max(1/3, 0.3) - min(-1/3, -0.3)'}
+  - name: chained_comparison
+    claims: [S7]
+    title: chained equality is EVL-01
+    expr: {src: '1 == 1 == true'}
+  - name: big_integer_literal
+    claims: [S2]
+    title: an integer literal above 2^53 is exact
+    expr: {src: '9007199254740993 - 9007199254740992'}
+  - name: decimal_sum
+    claims: [S2]
+    title: 0.1 + 0.2 == 0.3
+    expr: {src: '0.1 + 0.2 == 0.3'}
+  - name: string_escape
+    claims: [S7]
+    title: an escaped quote inside a string literal
+    expr: {src: '"a\"b" == "a\"b"'}
+  - name: null_comparison
+    claims: [S39]
+    title: comparing null is EVL-15
+    expr: {src: 'x == 1', env: {x: null}}
+  - name: dotted_name_missing
+    claims: [S14]
+    title: a missing member of a table is EVL-02
+    expr: {src: 'unit.floor + 1', env: {unit: {corner: true}}}
+  - name: dotted_name_on_number
+    claims: [S14]
+    title: a member of a number is EVL-02
+    expr: {src: 'a.b', env: {a: 1}}
+  - name: leading_dot_number
+    claims: [S7]
+    title: a number without a leading digit is EVL-01
+    expr: {src: '.5 + 1'}
+  - name: exponent_literal
+    claims: [S7]
+    title: an exponent literal is not in the grammar
+    expr: {src: '1e3'}

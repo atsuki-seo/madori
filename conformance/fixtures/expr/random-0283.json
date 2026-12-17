@@ -1,0 +1,37 @@
+{
+ "kind": "expr",
+ "origin": "random",
+ "title": "random expression 283",
+ "input": {
+  "src": "if((years_since(\"2005-12\")) < 2, if(f, \"ih\", obj.y) == \"ih\", 9 - 15.95 < 2.61 - 2.23) and max(32, 123456789012345678901234567890) > 1",
+  "env": {
+   "a": {
+    "$frac": "7/1"
+   },
+   "b": {
+    "$frac": "-3/2"
+   },
+   "c": {
+    "$frac": "0/1"
+   },
+   "d": {
+    "$frac": "5/2"
+   },
+   "s": "ih",
+   "t": true,
+   "f": false,
+   "u": null,
+   "as_of": "2026-12-14",
+   "obj": {
+    "x": {
+     "$frac": "3/1"
+    },
+    "y": "gas"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": true
+ }
+}

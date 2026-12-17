@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "a number without a leading digit is EVL-01",
+ "claims": [
+  "S7"
+ ],
+ "input": {
+  "src": ".5 + 1",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「.5 + 1」: '.' は使えません"
+  }
+ }
+}

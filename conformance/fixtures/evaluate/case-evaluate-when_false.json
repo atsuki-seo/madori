@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "when without repeat drops the element when false",
+ "claims": [
+  "S27"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{when: =false, v: 1}, {when: =true, v: 2}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "xs": [
+     {
+      "v": 2
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "c05a5a8054045f14590d68e756a0ce0455b9b87c1838aea4f23498a7694a35ef",
+    "params": {}
+   }
+  }
+ }
+}

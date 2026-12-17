@@ -1,0 +1,19 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "EVL-01 構文の誤り",
+ "site": "test_eval.py:88",
+ "input": {
+  "src": "1 +",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「1 +」: None は使えません"
+  }
+ }
+}

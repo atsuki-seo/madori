@@ -1,0 +1,52 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a document component sees document parameters and its own parameters override them",
+ "claims": [
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {w: 910, h: 100}\ncomponents:\n  c:\n    params: {h: {default: 5}}\n    nodes: {p: [=w, =h]}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: c, as: k}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "k_p": [
+           910,
+           5
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "9356f13058c3990867b366a0cc43e7946924dd6826948be88a45c08a38c23ade",
+    "params": {
+     "h": 100,
+     "w": 910
+    }
+   }
+  }
+ }
+}

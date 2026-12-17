@@ -1,0 +1,19 @@
+{
+ "kind": "to_json",
+ "origin": "random",
+ "title": "random expression 142 (to_json)",
+ "input": {
+  "value": {
+   "$frac": "-1/22"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "結果 -1/22 は有限小数になりません（丸める場合は floor などを使ってください）"
+  }
+ }
+}

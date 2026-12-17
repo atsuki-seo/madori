@@ -1,0 +1,20 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since from a leap day to the 28th of February",
+ "claims": [
+  "S13"
+ ],
+ "input": {
+  "src": "years_since(\"2024-02-29\")",
+  "env": {
+   "as_of": "2025-02-28"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "0/1"
+  }
+ }
+}

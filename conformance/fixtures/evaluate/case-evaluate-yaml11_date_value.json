@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an unquoted date value is copied (YAML 1.2 reads a string)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: 2026-12-14}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": {
+     "$date": "2026-12-14"
+    }
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "dd46b8ca84d1518ddd389de45b58f3fbb7821117441a1b6bf7947c23cdd1afe1",
+    "params": {}
+   }
+  }
+ }
+}

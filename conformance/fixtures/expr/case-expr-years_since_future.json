@@ -1,0 +1,20 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since of a date after as_of is negative",
+ "claims": [
+  "S13"
+ ],
+ "input": {
+  "src": "years_since(\"2027-12-15\")",
+  "env": {
+   "as_of": "2026-12-14"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "-2/1"
+  }
+ }
+}

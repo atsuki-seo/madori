@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "years_since without as_of is EVL-11",
+ "claims": [
+  "S13"
+ ],
+ "input": {
+  "src": "years_since(\"2019-12-14\")",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-11",
+   "path": [],
+   "message": "years_since を使うには、パラメータ as_of(基準日 YYYY-MM-DD)が必要です"
+  }
+ }
+}

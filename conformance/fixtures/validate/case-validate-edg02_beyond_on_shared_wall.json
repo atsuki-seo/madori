@@ -1,0 +1,418 @@
+{
+ "kind": "validate",
+ "origin": "case:validate.yaml",
+ "title": "beyond on a wall with spaces on both sides is an EDG-02 error",
+ "claims": [
+  "S79"
+ ],
+ "input": {
+  "doc": {
+   "madori": "1.0",
+   "listing": {
+    "title": "メゾン若葉 101",
+    "target": {
+     "kind": "unit",
+     "ref": "u101"
+    },
+    "transaction": "rent",
+    "rent": {
+     "rent_yen": 58000,
+     "management_fee_yen": 2000,
+     "deposit": {
+      "months": 1
+     },
+     "key_money": {
+      "yen": 0
+     },
+     "contract": {
+      "kind": "ordinary",
+      "term_months": 24
+     },
+     "available": {
+      "kind": "immediate"
+     }
+    },
+    "address": {
+     "prefecture": "東京都",
+     "municipality": "杉並区",
+     "town": "高円寺南"
+    },
+    "access": [
+     {
+      "line": "JR中央線",
+      "station": "高円寺",
+      "walk_min": 9
+     }
+    ],
+    "conditions": {
+     "pets": "prohibited",
+     "musical_instruments": "prohibited"
+    }
+   },
+   "buildings": [
+    {
+     "id": "bldg",
+     "name": "メゾン若葉",
+     "kind": "apartment",
+     "structure": "w",
+     "floors_above": 2,
+     "total_units": 8,
+     "built": "2015-04",
+     "amenities": [
+      "bicycle_parking"
+     ],
+     "unit_types": [
+      {
+       "id": "type_1k",
+       "name": "1Kタイプ",
+       "equipment": [
+        {
+         "id": "vent24",
+         "type": "ventilation_24h",
+         "mount": {
+          "kind": "unit"
+         }
+        }
+       ],
+       "levels": [
+        {
+         "id": "lv1",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           2730,
+           0
+          ],
+          "c": [
+           4550,
+           0
+          ],
+          "d": [
+           4550,
+           3640
+          ],
+          "e": [
+           2730,
+           3640
+          ],
+          "f": [
+           0,
+           3640
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "common_area"
+           }
+          },
+          {
+           "id": "w_de",
+           "from": "d",
+           "to": "e",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "other_unit"
+           }
+          },
+          {
+           "id": "w_ef",
+           "from": "e",
+           "to": "f",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "other_unit"
+           }
+          },
+          {
+           "id": "w_fa",
+           "from": "f",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "other_unit"
+           }
+          },
+          {
+           "id": "w_be",
+           "from": "b",
+           "to": "e",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 100,
+            "beyond": "outdoor"
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "name": "洋室",
+           "boundary": [
+            "a",
+            "b",
+            "e",
+            "f"
+           ],
+           "floor_finish": "flooring"
+          },
+          {
+           "id": "kitchen",
+           "kind": "k",
+           "name": "キッチン",
+           "boundary": [
+            "b",
+            "c",
+            "d",
+            "e"
+           ],
+           "floor_finish": "cushion_floor"
+          }
+         ],
+         "openings": [
+          {
+           "id": "win_south",
+           "edge": "w_ab",
+           "kind": "window",
+           "offset_mm": 400,
+           "width_mm": 1690,
+           "height_mm": 1800,
+           "window": {
+            "style": "sliding",
+            "sill_mm": 0,
+            "glazing": "double",
+            "accessories": [
+             "screen"
+            ]
+           }
+          },
+          {
+           "id": "door_room",
+           "edge": "w_be",
+           "kind": "door",
+           "offset_mm": 2600,
+           "width_mm": 730,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "room",
+            "hinge": "to",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "door_entrance",
+           "edge": "w_cd",
+           "kind": "door",
+           "offset_mm": 2700,
+           "width_mm": 800,
+           "height_mm": 2000,
+           "door": {
+            "leaf": "single",
+            "into": "exterior",
+            "hinge": "to",
+            "role": "entrance"
+           }
+          }
+         ],
+         "fixtures": [
+          {
+           "id": "counter",
+           "kind": "kitchen_counter",
+           "space": "kitchen",
+           "center": [
+            3640,
+            3340
+           ],
+           "size": {
+            "width_mm": 1500,
+            "depth_mm": 600
+           },
+           "front_deg": 270,
+           "spec": {
+            "layout": "i",
+            "style": "wall_facing"
+           }
+          },
+          {
+           "id": "hob",
+           "kind": "cooktop",
+           "space": "kitchen",
+           "center": [
+            4100,
+            3340
+           ],
+           "size": {
+            "width_mm": 450,
+            "depth_mm": 500
+           },
+           "front_deg": 270,
+           "spec": {
+            "fuel": "ih",
+            "burners": 1
+           }
+          }
+         ],
+         "equipment": [
+          {
+           "id": "outlet_w1",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_fa",
+            "face": "room",
+            "offset_mm": 1000,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none",
+            "voltage": 100
+           }
+          },
+          {
+           "id": "tv1",
+           "type": "tv_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_fa",
+            "face": "room",
+            "offset_mm": 1400,
+            "height_mm": 250
+           },
+           "spec": {
+            "bands": [
+             "terrestrial",
+             "bs"
+            ]
+           }
+          },
+          {
+           "id": "ac_sleeve",
+           "type": "aircon_sleeve",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_ef",
+            "face": "room",
+            "offset_mm": 600,
+            "height_mm": 2200
+           }
+          },
+          {
+           "id": "ac",
+           "type": "aircon",
+           "status": "ready",
+           "mount": {
+            "kind": "wall",
+            "edge": "w_ef",
+            "face": "room",
+            "offset_mm": 1365,
+            "height_mm": 2050
+           }
+          },
+          {
+           "id": "light1",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "room",
+            "at": [
+             1365,
+             1820
+            ]
+           },
+           "spec": {
+            "kind": "ceiling_socket"
+           }
+          },
+          {
+           "id": "alarm1",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "room",
+            "at": [
+             900,
+             2800
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u101",
+       "room_number": "101",
+       "type": "type_1k",
+       "mirror": false,
+       "floor": 1,
+       "north_deg": 0,
+       "corner": true
+      },
+      {
+       "id": "u102",
+       "room_number": "102",
+       "type": "type_1k",
+       "mirror": true,
+       "floor": 1,
+       "north_deg": 0
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "expect": {
+  "ok": {
+   "items": [
+    [
+     "error",
+     "EDG-02",
+     "type_1k/lv1 辺 w_be: 両側に空間がある壁に wall.beyond は書けません"
+    ]
+   ]
+  }
+ }
+}

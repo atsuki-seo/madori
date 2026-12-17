@@ -1,0 +1,22 @@
+{
+ "kind": "render",
+ "origin": "recorded:test_eval",
+ "title": "波括弧のエスケープ",
+ "site": "test_eval.py:103",
+ "input": {
+  "template": "{{x}} {s}",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   },
+   "s": "A"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "{x} A"
+ }
+}

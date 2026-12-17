@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a quoted --param value stays a string",
+ "claims": [
+  "S98"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {per_floor: 10}\nsite: {v: =per_floor}\n"
+  },
+  "params": {
+   "per_floor": "'8'"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": "8"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "6d15fb8131f2dd4eea73c9920d899de2b22a0c7fbf669238e653828f6aca0b01",
+    "params": {
+     "per_floor": "8"
+    }
+   }
+  }
+ }
+}

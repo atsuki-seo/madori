@@ -1,0 +1,18 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "min and max of fractions",
+ "claims": [
+  "S12"
+ ],
+ "input": {
+  "src": "max(1/3, 0.3) - min(-1/3, -0.3)",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$frac": "2/3"
+  }
+ }
+}

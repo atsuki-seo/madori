@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a parameter name with an upper-case letter is EVL-12",
+ "claims": [
+  "S24"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {Width: 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "params",
+    "Width"
+   ],
+   "message": "パラメータ名「Width」は使えません（unit・building は予約語）"
+  }
+ }
+}

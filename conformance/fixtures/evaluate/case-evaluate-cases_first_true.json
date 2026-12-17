@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "cases takes the first true branch, not the last",
+ "claims": [
+  "S28"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {n: 4}\nsite: {v: {cases: [{when: =n > 1, then: a}, {when: =n > 2, then: b}, {else: c}]}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": "a"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "b751bb5a727090eb048cad6ccc213426284b51b4009ff8d1a47c1c4bf78c8ba4",
+    "params": {
+     "n": 4
+    }
+   }
+  }
+ }
+}

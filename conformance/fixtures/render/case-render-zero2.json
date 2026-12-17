@@ -1,0 +1,20 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "{n:02} pads to two digits",
+ "claims": [
+  "S18"
+ ],
+ "input": {
+  "template": "u{n:02}",
+  "env": {
+   "n": {
+    "$frac": "3/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "u03"
+ }
+}

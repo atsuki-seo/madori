@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a repeat variable named unit is EVL-12",
+ "claims": [
+  "S24"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {xs: [{repeat: {unit: \"1..2\"}, v: 1}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "site",
+    "xs",
+    0,
+    "repeat"
+   ],
+   "message": "繰り返しの変数名「unit」は使えません"
+  }
+ }
+}

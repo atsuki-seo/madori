@@ -1,0 +1,1686 @@
+{
+ "kind": "validate",
+ "origin": "recorded:test_rules",
+ "title": "OPN-03 同じ辺の開口が重なる",
+ "site": "test_rules.py:488",
+ "input": {
+  "doc": {
+   "madori": "1.0",
+   "listing": {
+    "title": "若葉台の家",
+    "target": {
+     "kind": "building",
+     "ref": "bldg"
+    },
+    "transaction": "sale",
+    "sale": {
+     "price_yen": 39800000,
+     "condition": "new"
+    },
+    "access": [
+     {
+      "station": "若葉台",
+      "walk_min": 12
+     }
+    ]
+   },
+   "site": {
+    "id": "site",
+    "parking": [
+     {
+      "id": "parking_1",
+      "spaces": 1
+     }
+    ],
+    "registered_area_m2": 82.5
+   },
+   "buildings": [
+    {
+     "id": "bldg",
+     "kind": "detached",
+     "structure": "w",
+     "floors_above": 2,
+     "built": "2027-03",
+     "unit_types": [
+      {
+       "id": "type_a",
+       "name": "標準",
+       "levels": [
+        {
+         "id": "f1",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "n01": [
+           0,
+           0
+          ],
+          "n02": [
+           910,
+           0
+          ],
+          "n03": [
+           1820,
+           0
+          ],
+          "n04": [
+           2958,
+           0
+          ],
+          "n05": [
+           4550,
+           0
+          ],
+          "n06": [
+           910,
+           -1365
+          ],
+          "n07": [
+           1820,
+           -1365
+          ],
+          "n08": [
+           2503,
+           -1365
+          ],
+          "n09": [
+           2958,
+           -1365
+          ],
+          "n10": [
+           4550,
+           -1365
+          ],
+          "n11": [
+           0,
+           -2730
+          ],
+          "n12": [
+           910,
+           -2730
+          ],
+          "n13": [
+           2503,
+           -2730
+          ],
+          "n14": [
+           4550,
+           -2730
+          ],
+          "n15": [
+           0,
+           -5232
+          ],
+          "n16": [
+           910,
+           -5232
+          ],
+          "n17": [
+           0,
+           -6597
+          ],
+          "n18": [
+           910,
+           -6597
+          ],
+          "n19": [
+           4550,
+           -6597
+          ],
+          "n20": [
+           910,
+           -7507
+          ],
+          "n21": [
+           4550,
+           -7507
+          ]
+         },
+         "edges": [
+          {
+           "id": "f1_e01",
+           "from": "n01",
+           "to": "n02",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e02",
+           "from": "n11",
+           "to": "n01",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e03",
+           "from": "n02",
+           "to": "n03",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e04",
+           "from": "n06",
+           "to": "n02",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e05",
+           "from": "n03",
+           "to": "n04",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e06",
+           "from": "n07",
+           "to": "n03",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e07",
+           "from": "n04",
+           "to": "n05",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e08",
+           "from": "n09",
+           "to": "n04",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e09",
+           "from": "n10",
+           "to": "n05",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e10",
+           "from": "n06",
+           "to": "n07",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e11",
+           "from": "n12",
+           "to": "n06",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e12",
+           "from": "n07",
+           "to": "n08",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e13",
+           "from": "n08",
+           "to": "n09",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e14",
+           "from": "n13",
+           "to": "n08",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e15",
+           "from": "n09",
+           "to": "n10",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e16",
+           "from": "n14",
+           "to": "n10",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e17",
+           "from": "n11",
+           "to": "n12",
+           "kind": "virtual"
+          },
+          {
+           "id": "f1_e18",
+           "from": "n15",
+           "to": "n11",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e19",
+           "from": "n12",
+           "to": "n13",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e20",
+           "from": "n16",
+           "to": "n12",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e21",
+           "from": "n13",
+           "to": "n14",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e22",
+           "from": "n19",
+           "to": "n14",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e23",
+           "from": "n15",
+           "to": "n16",
+           "kind": "virtual"
+          },
+          {
+           "id": "f1_e24",
+           "from": "n17",
+           "to": "n15",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e25",
+           "from": "n18",
+           "to": "n16",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e26",
+           "from": "n17",
+           "to": "n18",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e27",
+           "from": "n18",
+           "to": "n19",
+           "kind": "wall"
+          },
+          {
+           "id": "f1_e28",
+           "from": "n20",
+           "to": "n18",
+           "kind": "railing"
+          },
+          {
+           "id": "f1_e29",
+           "from": "n21",
+           "to": "n19",
+           "kind": "railing"
+          },
+          {
+           "id": "f1_e30",
+           "from": "n20",
+           "to": "n21",
+           "kind": "railing"
+          }
+         ],
+         "spaces": [
+          {
+           "id": "stairs",
+           "kind": "stairs",
+           "name": "階段",
+           "boundary": [
+            "n01",
+            "n02",
+            "n06",
+            "n12",
+            "n11"
+           ],
+           "spec": {
+            "to_level": "f2",
+            "run": {
+             "from": [
+              455,
+              -2730
+             ],
+             "to": [
+              455,
+              0
+             ]
+            }
+           }
+          },
+          {
+           "id": "toilet",
+           "kind": "toilet",
+           "name": "トイレ",
+           "boundary": [
+            "n02",
+            "n03",
+            "n07",
+            "n06"
+           ]
+          },
+          {
+           "id": "washroom",
+           "kind": "washroom",
+           "name": "洗面所",
+           "boundary": [
+            "n03",
+            "n04",
+            "n09",
+            "n08",
+            "n07"
+           ]
+          },
+          {
+           "id": "bathroom",
+           "kind": "bathroom",
+           "name": "浴室",
+           "boundary": [
+            "n04",
+            "n05",
+            "n10",
+            "n09"
+           ],
+           "spec": {
+            "unit_bath_size": "1616"
+           }
+          },
+          {
+           "id": "hallway",
+           "kind": "hallway",
+           "name": "ホール",
+           "boundary": [
+            "n06",
+            "n07",
+            "n08",
+            "n13",
+            "n12"
+           ]
+          },
+          {
+           "id": "k",
+           "kind": "k",
+           "name": "K",
+           "boundary": [
+            "n08",
+            "n09",
+            "n10",
+            "n14",
+            "n13"
+           ]
+          },
+          {
+           "id": "ld",
+           "kind": "ld",
+           "name": "LD",
+           "boundary": [
+            "n12",
+            "n13",
+            "n14",
+            "n19",
+            "n18",
+            "n16"
+           ],
+           "floor_finish": "flooring"
+          },
+          {
+           "id": "hallway_2",
+           "kind": "hallway",
+           "name": "廊下",
+           "boundary": [
+            "n11",
+            "n12",
+            "n16",
+            "n15"
+           ]
+          },
+          {
+           "id": "entrance",
+           "kind": "entrance",
+           "name": "玄関",
+           "boundary": [
+            "n15",
+            "n16",
+            "n18",
+            "n17"
+           ]
+          },
+          {
+           "id": "terrace",
+           "kind": "terrace",
+           "name": "テラス",
+           "boundary": [
+            "n18",
+            "n19",
+            "n21",
+            "n20"
+           ]
+          }
+         ],
+         "openings": [
+          {
+           "id": "f1_o",
+           "edge": "f1_e26",
+           "kind": "door",
+           "offset_mm": 91,
+           "width_mm": 728,
+           "door": {
+            "leaf": "single",
+            "into": "exterior",
+            "hinge": "from",
+            "role": "entrance"
+           }
+          },
+          {
+           "id": "f1_o_2",
+           "edge": "f1_e20",
+           "kind": "door",
+           "offset_mm": 1501,
+           "width_mm": 728,
+           "door": {
+            "leaf": "single",
+            "into": "ld",
+            "hinge": "to",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "f1_o_3",
+           "edge": "f1_e19",
+           "kind": "door",
+           "offset_mm": 182,
+           "width_mm": 728,
+           "door": {
+            "leaf": "single",
+            "into": "hallway",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "f1_o_4",
+           "edge": "f1_e10",
+           "kind": "door",
+           "offset_mm": 137,
+           "width_mm": 636,
+           "door": {
+            "leaf": "single",
+            "into": "hallway",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "f1_o_5",
+           "edge": "f1_e12",
+           "kind": "sliding_door",
+           "offset_mm": 45,
+           "width_mm": 638,
+           "sliding_door": {
+            "style": "double"
+           }
+          },
+          {
+           "id": "f1_o_6",
+           "edge": "f1_e08",
+           "kind": "folding_door",
+           "offset_mm": 228,
+           "width_mm": 682,
+           "folding_door": {
+            "into": "bathroom"
+           }
+          },
+          {
+           "id": "f1_o_7",
+           "edge": "f1_e21",
+           "kind": "passage",
+           "offset_mm": 227,
+           "width_mm": 1729
+          },
+          {
+           "id": "f1_o_8",
+           "edge": "f1_e27",
+           "kind": "window",
+           "offset_mm": 364,
+           "width_mm": 2912,
+           "height_mm": 2000,
+           "window": {
+            "sill_mm": 0
+           }
+          },
+          {
+           "id": "f1_o_9",
+           "edge": "f1_e22",
+           "kind": "window",
+           "offset_mm": 1137,
+           "width_mm": 1820,
+           "height_mm": 1100,
+           "window": {
+            "sill_mm": 900
+           }
+          },
+          {
+           "id": "f1_o_10",
+           "edge": "f1_e16",
+           "kind": "window",
+           "offset_mm": 273,
+           "width_mm": 819,
+           "height_mm": 500,
+           "window": {
+            "sill_mm": 1400
+           }
+          },
+          {
+           "id": "f1_o_11",
+           "edge": "f1_e07",
+           "kind": "window",
+           "offset_mm": 455,
+           "width_mm": 728,
+           "window": {}
+          },
+          {
+           "id": "f1_o_12",
+           "edge": "f1_e03",
+           "kind": "window",
+           "offset_mm": 228,
+           "width_mm": 455,
+           "window": {}
+          },
+          {
+           "id": "f1_o_13",
+           "edge": "f1_e05",
+           "kind": "window",
+           "offset_mm": 319,
+           "width_mm": 500,
+           "window": {}
+          },
+          {
+           "id": "w_dup",
+           "edge": "f1_e27",
+           "kind": "window",
+           "offset_mm": 364,
+           "width_mm": 2912,
+           "height_mm": 2000,
+           "window": {
+            "sill_mm": 0
+           }
+          }
+         ],
+         "fixtures": [
+          {
+           "id": "f1_toilet",
+           "kind": "toilet",
+           "space": "toilet",
+           "center": [
+            1365,
+            -432
+           ],
+           "size": {
+            "width_mm": 546,
+            "depth_mm": 683
+           },
+           "front_deg": 270,
+           "spec": {
+            "warm_water_washing": true
+           }
+          },
+          {
+           "id": "f1_vanity",
+           "kind": "vanity",
+           "space": "washroom",
+           "center": [
+            2252,
+            -300
+           ],
+           "size": {
+            "width_mm": 683,
+            "depth_mm": 455
+           },
+           "front_deg": 270
+          },
+          {
+           "id": "f1_bathtub",
+           "kind": "bathtub",
+           "space": "bathroom",
+           "center": [
+            3754,
+            -455
+           ],
+           "size": {
+            "width_mm": 1411,
+            "depth_mm": 728
+           },
+           "front_deg": 270,
+           "spec": {
+            "reheating": true
+           }
+          },
+          {
+           "id": "f1_sink",
+           "kind": "sink",
+           "space": "k",
+           "center": [
+            2980,
+            -1729
+           ],
+           "size": {
+            "width_mm": 774,
+            "depth_mm": 546
+           },
+           "front_deg": 270
+          },
+          {
+           "id": "f1_cooktop",
+           "kind": "cooktop",
+           "space": "k",
+           "center": [
+            3686,
+            -1729
+           ],
+           "size": {
+            "width_mm": 637,
+            "depth_mm": 546
+           },
+           "front_deg": 270,
+           "spec": {
+            "fuel": "ih",
+            "burners": 3
+           }
+          },
+          {
+           "id": "f1_refrigerator_space",
+           "kind": "refrigerator_space",
+           "space": "k",
+           "center": [
+            4254,
+            -1752
+           ],
+           "size": {
+            "width_mm": 501,
+            "depth_mm": 592
+           },
+           "front_deg": 270
+          }
+         ],
+         "equipment": [
+          {
+           "id": "f1_aircon",
+           "type": "aircon",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e22",
+            "face": "ld",
+            "offset_mm": 3412,
+            "height_mm": 2100
+           },
+           "spec": {
+            "capacity_kw": 4.0,
+            "rated_room_jo": 14
+           }
+          },
+          {
+           "id": "f1_outlet",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e22",
+            "face": "ld",
+            "offset_mm": 318,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f1_outlet_2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e20",
+            "face": "ld",
+            "offset_mm": 682,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f1_tv_outlet",
+           "type": "tv_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e25",
+            "face": "ld",
+            "offset_mm": 1001,
+            "height_mm": 250
+           },
+           "spec": {
+            "bands": [
+             "bs",
+             "cs"
+            ]
+           }
+          },
+          {
+           "id": "f1_lan_outlet",
+           "type": "lan_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e25",
+            "face": "ld",
+            "offset_mm": 637,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "f1_optical_outlet",
+           "type": "optical_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e25",
+            "face": "ld",
+            "offset_mm": 273,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "f1_floor_heating",
+           "type": "floor_heating",
+           "mount": {
+            "kind": "space",
+            "space": "ld"
+           }
+          },
+          {
+           "id": "f1_light",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "ld",
+            "at": [
+             2730,
+             -4664
+            ]
+           },
+           "spec": {
+            "kind": "pendant"
+           }
+          },
+          {
+           "id": "f1_outlet_3",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e16",
+            "face": "k",
+            "offset_mm": 137,
+            "height_mm": 1100
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "e"
+           }
+          },
+          {
+           "id": "f1_dishwasher",
+           "type": "dishwasher",
+           "mount": {
+            "kind": "space",
+            "space": "k"
+           }
+          },
+          {
+           "id": "f1_water_purifier",
+           "type": "water_purifier",
+           "mount": {
+            "kind": "space",
+            "space": "k"
+           },
+           "status": "optional"
+          },
+          {
+           "id": "f1_intercom",
+           "type": "intercom",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e18",
+            "face": "hallway_2",
+            "offset_mm": 409,
+            "height_mm": 1400
+           },
+           "spec": {
+            "tv_monitor": true,
+            "recording": true
+           }
+          },
+          {
+           "id": "f1_distribution_board",
+           "type": "distribution_board",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e18",
+            "face": "hallway_2",
+            "offset_mm": 1956,
+            "height_mm": 1800
+           },
+           "spec": {
+            "contract_ampere": 40
+           }
+          },
+          {
+           "id": "f1_bathroom_dryer",
+           "type": "bathroom_dryer",
+           "mount": {
+            "kind": "space",
+            "space": "bathroom"
+           }
+          },
+          {
+           "id": "f1_water_heater_remote",
+           "type": "water_heater_remote",
+           "mount": {
+            "kind": "wall",
+            "edge": "f1_e08",
+            "face": "bathroom",
+            "offset_mm": 228,
+            "height_mm": 1100
+           }
+          },
+          {
+           "id": "f1_ventilation_fan",
+           "type": "ventilation_fan",
+           "mount": {
+            "kind": "ceiling",
+            "space": "toilet",
+            "at": [
+             1365,
+             -1092
+            ]
+           }
+          },
+          {
+           "id": "f1_fire_alarm",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "stairs",
+            "at": [
+             228,
+             -546
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "f1_faucet",
+           "type": "faucet",
+           "mount": {
+            "kind": "floor",
+            "space": "terrace",
+            "at": [
+             4232,
+             -7052
+            ]
+           }
+          },
+          {
+           "id": "f1_outdoor_unit",
+           "type": "outdoor_unit",
+           "mount": {
+            "kind": "floor",
+            "space": "terrace",
+            "at": [
+             3822,
+             -7052
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "f2",
+         "name": "2F",
+         "kind": "storey",
+         "order": 1,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "n01": [
+           0,
+           0
+          ],
+          "n02": [
+           910,
+           0
+          ],
+          "n03": [
+           1820,
+           0
+          ],
+          "n04": [
+           4550,
+           0
+          ],
+          "n05": [
+           0,
+           -2730
+          ],
+          "n06": [
+           910,
+           -2730
+          ],
+          "n07": [
+           1820,
+           -2730
+          ],
+          "n08": [
+           3640,
+           -2730
+          ],
+          "n09": [
+           4550,
+           -2730
+          ],
+          "n10": [
+           3640,
+           -4777
+          ],
+          "n11": [
+           4550,
+           -4777
+          ],
+          "n12": [
+           0,
+           -6597
+          ],
+          "n13": [
+           4550,
+           -6597
+          ],
+          "n14": [
+           0,
+           -7507
+          ],
+          "n15": [
+           4550,
+           -7507
+          ]
+         },
+         "edges": [
+          {
+           "id": "f2_e01",
+           "from": "n01",
+           "to": "n02",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e02",
+           "from": "n05",
+           "to": "n01",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e03",
+           "from": "n02",
+           "to": "n03",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e04",
+           "from": "n06",
+           "to": "n02",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e05",
+           "from": "n03",
+           "to": "n04",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e06",
+           "from": "n07",
+           "to": "n03",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e07",
+           "from": "n09",
+           "to": "n04",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e08",
+           "from": "n05",
+           "to": "n06",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e09",
+           "from": "n12",
+           "to": "n05",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e10",
+           "from": "n06",
+           "to": "n07",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e11",
+           "from": "n07",
+           "to": "n08",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e12",
+           "from": "n08",
+           "to": "n09",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e13",
+           "from": "n10",
+           "to": "n08",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e14",
+           "from": "n11",
+           "to": "n09",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e15",
+           "from": "n10",
+           "to": "n11",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e16",
+           "from": "n13",
+           "to": "n11",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e17",
+           "from": "n12",
+           "to": "n13",
+           "kind": "wall"
+          },
+          {
+           "id": "f2_e18",
+           "from": "n14",
+           "to": "n12",
+           "kind": "railing"
+          },
+          {
+           "id": "f2_e19",
+           "from": "n15",
+           "to": "n13",
+           "kind": "railing"
+          },
+          {
+           "id": "f2_e20",
+           "from": "n14",
+           "to": "n15",
+           "kind": "railing"
+          }
+         ],
+         "spaces": [
+          {
+           "id": "stairwell",
+           "kind": "stairwell",
+           "name": "階段",
+           "boundary": [
+            "n01",
+            "n02",
+            "n06",
+            "n05"
+           ],
+           "spec": {
+            "stairs": "stairs"
+           }
+          },
+          {
+           "id": "hallway_3",
+           "kind": "hallway",
+           "name": "ホール",
+           "boundary": [
+            "n02",
+            "n03",
+            "n07",
+            "n06"
+           ]
+          },
+          {
+           "id": "western_b",
+           "kind": "western",
+           "name": "洋室B",
+           "boundary": [
+            "n03",
+            "n04",
+            "n09",
+            "n08",
+            "n07"
+           ]
+          },
+          {
+           "id": "western_a",
+           "kind": "western",
+           "name": "洋室A",
+           "boundary": [
+            "n05",
+            "n06",
+            "n07",
+            "n08",
+            "n10",
+            "n11",
+            "n13",
+            "n12"
+           ]
+          },
+          {
+           "id": "walk_in_closet",
+           "kind": "walk_in_closet",
+           "name": "WIC",
+           "boundary": [
+            "n08",
+            "n09",
+            "n11",
+            "n10"
+           ],
+           "spec": {
+            "hanger_pipe": true,
+            "pillow_shelf": true
+           }
+          },
+          {
+           "id": "balcony",
+           "kind": "balcony",
+           "name": "バルコニー",
+           "boundary": [
+            "n12",
+            "n13",
+            "n15",
+            "n14"
+           ]
+          }
+         ],
+         "openings": [
+          {
+           "id": "f2_o",
+           "edge": "f2_e04",
+           "kind": "passage",
+           "offset_mm": 1638,
+           "width_mm": 1092
+          },
+          {
+           "id": "f2_o_2",
+           "edge": "f2_e06",
+           "kind": "door",
+           "offset_mm": 273,
+           "width_mm": 728,
+           "door": {
+            "leaf": "single",
+            "into": "western_b",
+            "hinge": "to",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "f2_o_3",
+           "edge": "f2_e10",
+           "kind": "door",
+           "offset_mm": 91,
+           "width_mm": 728,
+           "door": {
+            "leaf": "single",
+            "into": "western_a",
+            "hinge": "from",
+            "role": "interior"
+           }
+          },
+          {
+           "id": "f2_o_4",
+           "edge": "f2_e13",
+           "kind": "folding_door",
+           "offset_mm": 318,
+           "width_mm": 1456,
+           "folding_door": {
+            "into": "western_a"
+           }
+          },
+          {
+           "id": "f2_o_5",
+           "edge": "f2_e17",
+           "kind": "window",
+           "offset_mm": 364,
+           "width_mm": 2912,
+           "height_mm": 2000,
+           "window": {
+            "sill_mm": 0
+           }
+          },
+          {
+           "id": "f2_o_6",
+           "edge": "f2_e16",
+           "kind": "window",
+           "offset_mm": 409,
+           "width_mm": 1092,
+           "height_mm": 1100,
+           "window": {
+            "sill_mm": 900
+           }
+          },
+          {
+           "id": "f2_o_7",
+           "edge": "f2_e05",
+           "kind": "window",
+           "offset_mm": 728,
+           "width_mm": 1274,
+           "height_mm": 1100,
+           "window": {
+            "sill_mm": 900
+           }
+          },
+          {
+           "id": "f2_o_8",
+           "edge": "f2_e07",
+           "kind": "window",
+           "offset_mm": 728,
+           "width_mm": 1274,
+           "height_mm": 1100,
+           "window": {
+            "sill_mm": 900
+           }
+          },
+          {
+           "id": "f2_o_9",
+           "edge": "f2_e03",
+           "kind": "window",
+           "offset_mm": 228,
+           "width_mm": 455,
+           "window": {}
+          }
+         ],
+         "equipment": [
+          {
+           "id": "f2_aircon",
+           "type": "aircon",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e11",
+            "face": "western_a",
+            "offset_mm": 819,
+            "height_mm": 2000
+           },
+           "status": "ready"
+          },
+          {
+           "id": "f2_outlet",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e11",
+            "face": "western_a",
+            "offset_mm": 1456,
+            "height_mm": 1900
+           },
+           "spec": {
+            "gangs": 1,
+            "grounding": "e"
+           }
+          },
+          {
+           "id": "f2_outlet_2",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e09",
+            "face": "western_a",
+            "offset_mm": 2957,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f2_tv_outlet",
+           "type": "tv_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e09",
+            "face": "western_a",
+            "offset_mm": 2593,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "f2_lan_outlet",
+           "type": "lan_outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e09",
+            "face": "western_a",
+            "offset_mm": 2229,
+            "height_mm": 250
+           }
+          },
+          {
+           "id": "f2_heater",
+           "type": "heater",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e09",
+            "face": "western_a",
+            "offset_mm": 1319
+           },
+           "spec": {
+            "kind": "ff",
+            "fuel": "kerosene",
+            "width_mm": 900
+           }
+          },
+          {
+           "id": "f2_outlet_3",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e09",
+            "face": "western_a",
+            "offset_mm": 409,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f2_light",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "western_a",
+            "at": [
+             2275,
+             -4664
+            ]
+           },
+           "spec": {
+            "kind": "ceiling_light"
+           }
+          },
+          {
+           "id": "f2_fire_alarm",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "western_a",
+            "at": [
+             1092,
+             -3822
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "f2_aircon_2",
+           "type": "aircon",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e06",
+            "face": "western_b",
+            "offset_mm": 2184
+           },
+           "status": "left_behind",
+           "spec": {
+            "capacity_kw": 2.2
+           }
+          },
+          {
+           "id": "f2_outlet_4",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e11",
+            "face": "western_b",
+            "offset_mm": 910,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f2_outlet_5",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e12",
+            "face": "western_b",
+            "offset_mm": 546,
+            "height_mm": 250
+           },
+           "spec": {
+            "gangs": 2,
+            "grounding": "none"
+           }
+          },
+          {
+           "id": "f2_light_2",
+           "type": "light",
+           "mount": {
+            "kind": "ceiling",
+            "space": "western_b",
+            "at": [
+             3185,
+             -1365
+            ]
+           },
+           "spec": {
+            "kind": "ceiling_light"
+           }
+          },
+          {
+           "id": "f2_fire_alarm_2",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "western_b",
+            "at": [
+             3276,
+             -546
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "f2_fire_alarm_3",
+           "type": "fire_alarm",
+           "mount": {
+            "kind": "ceiling",
+            "space": "stairwell",
+            "at": [
+             228,
+             -2184
+            ]
+           },
+           "spec": {
+            "sensor": "smoke"
+           }
+          },
+          {
+           "id": "f2_outlet_6",
+           "type": "outlet",
+           "mount": {
+            "kind": "wall",
+            "edge": "f2_e17",
+            "face": "balcony",
+            "offset_mm": 4004,
+            "height_mm": 300
+           },
+           "spec": {
+            "gangs": 1,
+            "grounding": "none",
+            "waterproof": true
+           }
+          },
+          {
+           "id": "f2_outdoor_unit",
+           "type": "outdoor_unit",
+           "mount": {
+            "kind": "floor",
+            "space": "balcony",
+            "at": [
+             3913,
+             -7052
+            ]
+           }
+          },
+          {
+           "id": "f2_drying_rack",
+           "type": "drying_rack",
+           "mount": {
+            "kind": "space",
+            "space": "balcony"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "unit_1",
+       "room_number": "1",
+       "type": "type_a",
+       "mirror": false,
+       "north_deg": 0.0,
+       "floor": 1
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "expect": {
+  "ok": {
+   "items": [
+    [
+     "error",
+     "OPN-03",
+     "type_a/f1 辺 f1_e27: 開口 f1_o_8 と w_dup が重なっています"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e01: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e02: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e03: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e05: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e07: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e09: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e16: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e18: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e22: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e24: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f1 辺 f1_e26: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e01: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e02: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e03: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e05: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e07: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e09: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e14: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ],
+    [
+     "warning",
+     "EDG-02",
+     "type_a/f2 辺 f2_e16: 片側に空間が無い壁の先（wall.beyond）が不明です"
+    ]
+   ]
+  }
+ }
+}

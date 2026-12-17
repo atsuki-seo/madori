@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "ordering booleans is EVL-03",
+ "claims": [
+  "S10"
+ ],
+ "input": {
+  "src": "true < false",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "大小を比べられるのは数だけです（True）"
+  }
+ }
+}

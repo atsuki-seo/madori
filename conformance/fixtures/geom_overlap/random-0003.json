@@ -1,0 +1,52 @@
+{
+ "kind": "geom_overlap",
+ "origin": "random",
+ "title": "random overlap 3",
+ "input": {
+  "a": [
+   [
+    2486,
+    666
+   ],
+   [
+    6905,
+    666
+   ],
+   [
+    6905,
+    3189
+   ],
+   [
+    2486,
+    3189
+   ]
+  ],
+  "b": [
+   [
+    6905,
+    666
+   ],
+   [
+    11324,
+    666
+   ],
+   [
+    11324,
+    3189
+   ],
+   [
+    6905,
+    3189
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 0.0,
+   "overlap": false,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

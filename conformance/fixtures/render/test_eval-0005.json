@@ -1,0 +1,27 @@
+{
+ "kind": "render",
+ "origin": "recorded:test_eval",
+ "title": "EVL-03 整数でない数をテンプレートへ",
+ "site": "test_eval.py:106",
+ "input": {
+  "template": "{f/2}",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   },
+   "s": "A"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "テンプレートに入る数 5/2 が整数ではありません"
+  }
+ }
+}

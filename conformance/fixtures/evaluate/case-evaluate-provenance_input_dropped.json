@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a provenance written in the source is replaced",
+ "claims": [
+  "S43"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {a: =1/2}\nprovenance: {evaluator: {name: x, version: \"0\"}, source_sha256: \"0\"}\nsite: {v: =a}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 0.5
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "aa3ccff06a9f675c321304b65732dc4d3285b4ee75a38d697a059af137ac796e",
+    "params": {
+     "a": 0.5
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "chained equality is EVL-01",
+ "claims": [
+  "S7"
+ ],
+ "input": {
+  "src": "1 == 1 == true",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「1 == 1 == true」: 比較は連結できません"
+  }
+ }
+}

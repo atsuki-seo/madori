@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a missing library file is EVL-09",
+ "claims": [
+  "S34"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nimports:\n  lm: {path: libs/missing.yaml, sha256: \"0000000000000000000000000000000000000000000000000000000000000000\"}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-09",
+   "path": [
+    "imports",
+    "lm"
+   ],
+   "message": "ライブラリ libs/missing.yaml がありません"
+  }
+ }
+}

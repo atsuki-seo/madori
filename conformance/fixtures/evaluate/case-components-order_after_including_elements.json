@@ -1,0 +1,83 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "component elements come after the including level's elements, in include order",
+ "claims": [
+  "S33"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  c:\n    params: {n: {}}\n    nodes: {\"p{n}\": [=n, 0]}\n    equipment: [{id: \"q{n}\", type: light, mount: {kind: space, space: s}}]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes: {z: [0, 0]}\n            equipment: [{id: first, type: light, mount: {kind: space, space: s}}]\n            include:\n              - {component: c, as: k2, params: {n: 2}}\n              - {component: c, as: k1, params: {n: 1}}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "z": [
+           0,
+           0
+          ],
+          "k2_p2": [
+           2,
+           0
+          ],
+          "k1_p1": [
+           1,
+           0
+          ]
+         },
+         "equipment": [
+          {
+           "id": "first",
+           "type": "light",
+           "mount": {
+            "kind": "space",
+            "space": "s"
+           }
+          },
+          {
+           "id": "k2_q2",
+           "type": "light",
+           "mount": {
+            "kind": "space",
+            "space": "s"
+           }
+          },
+          {
+           "id": "k1_q1",
+           "type": "light",
+           "mount": {
+            "kind": "space",
+            "space": "s"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "5919c4ea0f788c2454ccbd03b2159be2dd829032a799305ccd0966a60bb1896c",
+    "params": {}
+   }
+  }
+ }
+}

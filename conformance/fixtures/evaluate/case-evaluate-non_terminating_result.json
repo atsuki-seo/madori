@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a result of 1/3 is EVL-03",
+ "claims": [
+  "S15"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: =1/3}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "site",
+    "v"
+   ],
+   "message": "結果 1/3 は有限小数になりません（丸める場合は floor などを使ってください）"
+  }
+ }
+}

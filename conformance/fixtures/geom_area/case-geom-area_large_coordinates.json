@@ -1,0 +1,40 @@
+{
+ "kind": "geom_area",
+ "origin": "case:geom.yaml",
+ "title": "a ring with coordinates near 10^8 mm",
+ "claims": [
+  "S56"
+ ],
+ "input": {
+  "ring": [
+   [
+    100000000,
+    100000000,
+    0
+   ],
+   [
+    100000003,
+    100000000,
+    0
+   ],
+   [
+    100000000,
+    100000001,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": 1.5,
+   "area_mm2": 2
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 1,
+  "min_margin": null,
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

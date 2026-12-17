@@ -1,0 +1,100 @@
+{
+ "kind": "transform",
+ "origin": "recorded:test_eval",
+ "title": "反転→回転→移動の順",
+ "site": "test_eval.py:171",
+ "input": {
+  "fragment": {
+   "nodes": {
+    "b1_p": [
+     0,
+     0
+    ],
+    "b1_q": [
+     1000,
+     0
+    ]
+   },
+   "edges": [
+    {
+     "id": "b1_e",
+     "from": "b1_p",
+     "to": "b1_q",
+     "kind": "wall",
+     "wall": {
+      "thickness_mm": 100
+     },
+     "arc": {
+      "sagitta_mm": 100
+     }
+    }
+   ],
+   "fixtures": [
+    {
+     "id": "b1_fx",
+     "kind": "toilet",
+     "space": "room",
+     "center": [
+      100,
+      200
+     ],
+     "size": {
+      "width_mm": 400,
+      "depth_mm": 650
+     },
+     "front_deg": 30
+    }
+   ]
+  },
+  "at": [
+   5000,
+   0
+  ],
+  "rotation_deg": 90,
+  "mirror": true
+ },
+ "expect": {
+  "ok": {
+   "nodes": {
+    "b1_p": [
+     5000,
+     0
+    ],
+    "b1_q": [
+     5000,
+     -1000
+    ]
+   },
+   "edges": [
+    {
+     "id": "b1_e",
+     "from": "b1_p",
+     "to": "b1_q",
+     "kind": "wall",
+     "wall": {
+      "thickness_mm": 100
+     },
+     "arc": {
+      "sagitta_mm": -100
+     }
+    }
+   ],
+   "fixtures": [
+    {
+     "id": "b1_fx",
+     "kind": "toilet",
+     "space": "room",
+     "center": [
+      4800,
+      -100
+     ],
+     "size": {
+      "width_mm": 400,
+      "depth_mm": 650
+     },
+     "front_deg": 240
+    }
+   ]
+  }
+ }
+}

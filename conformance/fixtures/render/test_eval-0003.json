@@ -1,0 +1,27 @@
+{
+ "kind": "render",
+ "origin": "recorded:test_eval",
+ "title": "EVL-07 閉じていない波括弧",
+ "site": "test_eval.py:104",
+ "input": {
+  "template": "u{f",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   },
+   "s": "A"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-07",
+   "path": [],
+   "message": "テンプレート「u{f」の波括弧が閉じていません"
+  }
+ }
+}

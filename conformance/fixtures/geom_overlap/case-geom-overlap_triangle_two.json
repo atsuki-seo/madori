@@ -1,0 +1,51 @@
+{
+ "kind": "geom_overlap",
+ "origin": "case:geom.yaml",
+ "title": "two polygons overlapping by a triangle of 2 mm2",
+ "claims": [
+  "S54"
+ ],
+ "input": {
+  "a": [
+   [
+    0,
+    0
+   ],
+   [
+    1000,
+    0
+   ],
+   [
+    1000,
+    1000
+   ],
+   [
+    0,
+    1000
+   ]
+  ],
+  "b": [
+   [
+    998,
+    1000
+   ],
+   [
+    1000,
+    998
+   ],
+   [
+    2000,
+    2000
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 2.0,
+   "overlap": true,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a parameter named building is EVL-12",
+ "claims": [
+  "S24"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {building: 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "params",
+    "building"
+   ],
+   "message": "パラメータ名「building」は使えません（unit・building は予約語）"
+  }
+ }
+}

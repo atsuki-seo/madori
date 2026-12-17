@@ -1,0 +1,21 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "an exponent literal is not in the grammar",
+ "claims": [
+  "S7"
+ ],
+ "input": {
+  "src": "1e3",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [],
+   "message": "式「1e3」: 余分な 'e3' があります"
+  }
+ }
+}

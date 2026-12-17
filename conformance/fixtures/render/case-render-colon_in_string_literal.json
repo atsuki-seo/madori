@@ -1,0 +1,21 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "the format is split at the last colon",
+ "claims": [
+  "S18"
+ ],
+ "input": {
+  "template": "{\"a:b\"}",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-07",
+   "path": [],
+   "message": "テンプレート「{\"a:b\"}」の書式「b\"」は使えません（例: 02）"
+  }
+ }
+}

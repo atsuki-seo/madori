@@ -1,0 +1,65 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "at, rotation_deg, and mirror default to [0, 0], 0, and false",
+ "claims": [
+  "S32"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  c:\n    nodes: {p: [10, 20]}\n    fixtures:\n      - {id: fx, kind: toilet, space: s, center: [100, 200], size: {width_mm: 400, depth_mm: 650}, front_deg: 30}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: c, as: k}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "k_p": [
+           10,
+           20
+          ]
+         },
+         "fixtures": [
+          {
+           "id": "k_fx",
+           "kind": "toilet",
+           "space": "s",
+           "center": [
+            100,
+            200
+           ],
+           "size": {
+            "width_mm": 400,
+            "depth_mm": 650
+           },
+           "front_deg": 30
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "d57fbc8cbfba475a3f3a3ebd6c981b60256f631388d8b7d56d349c5c902105bc",
+    "params": {}
+   }
+  }
+ }
+}

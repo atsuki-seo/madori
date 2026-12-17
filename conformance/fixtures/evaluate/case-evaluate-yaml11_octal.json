@@ -1,0 +1,32 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "010 (YAML 1.2 reads the number 10)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: 010, w: 0o10}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 8,
+    "w": "0o10"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "85de60e094a59a8e2389758f95a81ed0e2e62aa42f112371f6ada7bd9b249e60",
+    "params": {}
+   }
+  }
+ }
+}

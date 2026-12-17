@@ -1,0 +1,25 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "a missing member of a table is EVL-02",
+ "claims": [
+  "S14"
+ ],
+ "input": {
+  "src": "unit.floor + 1",
+  "env": {
+   "unit": {
+    "corner": true
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [],
+   "message": "名前「unit.floor」が定義されていません"
+  }
+ }
+}

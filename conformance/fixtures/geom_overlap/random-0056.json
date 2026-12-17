@@ -1,0 +1,52 @@
+{
+ "kind": "geom_overlap",
+ "origin": "random",
+ "title": "random overlap 56",
+ "input": {
+  "a": [
+   [
+    -2352,
+    -831
+   ],
+   [
+    -156,
+    -831
+   ],
+   [
+    -156,
+    1112
+   ],
+   [
+    -2352,
+    1112
+   ]
+  ],
+  "b": [
+   [
+    -2353,
+    -831
+   ],
+   [
+    -157,
+    -831
+   ],
+   [
+    -157,
+    1111
+   ],
+   [
+    -2353,
+    1111
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 4262690.0,
+   "overlap": true,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

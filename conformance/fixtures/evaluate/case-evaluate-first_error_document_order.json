@@ -1,0 +1,27 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "with two failing values, the first in document order is reported with its path",
+ "claims": [
+  "S91",
+  "S92"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {b: =1/0, a: =zz}\nbuildings: [{id: =1 +}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [
+    "site",
+    "b"
+   ],
+   "message": "0 で割っています"
+  }
+ }
+}

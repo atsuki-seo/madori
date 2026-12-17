@@ -1,0 +1,16 @@
+{
+ "kind": "to_json",
+ "origin": "random",
+ "title": "random expression 391 (to_json)",
+ "input": {
+  "value": {
+   "$frac": "117093590311632933/1"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": {
+   "$int": "117093590311632933"
+  }
+ }
+}

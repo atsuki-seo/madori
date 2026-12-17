@@ -1,0 +1,15 @@
+{
+ "kind": "to_json",
+ "origin": "recorded:test_eval",
+ "title": "有限小数は小数",
+ "site": "test_eval.py:87",
+ "input": {
+  "value": {
+   "$frac": "1/4"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": 0.25
+ }
+}

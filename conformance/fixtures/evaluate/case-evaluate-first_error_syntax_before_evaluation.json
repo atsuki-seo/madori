@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a syntax error in a later parameter is reported before evaluation errors",
+ "claims": [
+  "S91"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {b: =zz, a: =1/0, c: =1 +}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [
+    "params",
+    "c"
+   ],
+   "message": "式「1 +」: None は使えません"
+  }
+ }
+}

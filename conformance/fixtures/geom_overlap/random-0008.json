@@ -1,0 +1,52 @@
+{
+ "kind": "geom_overlap",
+ "origin": "random",
+ "title": "random overlap 8",
+ "input": {
+  "a": [
+   [
+    2160,
+    231
+   ],
+   [
+    2285,
+    231
+   ],
+   [
+    2285,
+    -877
+   ],
+   [
+    2160,
+    -877
+   ]
+  ],
+  "b": [
+   [
+    2159,
+    -879
+   ],
+   [
+    2283,
+    -879
+   ],
+   [
+    2283,
+    229
+   ],
+   [
+    2158,
+    233
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 136221.5,
+   "overlap": true,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "kind": "geom_area",
+ "origin": "case:geom.yaml",
+ "title": "an arc bulging outward adds the segment area",
+ "claims": [
+  "S57"
+ ],
+ "input": {
+  "ring": [
+   [
+    0,
+    0,
+    -600
+   ],
+   [
+    5460,
+    0,
+    0
+   ],
+   [
+    5460,
+    4550,
+    0
+   ],
+   [
+    0,
+    4550,
+    0
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "signed_area": 27047955.602632247,
+   "area_mm2": 27047956
+  }
+ },
+ "float_check": {
+  "sites": 1,
+  "exact_boundary_sites": 0,
+  "min_margin": "0.102632",
+  "near": [],
+  "reference_matches_exact": true
+ }
+}

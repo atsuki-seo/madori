@@ -1,0 +1,14 @@
+{
+ "kind": "expr",
+ "origin": "recorded:test_eval",
+ "title": "0.1 + 0.2 == 0.3",
+ "site": "test_eval.py:76",
+ "input": {
+  "src": "0.1 + 0.2 == 0.3",
+  "env": {},
+  "path": []
+ },
+ "expect": {
+  "ok": true
+ }
+}

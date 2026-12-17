@@ -1,0 +1,55 @@
+{
+ "kind": "geom_overlap",
+ "origin": "case:geom.yaml",
+ "title": "a rectangle inside another and touching its boundary",
+ "claims": [
+  "S54"
+ ],
+ "input": {
+  "a": [
+   [
+    0,
+    0
+   ],
+   [
+    1000,
+    0
+   ],
+   [
+    1000,
+    1000
+   ],
+   [
+    0,
+    1000
+   ]
+  ],
+  "b": [
+   [
+    0,
+    0
+   ],
+   [
+    500,
+    0
+   ],
+   [
+    500,
+    500
+   ],
+   [
+    0,
+    500
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 250000.0,
+   "overlap": true,
+   "a_contains_b": true,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

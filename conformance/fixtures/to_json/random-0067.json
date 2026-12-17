@@ -1,0 +1,19 @@
+{
+ "kind": "to_json",
+ "origin": "random",
+ "title": "random expression 253 (to_json)",
+ "input": {
+  "value": {
+   "$frac": "1250/667"
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-03",
+   "path": [],
+   "message": "結果 1250/667 は有限小数になりません（丸める場合は floor などを使ってください）"
+  }
+ }
+}

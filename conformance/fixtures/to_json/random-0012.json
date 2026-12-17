@@ -1,0 +1,14 @@
+{
+ "kind": "to_json",
+ "origin": "random",
+ "title": "random expression 38 (to_json)",
+ "input": {
+  "value": {
+   "$frac": "6/1"
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": 6
+ }
+}

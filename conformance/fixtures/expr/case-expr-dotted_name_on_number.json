@@ -1,0 +1,25 @@
+{
+ "kind": "expr",
+ "origin": "case:expr.yaml",
+ "title": "a member of a number is EVL-02",
+ "claims": [
+  "S14"
+ ],
+ "input": {
+  "src": "a.b",
+  "env": {
+   "a": {
+    "$frac": "1/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [],
+   "message": "名前「a.b」が定義されていません"
+  }
+ }
+}

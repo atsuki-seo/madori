@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a parameter that refers to itself is EVL-04",
+ "claims": [
+  "S21"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {a: =a + 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-04",
+   "path": [
+    "params",
+    "a"
+   ],
+   "message": "パラメータの参照が循環しています: a → a"
+  }
+ }
+}

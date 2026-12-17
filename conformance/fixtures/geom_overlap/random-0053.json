@@ -1,0 +1,52 @@
+{
+ "kind": "geom_overlap",
+ "origin": "random",
+ "title": "random overlap 53",
+ "input": {
+  "a": [
+   [
+    1722,
+    571
+   ],
+   [
+    4690,
+    571
+   ],
+   [
+    4690,
+    1775
+   ],
+   [
+    1722,
+    1775
+   ]
+  ],
+  "b": [
+   [
+    1723,
+    572
+   ],
+   [
+    4689,
+    571
+   ],
+   [
+    4689,
+    1776
+   ],
+   [
+    1721,
+    1775
+   ]
+  ]
+ },
+ "expect": {
+  "ok": {
+   "intersection_area": 3570483.25,
+   "overlap": true,
+   "a_contains_b": false,
+   "a_valid": true,
+   "b_valid": true
+  }
+ }
+}

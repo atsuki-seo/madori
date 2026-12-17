@@ -1,0 +1,23 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "an expression inside a template",
+ "claims": [
+  "S17"
+ ],
+ "input": {
+  "template": "u{f * 100 + n:04}",
+  "env": {
+   "f": {
+    "$frac": "5/1"
+   },
+   "n": {
+    "$frac": "3/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "u0503"
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "kind": "render",
+ "origin": "case:render.yaml",
+ "title": "{n:03} pads 5 with zeros",
+ "claims": [
+  "S86"
+ ],
+ "input": {
+  "template": "<{n:03}>",
+  "env": {
+   "n": {
+    "$frac": "5/1"
+   }
+  },
+  "path": []
+ },
+ "expect": {
+  "ok": "<005>"
+ }
+}

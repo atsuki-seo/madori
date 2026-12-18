@@ -238,6 +238,9 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `53878a1` on `main`; 16 gates pass
+- Phase gates:
+  - P1-G — pull request #3, run `50392802658` on `2d7a03d` (success, both jobs)
+- Changed outputs: none of the fixtures or examples; new rejections only for inputs past the limits of D4
 
 ---
 

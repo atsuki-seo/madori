@@ -50,7 +50,6 @@ const DIVERGENCES = parseDivergences(readFileSync(join(ROOT, "conformance/diverg
 const listed = new Set(DIVERGENCES.map((d) => d.case));
 
 const ring = (pts: [number, number][]): IRing => pts.map(([x, y]) => [BigInt(x), BigInt(y)] as const);
-// The rings a and b of a geom_overlap fixture, the case conformance/divergences.yaml lists.
 const overlapInput = (id: string): { a: IRing; b: IRing } => {
   const { input } = JSON.parse(readFileSync(join(ROOT, "conformance/fixtures", `${id}.json`), "utf8")) as {
     input: { a: [number, number][]; b: [number, number][] };

@@ -50,8 +50,6 @@ function fail(src: string, params?: Record<string, string>): { code: string; pat
 
 const doc = (body: string) => `madori: "1.0"\n${body}`;
 
-// The source of a one-file conformance fixture without --param values, so a test runs the very case
-// conformance/divergences.yaml lists.
 function fixtureSource(id: string): string {
   const { input } = JSON.parse(readFileSync(join("conformance/fixtures", `${id}.json`), "utf8")) as {
     input: { entry: string; files: Record<string, string>; params: Record<string, string> };
@@ -118,14 +116,12 @@ describe("keys that are not strings (S3)", () => {
 
 describe("no anchors, aliases, or tags (SPEC 3.1)", () => {
   it.each([
-    // An anchor on a table and its alias: site: {a: &x {v: 1}, b: *x}.
     ["an anchor with its alias", fixtureSource("evaluate/case-evaluate-yaml_anchor_alias")],
     ["an anchor on a scalar with its alias", doc("site: {a: &x 1, b: *x}")],
     ["an anchor without an alias", doc("site: {a: &x 1}")],
     ["an anchor on a table", doc("site: &s {a: 1}")],
     ["an anchor on a key", doc("site: {&k a: 1}")],
     ["an unknown tag", doc("site: {a: !foo 1}")],
-    // site: {a: !!str 1}
     ["a core tag", fixtureSource("evaluate/case-evaluate-yaml_core_tag")],
     ["the non-specific tag", doc("site: {a: ! 1}")],
     ["a set", doc("site: {a: !!set {x}}")],

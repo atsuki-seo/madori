@@ -2,6 +2,7 @@
 # Usage: bash scripts/gates.sh [<gate ID> ...]   (no ID runs every gate; an unknown or repeated ID exits 2
 # before any gate runs). scripts/test-gates.sh sources this file, so sourcing must not run the gates.
 set -uo pipefail
+export LC_ALL=C.UTF-8
 
 PY=${PY:-.venv/bin/python3}
 
@@ -157,8 +158,20 @@ gate_exact() {
 
 # Japanese text is expected only in spec/, conformance/fixtures/, and the JSON generated from spec/.
 gate_english() {
-  local status=0
-  expect_no_match git grep --untracked -nP '[\p{Han}\p{Hiragana}\p{Katakana}]' -- . ':!spec' ':!conformance/fixtures' \
+  local han='[\p{Han}\p{Hiragana}\p{Katakana}]' probe rc status=0
+  # Without the C.UTF-8 locale git grep -P matches no Han character, so every file would pass. That breaks the
+  # whole run, as an unknown gate ID does, so it exits 2.
+  probe=$(mktemp -d) || return 1
+  printf '\xe6\x97\xa5\n' > "$probe/probe"
+  git -C "$probe" grep --no-index -qP "$han" -- probe
+  rc=$?
+  rm -rf "$probe"
+  case $rc in
+    0) ;;
+    1) echo "git grep -P cannot find a Han character; is the C.UTF-8 locale installed?"; exit 2 ;;
+    *) echo "the probe git grep exited with status $rc"; return 1 ;;
+  esac
+  expect_no_match git grep --untracked -nP "$han" -- . ':!spec' ':!conformance/fixtures' \
     ':!src/core/generated/model.json' ':!src/core/generated/rules.json' \
     ':!src/core/generated/ruleset-jp-fair-display.json' ':!src/core/generated/schemas.json' || status=1
   expect_no_match git grep --untracked -nE '/hom[e]/|Documents/mador[i]' -- . ':!spec' || status=1

@@ -132,4 +132,21 @@ describe("README contents (G-MD-README)", () => {
     const version = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
     expect(README).toContain(`The version is ${version}.`);
   });
+
+  it("documents the commit hooks in prose, outside the code blocks", () => {
+    const prose = README.replace(/^```\w*\n[\s\S]*?^```$/gm, "");
+    expect(prose).toContain("`npm ci` also installs the git hooks in `.githooks/`");
+    const gates = prose.split("\n").find((l) => l.startsWith("The pre-commit hook"));
+    for (const id of [
+      "G-MD-SPEC-UNCHANGED",
+      "G-MD-EXACT",
+      "G-MD-LAYER",
+      "G-MD-ENGLISH",
+      "G-MD-MODEL-FRESH",
+      "G-MD-TYPES",
+    ]) {
+      expect(gates).toContain(`\`${id}\``);
+    }
+    expect(prose).toContain("a commit message must contain no Han, Hiragana, or Katakana");
+  });
 });

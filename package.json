@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "conformance": "tsx scripts/conformance.ts",
-    "gates": "bash scripts/gates.sh"
+    "gates": "bash scripts/gates.sh",
+    "prepare": "bash scripts/install-hooks.sh"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",

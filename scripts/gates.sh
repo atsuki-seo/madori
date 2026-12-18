@@ -100,6 +100,10 @@ gate_determinism() {
   bash scripts/determinism.sh
 }
 
+gate_readme() {
+  npx vitest run test/readme.test.ts
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
@@ -112,6 +116,7 @@ gates=(
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
+  "G-MD-README gate_readme"
 )
 [ -f conformance/export.py ] && gates+=("G-MD-FIXTURES-FRESH gate_fixtures_fresh")
 [ -f conformance/export_model.py ] && gates+=("G-MD-MODEL-FRESH gate_model_fresh")

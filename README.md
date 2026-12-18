@@ -1,0 +1,223 @@
+# madori (TypeScript)
+
+A TypeScript implementation of madori 1.0, a standard for describing the floor plans, equipment, and listing terms of Japanese homes in YAML.
+It has three parts:
+
+- The evaluator turns a source document into a resolved document, and applies change documents.
+- The validator checks a resolved document against the bundled JSON Schemas and the rules of SPEC chapter 8.
+- The builder derives areas, layout names, bearings, and other values from a resolved document.
+
+Together they report all 98 rule codes in `spec/definitions/rules.yaml`.
+
+## The spec bundle
+
+`spec/` is the madori 1.0 spec bundle, extracted from `madori-spec-1.0.zip` and imported unchanged in commit `b6ef7b1`.
+It is written in Japanese.
+The bundle names no author and no license.
+This repository has no license file either.
+
+- `spec/SPEC.md` is the spec document. It is normative. SPEC 2.2 says that where the spec document and the reference implementation disagree, the spec document governs.
+- `spec/tools/*.py` is the Python reference implementation. This repository uses it only to generate the expected outputs in `conformance/fixtures/`. The TypeScript code is written from the spec document. It follows the Python only on details that the spec document leaves open.
+- `spec/examples/` holds the example documents. `spec/examples/build/` holds their bundled outputs.
+
+The `G-MD-SPEC-UNCHANGED` goal fails if anything under `spec/` changes.
+
+## Requirements
+
+- Node.js 24 or later, with npm.
+- Python 3.14, for `npm run gates` and to regenerate the fixtures.
+
+Install the dependencies from the repository root:
+
+```sh
+npm ci
+```
+
+## Command line
+
+The CLI is the `madori` command in `package.json`.
+Run it with `npx madori` from anywhere inside the repository.
+It has four usages:
+
+```
+madori evaluate <src> [out] [--param name=value ...]
+madori evaluate --changes <changes> [out]
+madori validate <doc> [<doc> ...]
+madori build <doc> [out]
+```
+
+- `madori evaluate` evaluates a source document and writes the resolved document. Each `--param name=value` replaces the default value of one parameter. The value is read as YAML, so `top=5` gives the number 5 and `name='"5"'` gives the string `5`. Give `--param` once for each parameter.
+- `madori evaluate --changes` applies a change document to its base document and writes the resolved document. It takes no `--param`.
+- `madori validate` validates resolved documents and prints each issue with its severity and rule code.
+- `madori build` validates a resolved document and writes its build output. It uses the bundled ruleset `spec/rulesets/jp-fair-display.yaml`.
+
+### Output paths
+
+Give `[out]` to choose the output file.
+Without it, the CLI writes next to the input:
+
+| Command | Default output |
+| --- | --- |
+| `madori evaluate <dir>/<name>.yaml` | `<dir>/build/<name>.resolved.yaml`, with `.src` removed from `<name>` |
+| `madori evaluate --changes <dir>/<name>.yaml` | `<dir>/build/<name>.resolved.yaml`, with `.changes` removed from `<name>` |
+| `madori build <dir>/<name>.yaml` | `<dir>/build/<name>.build.yaml`, with `.resolved` removed from `<name>` |
+
+When the input of `madori build` is already inside a directory named `build`, the output goes into that same directory.
+So `build/mansion.resolved.yaml` builds to `build/mansion.build.yaml`.
+The CLI creates the output directory when it is missing.
+
+### Exit codes
+
+- `0`: the command succeeded. For `madori validate`, no document has an error. Warnings do not change the exit code.
+- `1`: anything failed. This includes an evaluation error, a change document that does not apply, a document with validation errors, an input that cannot be read, and wrong arguments.
+
+When `madori evaluate` or `madori build` fails, it writes no output file.
+Errors print the rule code, such as `EVL-02` or `CHG-02`.
+All messages are in English.
+
+### Try it on the examples
+
+The default outputs go into `build/` next to the input.
+Copy the examples first, so that the outputs do not land in `spec/`:
+
+```sh
+cp -r spec/examples scratch
+cd scratch
+npx madori evaluate mansion.src.yaml --param top=5 --param kitchen=gas
+npx madori evaluate --changes apartment_reform.changes.yaml
+npx madori validate build/mansion.resolved.yaml apartment.yaml
+npx madori build build/mansion.resolved.yaml
+npx madori build cottage.yaml
+```
+
+The commands write `scratch/build/mansion.resolved.yaml`, `scratch/build/apartment_reform.resolved.yaml`, `scratch/build/mansion.build.yaml`, and `scratch/build/cottage.build.yaml`.
+Delete `scratch/` when you are done.
+
+## Library API
+
+`src/core/index.ts` exports four functions:
+
+- `evaluate(entryPath, { readFile, params })` evaluates a source document. `params` maps parameter names to raw `--param` values. It returns `{ ok: true, doc }` or `{ ok: false, error }`, where `error` is an `EvalError` with `code`, `path`, and `message`.
+- `applyChanges(changesPath, { readFile })` applies a change document. It returns the same result shape as `evaluate`.
+- `validate(doc)` validates a resolved document. It returns `{ items }`, a list of `{ severity, code, message }`.
+- `build(doc, { source, ruleset })` validates a resolved document and derives its build output. It returns `{ ok: true, result }`, or `{ ok: false, items }` with the validation errors. `source` is the file name written into the output. `ruleset` replaces the bundled ruleset.
+
+The core never reads files by itself.
+`evaluate` and `applyChanges` read the entry, the external libraries, and the base document through `readFile(path)`.
+It returns the file's bytes as a `Uint8Array`, or `undefined` when the file does not exist.
+The core resolves relative paths with `/`.
+
+The core in `src/core/` uses no Node.js API, so it also runs in a browser.
+In a browser, pass a `readFile` that returns bytes you already hold in memory.
+`test/layer.test.ts` bundles the core for the browser with esbuild and runs it in a context without Node.js globals.
+
+The package is not published, so import the core by its path.
+Save this file as `example.ts` in the repository root:
+
+```ts
+import { readFileSync } from "node:fs";
+import { applyChanges, build, evaluate, validate } from "./src/core/index.ts";
+
+const readFile = (path: string) => {
+	try {
+		return readFileSync(path);
+	} catch {
+		return undefined;
+	}
+};
+
+const evaluated = evaluate("spec/examples/mansion.src.yaml", { readFile, params: { top: "5" } });
+if (!evaluated.ok) throw evaluated.error;
+
+const report = validate(evaluated.doc);
+console.log(`${report.items.length} issues`);
+
+const built = build(evaluated.doc, { source: "mansion.resolved.yaml" });
+if (!built.ok) throw new Error(`${built.items.length} validation errors`);
+console.log(`${built.result.units.length} units built`);
+
+const changed = applyChanges("spec/examples/apartment_reform.changes.yaml", { readFile });
+if (!changed.ok) throw changed.error;
+console.log("applied the change document");
+```
+
+Run it from the repository root:
+
+```sh
+npx tsx example.ts
+```
+
+## Checking conformance
+
+`conformance/fixtures/` holds 1388 fixtures.
+Each fixture is one input and the output that the reference implementation gave for it.
+They come from the reference implementation's own tests, from `spec/examples/`, from inputs generated with a fixed seed, and from the hand-written cases in `conformance/cases/`.
+`conformance/FORMAT.md` describes their format.
+The TypeScript tests never run Python. They compare against these files.
+
+Compare the TypeScript implementation with every fixture:
+
+```sh
+npm run conformance -- --json --require all
+```
+
+The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
+With `--require all`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
+
+Run the unit tests, or every goal of the plan in `plans/ts-conformant-impl.md`:
+
+```sh
+npm test
+npm run gates
+```
+
+`npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
+It needs the Python virtual environment described below at `.venv/`.
+To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python3 npm run gates`.
+
+### Regenerate the fixtures
+
+The fixtures and the definition data in `src/core/generated/` are generated, and committed.
+Regenerate them with the pinned Python packages in `conformance/requirements.txt`:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r conformance/requirements.txt
+.venv/bin/python3 conformance/export.py
+.venv/bin/python3 conformance/export_model.py
+```
+
+`conformance/export.py` runs the reference implementation on a copy of `spec/` and rewrites `conformance/fixtures/`.
+`conformance/export_model.py` rewrites `src/core/generated/` from `spec/definitions/` and `spec/schemas/`.
+Both give identical files when you run them twice.
+The goals `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` run them and fail when `git status` shows a change.
+
+### Reading `conformance/divergences.yaml`
+
+`conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec document, and so gives a different result from the fixture.
+For example, the reference implementation misses overlaps of 1 mm² or less, and SPEC 8.2 sets no such threshold.
+Each entry has these fields, and all of them are required:
+
+| Field | Content |
+| --- | --- |
+| `case` | The fixture path relative to `conformance/fixtures/` |
+| `type` | `spec-governs` |
+| `spec` | The SPEC section that governs |
+| `reference` | What the reference implementation does |
+| `ts` | What the TypeScript implementation does |
+| `test` | The TypeScript test that checks the behavior the spec requires |
+
+The comparison accepts a listed case only while the case still differs from the fixture.
+A listed case that matches the fixture, or that does not exist, is reported as `stale`.
+An entry with a missing field is reported as `incomplete`.
+Both fail `--require all`, so the file cannot keep old exceptions.
+
+Differences in the last unit of a double-precision value need no entry.
+SPEC 3.6 allows them when the exact value lies next to a rounding boundary.
+Each such fixture carries a `float_check` record, and the comparison accepts these cases automatically as `floatLastUnit`.
+
+## Version
+
+The version is 0.1.0.
+`package.json` sets `"private": true`, and the package is not published to npm.
+Use it from a clone of this repository.

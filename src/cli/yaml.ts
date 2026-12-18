@@ -12,11 +12,14 @@ function decimal(v: unknown): string {
   return text;
 }
 
+// `yaml` prefers, among the tags that identify a value, those with a `test`, so this tag needs one to
+// win over the core schema's number tags, which would write 1e-7 and 1e+21.
 const decimalTag: ScalarTag = {
   tag: "tag:yaml.org,2002:float",
   default: true,
-  identify: (v) => v instanceof Rational || (typeof v === "number" && !Number.isInteger(v)),
-  resolve: (text) => text,
+  identify: (v) => v instanceof Rational || typeof v === "number",
+  test: /^-?[0-9]+(\.[0-9]+)?$/,
+  resolve: (text) => parseDecimal(text),
   stringify: ({ value }) => decimal(value),
 };
 

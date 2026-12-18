@@ -329,6 +329,18 @@ describe("component bodies (S89)", () => {
   });
 });
 
+describe("inputs the reference crashes on (plan section 3.4, component details)", () => {
+  const C = "components:\n  c: {nodes: {p: [0, 0]}}";
+  it.each([
+    ["rotation_deg: false", "EVL-03", src(C, "include: [{component: c, as: k, rotation_deg: false}]"), INCLUDE],
+    ["a component body that is a number", "EVL-12", src("components:\n  c: 5", "include: [{component: c, as: k}]"), ["components", "c"]],
+    ["an import that is a number", "EVL-09", src("imports:\n  lx: 1", "nodes: {}"), ["imports", "lx"]],
+    ["an include without component", "EVL-03", src(C, "include: [{as: k}]"), INCLUDE],
+  ])("%s is %s", (_name, code, text, path) => {
+    expect(fail({ "doc.yaml": text })).toEqual({ code, path });
+  });
+});
+
 function fixtureFiles(kind: string): string[] {
   return readdirSync(join("conformance/fixtures", kind))
     .filter((f) => f.endsWith(".json"))

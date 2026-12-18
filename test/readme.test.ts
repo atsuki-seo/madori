@@ -190,6 +190,8 @@ describe("README contents", () => {
     }
     const version = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
     expect(README).toContain(`The version is ${version}.`);
+    const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")) as { version: string; packages: Record<string, { version?: string }> };
+    expect([lock.version, lock.packages[""]?.version]).toEqual([version, version]);
   });
 
   it("documents that CI runs on main and pull requests in two jobs", () => {

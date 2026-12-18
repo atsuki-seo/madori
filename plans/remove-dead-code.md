@@ -86,6 +86,13 @@
 - **S15** A value whose name appears in its own file only in comments is unused there (dead when only tests import it).
 - **S16** It reads untracked files that are not ignored, as the other gates do.
 - **S17** It exits 2 on a `src/` file whose extension is not `.ts`, `.mjs`, `.json`, or `.md` (`.md` because of `src/core/generated/README.md`; a Markdown file is never imported).
+- **S20** It reads `import` and `export` statements wherever they start in code (indented, after a comment, after another statement on the line), and exits 2 on an `export` or `import` keyword in code that it did not read as a statement (`import(` and `import.meta` aside).
+- **S21** A name inside its own declaration (a recursive call), a property key or type member of that name, does not count as a use in its own file.
+- **S22** An import inside a comment, a string, or a template literal does not count as a use.
+- **S23** A re-export that renames (`export { f as g } from`) passes uses of `g` on to `f`.
+- **S24** It exits 2 when a file imports a name that the target file's exports, as read, do not contain.
+- **S25** It names `orphan <file>` for a `src/` file that no other `src/` file imports, except the entries `src/core/index.ts` and `src/cli/madori.mjs`.
+- **S26** It exits 2 on `export namespace` and `export enum`.
 - **S18** `tsconfig.json` sets `noUnusedLocals`, so `G-MD-TYPES` fails on an unused import or local; the unused import in `src/core/build/facing.ts:1` is removed.
 
 ### 4.2 The code
@@ -152,8 +159,16 @@ A failing test is not loosened; the cause is investigated.
 | S15 | boundary | `check-exports.test.ts`: a value mentioned in a comment of its file and imported by a test only | count text occurrences | P2-1 |
 | S16 | real path | `check-exports.test.ts`: an untracked file with an unused export | read `git ls-files` without `--others` | P2-1 |
 | S17 | boundary | `check-exports.test.ts`: a `src/x.js` file | skip unknown extensions | P2-1 |
-| S18 | normal | `G-MD-TYPES` | drop `noUnusedLocals` (then an added unused import passes) | P2-1 |
+| S18 | normal | `test/check-exports.test.ts` reads `tsconfig.json` and expects `noUnusedLocals: true` | drop `noUnusedLocals` | P2-1 |
 | S19 | boundary | exact `front_deg` cases in `test/evaluate.components.test.ts` | use a truncating remainder | P2-1 |
+| S20 | boundary | `check-exports.test.ts`: indented, after-comment, and same-line `export`; a continuation line at column 0 | read only column-0 statements | P2-1 |
+| S21 | boundary | `check-exports.test.ts`: a recursive test-only value; a same-named property key | count every mention | P2-1 |
+| S22 | boundary | `check-exports.test.ts`: an import in a template literal and in a comment of `src/` | scan the raw text | P2-1 |
+| S23 | normal | `check-exports.test.ts`: `export { f as g } from`, a test imports `g` → `dead src/x.ts f` | pass the use on under `f`'s alias | P2-1 |
+| S24 | boundary | `check-exports.test.ts`: `import { nope }` from a file without `nope` | drop the check | P2-1 |
+| S25 | normal | `check-exports.test.ts`: a `src/` file nobody imports | skip files with no importer | P2-1 |
+| S26 | boundary | `check-exports.test.ts`: `export namespace`, `export enum` | treat them as types | P2-1 |
+| S2 | boundary | `check-exports.test.ts`: a value imported by a test and by another `src/` file is not dead | change `every` to `some` | P2-1 |
 | S11 | side effects | `G-MD-CONFORMANCE`, `G-MD-EXAMPLES`, `G-MD-DETERMINISM`, `G-DC-NO-OUTPUT` | — (no output is meant to change) | P1-2 |
 
 Coverage check (empty output and 0):
@@ -164,9 +179,13 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/remove-dead-code.md | grep -oE '\*\*S
 sed -n '/^## 8\./,/^## 9\./p' plans/remove-dead-code.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
+Findings of the coverage audit in P2-1 (10): taken as S20–S26, a test for S18, and an `every` test for S2; the two not taken are listed below.
+
 Findings of the independent plan audit (arrived after P1; taken in P2-1): the counts (35 names), `test-gates.sh`'s gate list, unknown import and export forms, re-export chains, matching by file, comments in the own-file use, untracked files, extensions, `noUnusedLocals` with the unused import in `facing.ts`, exact `front_deg` bounds, the base of `G-DC-NO-OUTPUT`, and the status of `G-DC-GONE`. Not taken:
 
 - Imports inside comments or strings count as uses — the scanner reads only statements that start a line with `import` or `export`, and the self-test writes its sample trees as escaped string arrays, so neither a comment line nor a sample tree reaches it; a block comment line starting with `import {` would, which no file has.
+- A same-named parameter that shadows the export counts as a use — telling it apart needs scopes, which a lexical scan does not have; the coverage audit found no case in the repository.
+- `export {};`, destructuring with `...rest` or defaults, and a cycle of re-exports exit 2 — they fail loudly, no file uses them, and the error names the file.
 - `RulesetError` still escapes the public `build()` — candidate C5 makes the API return `{ok:false}` there; dropping the export does not change what callers can catch today (nobody imported it).
 
 ---

@@ -22,6 +22,7 @@ type UnitOutput = BuildOutput["units"][number];
 const EXAMPLES = fileURLToPath(new URL("../../spec/examples/", import.meta.url));
 const ENTRY = `${EXAMPLES}mansion.src.yaml`;
 const UNITS_TOTAL = 65_000_000;
+const WARMUP_DOCS = 20;
 const PROFILE_TOP = 5;
 const MIN_FLOOR_FOR_LISTING = 5;
 const MIN_PER_FLOOR_FOR_LISTING = 3;
@@ -130,7 +131,7 @@ function ingestDocs(s: Extract<UpdateScenario, { kind: "ingest-docs" }>): Measur
   const cores = availableParallelism();
   return s.spaces.map((spaces) => {
     const knobs: GenKnobs = { spaces, habitableShare: 0.5, extraDoorRate: 0.15, unknownRate: 0.3 };
-    ingestDocument(generateDocument(knobs, new Rng(s.docs + 1)), 0);
+    for (let warm = 1; warm <= WARMUP_DOCS; warm++) ingestDocument(generateDocument(knobs, new Rng(s.docs + warm)), 0);
     const timesMs: number[] = [];
     for (let seed = 1; seed <= s.docs; seed++) {
       const doc = generateDocument(knobs, new Rng(seed));

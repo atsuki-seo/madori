@@ -1,4 +1,4 @@
-import { type CST, isAlias, isNode, Parser, parseDocument, visit } from "yaml";
+import { Composer, type CST, isAlias, isNode, LineCounter, Parser, visit } from "yaml";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { EvalError, type Path, type Value } from "../expr/value.ts";
 import { rationalFromYaml } from "../num/decimal.ts";
@@ -40,11 +40,11 @@ const YAML_OPTIONS = {
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 // `yaml` composes documents recursively, so nesting deep enough overflows the call stack; its CST
-// parser keeps an explicit stack, so the depth is measured there first.
-function yamlDepth(text: string): number {
+// parser keeps an explicit stack, so the depth is measured on the CST, which is then composed.
+function yamlDepth(tokens: readonly CST.Token[]): number {
   let deepest = 0;
   const pending: [CST.Token, number][] = [];
-  for (const token of new Parser().parse(text)) if (token.type === "document" && token.value) pending.push([token.value, 1]);
+  for (const token of tokens) if (token.type === "document" && token.value) pending.push([token.value, 1]);
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const [token, depth] = next;
     if (!("items" in token)) continue;
@@ -60,12 +60,19 @@ function yamlDepth(text: string): number {
 // SPEC 3.1 allows no anchors, aliases, or tags. `yaml` would expand aliases and turn tags such as
 // !!set and !!binary into values outside `Source`, or an unknown tag silently into a string.
 export function parseSourceText(text: string, path: Path): Source {
-  if (yamlDepth(text) > LIMITS.yamlDepth) {
+  const lines = new LineCounter();
+  const tokens = [...new Parser(lines.addNewLine).parse(text)];
+  if (yamlDepth(tokens) > LIMITS.yamlDepth) {
     throw new EvalError("EVL-12", path, `the YAML nests more than ${LIMITS.yamlDepth} deep (${BEYOND_SPEC})`);
   }
-  const doc = parseDocument(text, YAML_OPTIONS);
+  const docs = [...new Composer(YAML_OPTIONS).compose(tokens, true, text.length)];
+  if (docs.length > 1) throw new EvalError("EVL-12", path, "the file holds more than one YAML document");
+  const doc = docs[0]!;
   const [err] = doc.errors;
-  if (err !== undefined) throw new EvalError("EVL-12", path, `not a YAML 1.2 document: ${err.message}`);
+  if (err !== undefined) {
+    const at = lines.linePos(err.pos[0]);
+    throw new EvalError("EVL-12", path, `not a YAML 1.2 document: ${err.message} at line ${at.line}, column ${at.col}`);
+  }
   let found: string | undefined;
   visit(doc, (_key, node) => {
     if (isAlias(node)) found = `alias *${node.source}`;

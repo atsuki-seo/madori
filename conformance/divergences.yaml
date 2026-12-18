@@ -133,3 +133,33 @@
   reference: "no FIX-01 (the space is grown by buffer(0.5) before the containment test, so a footprint 0.5 mm outside fits)"
   ts: "FIX-01 (containment is tested exactly on the integer polygons; SPEC 8.2 sets no tolerance for straight edges)"
   test: "test/validate.units.test.ts > containment without tolerance (SPEC 8.2) > reports FIX-01 for a footprint 0.5 mm outside its space"
+- case: evaluate/case-rules-rule_add_repeat_reads_unit.json
+  type: spec-governs
+  spec: "5.11, 5.6"
+  reference: "finds unit and building only in `=` values of a YAML dump of the addition, so it misses the range 1..unit.floor; expanding it for a corner unit fails: EVL-02 at the repeat"
+  ts: "the ends of a repeat range are expressions (5.6), and added content may read parameters only (5.11): EVL-13 at the addition"
+  test: "test/evaluate.rules.test.ts > added content reads parameters only (S38) > rejects unit.… in a repeat range, an expression by SPEC 5.6 (EVL-13)"
+- case: evaluate/case-rules-rule_type_id_clash_other_building.json
+  type: spec-governs
+  spec: "3.2, 5.11"
+  reference: "compares the created id type_1k__r201 with the type ids of its own building only, so two buildings end with the same type id"
+  ts: "unit type ids are unique in the document (3.2), and writing an id the rules create is EVL-12: EVL-12 at rules"
+  test: "test/evaluate.rules.test.ts > ids rules create (S85) > checks a created id against the type ids of every building, the document scope (EVL-12)"
+- case: evaluate/case-evaluate-yaml_anchor_alias.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "PyYAML expands the alias *x into a copy of the anchored table"
+  ts: "documents use no anchors, aliases, or tags (3.1): EVL-12 at the document"
+  test: "test/evaluate.test.ts > no anchors, aliases, or tags (SPEC 3.1) > rejects an anchor with its alias with EVL-12"
+- case: evaluate/case-evaluate-yaml_core_tag.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "PyYAML applies the tag !!str and reads the string \"1\""
+  ts: "documents use no anchors, aliases, or tags (3.1): EVL-12 at the document"
+  test: "test/evaluate.test.ts > no anchors, aliases, or tags (SPEC 3.1) > rejects a core tag with EVL-12"
+- case: evaluate/case-evaluate-version_major_2.json
+  type: spec-governs
+  spec: "11"
+  reference: "evaluates a document with madori \"2.0\" and copies the version (only validation reports SCH-01)"
+  ts: "a reader rejects a major version it does not know (11): EVL-12 at madori"
+  test: "test/evaluate.test.ts > the document version (SPEC 11) > rejects madori: \"2.0\", a major version it does not know (EVL-12)"

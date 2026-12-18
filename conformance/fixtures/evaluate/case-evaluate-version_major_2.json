@@ -1,0 +1,31 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "madori \"2.0\", a major version the reader does not know (SPEC 11)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"2.0\"\nsite: {a: 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "2.0",
+   "site": {
+    "a": 1
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "844dba04b9809a706d52a914856cfd71491e9ad6512bcfc03d3bdbd1e9239bfc",
+    "params": {}
+   }
+  }
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a core schema tag !!str (SPEC 3.1 documents use none)",
+ "claims": [
+  "S1"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {a: !!str 1}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "a": "1"
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "cf5905b4b0bf99a04ccf6c4de87f37f2d7bdd08e025d3b9fb22849867d2028cb",
+    "params": {}
+   }
+  }
+ }
+}

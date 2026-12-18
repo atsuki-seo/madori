@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { isAlias, isNode, parseDocument, visit } from "yaml";
 import { EvalError, type Path, type Value } from "../expr/value.ts";
 import { rationalFromYaml } from "../num/decimal.ts";
 import type { Rational } from "../num/rational.ts";
@@ -17,18 +17,26 @@ const YAML_OPTIONS = {
   version: "1.2",
   schema: "core",
   intAsBigInt: true,
-  mapAsMap: true,
   logLevel: "error",
 } as const;
 
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
+// SPEC 3.1 allows no anchors, aliases, or tags. `yaml` would expand aliases and turn tags such as
+// !!set and !!binary into values outside `Source`, or an unknown tag silently into a string.
 export function parseSourceText(text: string, path: Path): Source {
-  try {
-    return parse(text, YAML_OPTIONS) as Source;
-  } catch (err) {
-    throw new EvalError("EVL-12", path, `not a YAML 1.2 document: ${(err as Error).message}`);
-  }
+  const doc = parseDocument(text, YAML_OPTIONS);
+  const [err] = doc.errors;
+  if (err !== undefined) throw new EvalError("EVL-12", path, `not a YAML 1.2 document: ${err.message}`);
+  let found: string | undefined;
+  visit(doc, (_key, node) => {
+    if (isAlias(node)) found = `alias *${node.source}`;
+    else if (isNode(node) && node.anchor !== undefined) found = `anchor &${node.anchor}`;
+    else if (isNode(node) && node.tag !== undefined) found = `tag ${node.tag}`;
+    return found === undefined ? undefined : visit.BREAK;
+  });
+  if (found !== undefined) throw new EvalError("EVL-12", path, `documents use no anchors, aliases, or tags (found ${found})`);
+  return doc.toJS({ mapAsMap: true }) as Source;
 }
 
 export function parseSource(bytes: Uint8Array, path: Path): Source {

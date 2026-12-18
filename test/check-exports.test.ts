@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -49,7 +49,7 @@ describe("check-exports", () => {
 
   it("names an export nobody imports (S1)", () => {
     const r = check({ ...CLEAN, "src/c.ts": ["export function lonely(): void {}", "export type Alone = number;"] });
-    expect(r).toEqual({ status: 1, stdout: "needless src/c.ts Alone\nneedless src/c.ts lonely\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "needless src/c.ts Alone\nneedless src/c.ts lonely\norphan src/c.ts\n", stderr: "" });
   });
 
   it("names a value only a test imports and its own file does not use (S2)", () => {
@@ -58,7 +58,7 @@ describe("check-exports", () => {
       "src/d.ts": ["export function testOnly(): number {", "  return 2;", "}"],
       "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "testOnly();"],
     });
-    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\norphan src/d.ts\n", stderr: "" });
   });
 
   it("passes a value a test imports when its own file also calls it (S2)", () => {
@@ -96,15 +96,20 @@ describe("check-exports", () => {
   });
 
   it.each([
-    ["an inline type import", "src/g.ts", ["import { type T } from \"./f.ts\";"]],
-    ["an import type statement", "src/g.ts", ["import type { T } from \"./f.ts\";"]],
-    ["a rename with as", "src/g.ts", ["import {", "  type T as Renamed,", "} from \"./f.ts\";"]],
+    ["an inline type import", "scripts/g.ts", ["import { type T } from \"../src/f.ts\";"]],
+    ["an import type statement", "scripts/g.ts", ["import type { T } from \"../src/f.ts\";"]],
+    ["a rename with as", "scripts/g.ts", ["import {", "  type T as Renamed,", "} from \"../src/f.ts\";"]],
     ["a re-export", "src/core/index.ts", ["export { b } from \"../b.ts\";", "export type { T } from \"../f.ts\";"]],
-    ["a destructured await import", "src/g.mjs", ["const { T } = await import(\"./f.ts\");"]],
+    ["a destructured await import", "src/cli/madori.mjs", ["const { T } = await import(\"../f.ts\");"]],
   ])("counts %s as an import (S5)", (_, path, lines) => {
     const r = check({ ...CLEAN, "src/f.ts": ["export type T = number;"], [path]: lines });
     const total = path === "src/core/index.ts" ? 5 : 4;
-    expect(r).toEqual({ status: 0, stdout: `${total} exports checked, none needless or dead\n`, stderr: "" });
+    const orphan = path.startsWith("scripts/") ? "orphan src/f.ts\n" : "";
+    expect(r).toEqual({
+      status: orphan === "" ? 0 : 1,
+      stdout: orphan === "" ? `${total} exports checked, none needless or dead\n` : orphan,
+      stderr: "",
+    });
   });
 
   it.each([
@@ -158,7 +163,7 @@ describe("check-exports", () => {
 
   it("names a re-export of src/ that nobody imports (S13)", () => {
     const r = check({ ...CLEAN, "src/x.ts": ["export type X = number;"], "src/y.ts": ["export type { X } from \"./x.ts\";"] });
-    expect(r).toEqual({ status: 1, stdout: "needless src/y.ts X\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "needless src/y.ts X\norphan src/y.ts\n", stderr: "" });
   });
 
   it("names a value only a test imports through a re-export (S13)", () => {
@@ -168,7 +173,7 @@ describe("check-exports", () => {
       "src/y.ts": ["export { f } from \"./x.ts\";"],
       "test/y.test.ts": ["import { f } from \"../src/y.ts\";", "f();"],
     });
-    expect(r).toEqual({ status: 1, stdout: "dead src/x.ts f\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "dead src/x.ts f\norphan src/y.ts\n", stderr: "" });
   });
 
   it("counts an import only for the file it names (S14)", () => {
@@ -178,7 +183,7 @@ describe("check-exports", () => {
       "src/k2.ts": ["export type Kind = 2;"],
       "src/use.ts": ["import type { Kind } from \"./k1.ts\";", "const k: Kind = 1;", "console.log(k);"],
     });
-    expect(r).toEqual({ status: 1, stdout: "needless src/k2.ts Kind\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "needless src/k2.ts Kind\norphan src/k2.ts\norphan src/use.ts\n", stderr: "" });
   });
 
   it.each([
@@ -190,12 +195,12 @@ describe("check-exports", () => {
       "src/d.ts": [comment, "export function testOnly(): number {", "  return 2;", "}"],
       "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "testOnly();"],
     });
-    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\norphan src/d.ts\n", stderr: "" });
   });
 
   it("reads an untracked file that is not ignored (S16)", () => {
     const r = check(CLEAN, { "src/u.ts": ["export const untracked = 1;"] });
-    expect(r).toEqual({ status: 1, stdout: "needless src/u.ts untracked\n", stderr: "" });
+    expect(r).toEqual({ status: 1, stdout: "needless src/u.ts untracked\norphan src/u.ts\n", stderr: "" });
   });
 
   it("exits 2 on a src/ file of another extension (S17)", () => {
@@ -206,6 +211,147 @@ describe("check-exports", () => {
   it("allows .json and .md files under src/ (S17)", () => {
     const r = check({ ...CLEAN, "src/data.json": ["{}"], "src/core/generated/README.md": ["# Generated"] });
     expect(r).toEqual({ status: 0, stdout: "3 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it("passes a value a test imports when another src/ file imports it too (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { shared } from \"../d.ts\";"],
+      "src/d.ts": ["export function shared(): number {", "  return 2;", "}"],
+      "test/d.test.ts": ["import { shared } from \"../src/d.ts\";", "shared();"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "5 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it.each([
+    ["an indented export", ["  export const lonely = 1;"]],
+    ["an export after a comment", ["/* keep */ export const lonely = 1;"]],
+    ["an export after another statement", ["const x = 1; export const lonely = x;"]],
+  ])("reads %s (S20)", (_, lines) => {
+    const r = check({ ...CLEAN, "src/c.ts": lines });
+    expect(r).toEqual({ status: 1, stdout: "needless src/c.ts lonely\norphan src/c.ts\n", stderr: "" });
+  });
+
+  it("reads an import after another statement (S20)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/c.ts": ["export function lonely(): number {", "  return 1;", "}"],
+      "test/c.test.ts": ["const x = 1; import { lonely } from \"../src/c.ts\";", "lonely(x);"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/c.ts lonely\norphan src/c.ts\n", stderr: "" });
+  });
+
+  it.each([
+    [
+      "a second name after a continuation line at column 0",
+      ["export const a = 1 +", "2, lonely = 3;"],
+      "src/c.ts: export declaration with more than one name: a",
+    ],
+    ["an indented export it cannot read", ["  export = value;"], "src/c.ts: cannot read: export = value;"],
+    [
+      "an import it cannot read after a statement",
+      ["const a = 1; import x = require(\"./a.ts\");"],
+      "src/c.ts: cannot read: import x = require(\"./a.ts\");",
+    ],
+  ])("exits 2 on %s (S20)", (_, lines, message) => {
+    expect(check({ ...CLEAN, "src/c.ts": lines })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("does not read import( or import.meta as statements (S20)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export const here = import.meta.dirname;"],
+      "scripts/load.ts": ["export const load = (url: string) => import(url);"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "4 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it.each([
+    [
+      "a recursive call",
+      ["export function testOnly(n: number): number {", "  return n <= 1 ? 1 : n * testOnly(n - 1);", "}"],
+    ],
+    ["a same-named property key", ["export const testOnly = 2;", "const options = { testOnly: true };", "console.log(options);"]],
+    [
+      "same-named type members",
+      [
+        "export const testOnly = 2;",
+        "interface Flags {",
+        "  other: number;",
+        "  testOnly?: boolean;",
+        "}",
+        "const f: Flags = { other: 1 };",
+        "console.log(f);",
+      ],
+    ],
+  ])("does not count %s as a use in its own file (S21)", (_, lines) => {
+    const r = check({
+      ...CLEAN,
+      "src/d.ts": lines,
+      "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "console.log(testOnly);"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\norphan src/d.ts\n", stderr: "" });
+  });
+
+  it("counts a property value and a shorthand property as uses in its own file (S21)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { options } from \"../d.ts\";"],
+      "src/d.ts": ["export const testOnly = 2;", "export const options = { key: testOnly, other: { testOnly } };"],
+      "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "console.log(testOnly);"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "6 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it.each([
+    [
+      "a template literal of a test",
+      "test/d.test.ts",
+      ["const sample = `", "import type { Lonely } from \"../src/d.ts\";", "`;", "console.log(sample);"],
+    ],
+    ["a comment of src/", "src/core/index.ts", ["export { b } from \"../b.ts\";", "// const { Lonely } = await import(\"../d.ts\");"]],
+  ])("does not count an import in %s as a use (S22)", (_, path, lines) => {
+    const r = check({ ...CLEAN, "src/d.ts": ["export type Lonely = number;"], [path]: lines });
+    expect(r).toEqual({ status: 1, stdout: "needless src/d.ts Lonely\norphan src/d.ts\n", stderr: "" });
+  });
+
+  it("passes uses of a renamed re-export on to the original name (S23)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { other } from \"../y.ts\";"],
+      "src/x.ts": ["export function f(): number {", "  return 1;", "}", "export function other(): number {", "  return 2;", "}"],
+      "src/y.ts": ["export { f as g, other } from \"./x.ts\";"],
+      "test/y.test.ts": ["import { g } from \"../src/y.ts\";", "g();"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/x.ts f\n", stderr: "" });
+  });
+
+  it("exits 2 on an import of a name the target does not export (S24)", () => {
+    const r = check({ ...CLEAN, "test/a.test.ts": ["import { nope } from \"../src/a.ts\";", "nope();"] });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/a.ts: imported name nope is not among the exports read from it\n" });
+  });
+
+  it("names a src/ file that no other src/ file imports, except the entries (S25)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/cli/madori.mjs": ["const { b } = await import(\"../b.ts\");", "console.log(b);"],
+      "src/c.ts": ["const alone = 1;", "console.log(alone);"],
+      "scripts/c.ts": ["import \"../src/c.ts\";"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "orphan src/c.ts\n", stderr: "" });
+  });
+
+  it.each([
+    ["export namespace", ["export namespace NS {", "  export const x = 1;", "}"], "src/c.ts: cannot read: export namespace NS {"],
+    ["export enum", ["export enum Color { Red }"], "src/c.ts: cannot read: export enum Color { Red }"],
+    ["export const enum", ["export const enum Color { Red }"], "src/c.ts: cannot read: export const enum Color { Red }"],
+  ])("exits 2 on %s (S26)", (_, lines, message) => {
+    expect(check({ ...CLEAN, "src/c.ts": lines })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("sets noUnusedLocals in tsconfig.json, so G-MD-TYPES fails on an unused import or local (S18)", () => {
+    const tsconfig = JSON.parse(readFileSync(join(ROOT, "tsconfig.json"), "utf8"));
+    expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true);
   });
 
   it("exits 2 when no file is under src/ (S6)", () => {

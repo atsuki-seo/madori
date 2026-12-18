@@ -6,11 +6,13 @@ import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 
 const ROOT_FILE = "src/core/index.ts";
+const ENTRIES = new Set([ROOT_FILE, "src/cli/madori.mjs"]);
 const ID = "[A-Za-z_$][\\w$]*";
 
 interface Export {
   name: string;
   value: boolean;
+  span: [number, number];
 }
 
 class Unsupported extends Error {}
@@ -102,31 +104,60 @@ function blankCommentsAndLiterals(text: string): string {
 // declarator is a comma followed by a name and then `=`, `:`, `,`, `;`, or the end of the statement.
 const SECOND_DECLARATOR = new RegExp(`,\\s*${ID}\\s*(?:[=:;,\\n]|$)`, "y");
 
-// Formatted code starts each statement in column 0, so a line starting there ends the declaration.
-function declaresMoreThanOne(code: string, at: number): boolean {
+function declaresMoreThanOne(code: string, at: number, end: number): boolean {
   let depth = 0;
-  for (let i = at; i < code.length; i++) {
+  for (let i = at; i < end; i++) {
     const c = code[i]!;
     if ("([{".includes(c)) depth++;
     else if (")]}".includes(c)) depth--;
-    else if (depth !== 0) continue;
-    else if (c === ";" || (c === "\n" && /[^\s,]/.test(code[i + 1] ?? ""))) return false;
-    else if (c === "," && matchAt(SECOND_DECLARATOR, code, i) !== null) return true;
+    else if (depth === 0 && c === "," && matchAt(SECOND_DECLARATOR, code, i) !== null) return true;
   }
   return false;
 }
 
+// Without a parser, a function or class body is taken to be the first top-level `{` that cannot open a
+// type, so a return type such as `f(): { a: 1 } {` does not end the declaration.
+function statementEnd(code: string, at: number, limit: number, hasBody: boolean): number {
+  let depth = 0;
+  let inBody = false;
+  for (let i = at; i < limit; i++) {
+    const c = code[i]!;
+    if ("([{".includes(c)) {
+      if (hasBody && depth === 0 && c === "{" && !/(?:[:|&<,=(]|=>|\bextends)\s*$/.test(code.slice(at, i))) inBody = true;
+      depth++;
+    } else if (")]}".includes(c)) {
+      depth--;
+      if (depth === 0 && inBody) return i + 1;
+    } else if (depth === 0 && c === ";") {
+      return i + 1;
+    }
+  }
+  return limit;
+}
+
+const KEYWORD = /(?<![\w$.])(?:import|export)(?![\w$])(?!\s*[(.])/g;
 const IMPORT = new RegExp(
   `import\\s+(?:type\\s+)?(?:(${ID})\\s*,?\\s*)?(?:\\{([^}]*)\\}|\\*\\s*as\\s+(${ID}))?\\s*(?:from\\s*)?(["'])([^"']+)\\4`,
-  "y",
+  "dy",
 );
-const EXPORT_LIST = /export\s+(?:type\s+)?\{([^}]*)\}(?:\s*from\s*(["'])([^"']+)\2)?/y;
+const EXPORT_LIST = /export\s+(?:type\s+)?\{([^}]*)\}(?:\s*from\s*(["'])([^"']+)\2)?/dy;
 const EXPORT_DECL = new RegExp(
-  `export\\s+(?:declare\\s+)?(?:(async\\s+function\\*?|function\\*?|const\\s+enum|const|let|var|abstract\\s+class|class|enum)|(type|interface|namespace))\\s+(${ID})`,
+  `export\\s+(?:declare\\s+)?(?:(async\\s+function\\*?|function\\*?|const(?!\\s+enum\\b)|let|var|abstract\\s+class|class)|(type|interface))\\s+(${ID})`,
   "y",
 );
-const DESTRUCTURED_IMPORT = /\bconst\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*(["'])([^"']+)\2\s*\)/g;
-const LITERAL_IMPORT = /\bimport\(\s*(["'])([^"']+)\1\s*\)/g;
+const DESTRUCTURED_IMPORT = /\bconst\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*(["'])([^"']+)\2\s*\)/dg;
+const LITERAL_IMPORT = /\bimport\(\s*(["'])([^"']+)\1\s*\)/dg;
+
+// A mention inside the declaration itself (a recursive call) or as a property key or type member
+// (`{ name: …`, `, name?: …`) does not use the value; a same-named parameter that shadows it still counts.
+function usedInOwnFile(code: string, name: string, own: [number, number][]): boolean {
+  const mention = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+  return [...code.matchAll(mention)].some(({ index }) => {
+    if (own.some(([from, to]) => from <= index && index < to)) return false;
+    const key = /[{,;]\s*$/.test(code.slice(0, index)) && /^\s*\??\s*:/.test(code.slice(index + name.length));
+    return !key;
+  });
+}
 
 function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
   re.lastIndex = at;
@@ -142,6 +173,7 @@ function main(): number {
   const exportsOf = new Map<string, Export[]>();
   const importers = new Map<string, Set<string>>();
   const forwarders = new Map<string, string[]>();
+  const importedBySrc = new Set<string>();
   const errors: string[] = [];
 
   for (const f of scanned) {
@@ -152,6 +184,7 @@ function main(): number {
     if (!spec.startsWith(".")) return undefined;
     const target = posix.normalize(posix.join(posix.dirname(from), spec));
     if (!listed.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
+    if (from.startsWith("src/") && target !== from) importedBySrc.add(target);
     return target;
   };
   const use = (from: string, spec: string, names: string[]) => {
@@ -172,41 +205,53 @@ function main(): number {
   };
 
   for (const [file, text] of sources) {
+    const code = codes.get(file)!;
     const inSrc = file.startsWith("src/");
     const exported: Export[] = [];
+    const raw = (m: RegExpExecArray, group: number) => text.slice(...m.indices![group]!);
     try {
-      for (const start of text.matchAll(/^(?:import|export)\b(?![.(])/gm)) {
-        const at = start.index;
+      const heads = [...code.matchAll(KEYWORD)].map((k) => k.index);
+      let readTo = 0;
+      for (const [k, at] of heads.entries()) {
+        if (at < readTo) continue;
+        const limit = heads[k + 1] ?? code.length;
         let m: RegExpExecArray | null;
-        if ((m = matchAt(IMPORT, text, at)) !== null) {
-          if (m[3] !== undefined && m[5]!.startsWith(".")) throw new Unsupported(`import * as ${m[3]}`);
+        if ((m = matchAt(IMPORT, code, at)) !== null) {
+          if (m[3] !== undefined && raw(m, 5).startsWith(".")) throw new Unsupported(`import * as ${m[3]}`);
           const names = m[2] === undefined ? [] : braceItems(m[2]).map(([name]) => name);
-          use(file, m[5]!, m[1] === undefined ? names : ["default", ...names]);
-        } else if ((m = matchAt(EXPORT_LIST, text, at)) !== null) {
-          if (m[3] === undefined) throw new Unsupported(`export {…} without from: ${m[0]}`);
+          use(file, raw(m, 5), m[1] === undefined ? names : ["default", ...names]);
+          readTo = at + m[0].length;
+        } else if ((m = matchAt(EXPORT_LIST, code, at)) !== null) {
+          readTo = at + m[0].length;
+          if (m[3] === undefined) throw new Unsupported(`export {…} without from: ${text.slice(at, readTo)}`);
           const items = braceItems(m[1]!);
-          if (inSrc && file !== ROOT_FILE) forward(file, m[3], items);
-          else use(file, m[3], items.map(([name]) => name));
-          for (const [, name] of items) exported.push({ name, value: false });
-        } else if ((m = matchAt(EXPORT_DECL, text, at)) !== null) {
-          if (/^(?:const|let|var)$/.test(m[1] ?? "") && declaresMoreThanOne(codes.get(file)!, m.index + m[0].length)) {
+          if (inSrc && file !== ROOT_FILE) forward(file, raw(m, 3), items);
+          else use(file, raw(m, 3), items.map(([name]) => name));
+          for (const [, name] of items) exported.push({ name, value: false, span: [at, readTo] });
+        } else if ((m = matchAt(EXPORT_DECL, code, at)) !== null) {
+          const kind = m[1] ?? m[2]!;
+          readTo = statementEnd(code, at, limit, /function|class|interface/.test(kind));
+          if (/^(?:const|let|var)$/.test(kind) && declaresMoreThanOne(code, at + m[0].length, readTo)) {
             throw new Unsupported(`export declaration with more than one name: ${m[3]}`);
           }
-          exported.push({ name: m[3]!, value: m[1] !== undefined });
-        } else if (/^export\s+default\b/.test(text.slice(at))) {
+          exported.push({ name: m[3]!, value: m[1] !== undefined, span: [at, readTo] });
+        } else if (/^export\s+default\b/.test(code.slice(at))) {
           if (inSrc) throw new Unsupported("export default");
+          readTo = statementEnd(code, at, limit, true);
         } else {
           throw new Unsupported(`cannot read: ${text.slice(at).split("\n", 1)[0]}`);
         }
       }
       const destructured = new Set<number>();
-      for (const m of text.matchAll(DESTRUCTURED_IMPORT)) {
+      for (const m of code.matchAll(DESTRUCTURED_IMPORT)) {
         destructured.add(m.index + m[0].indexOf("import("));
         const names = m[1]!.split(",").map((item) => item.split(":")[0]!.trim()).filter((n) => n !== "");
-        use(file, m[3]!, names);
+        use(file, raw(m, 3), names);
       }
-      for (const m of text.matchAll(LITERAL_IMPORT)) {
-        if (m[2]!.startsWith(".") && !destructured.has(m.index)) throw new Unsupported(`${m[0]} without destructuring`);
+      for (const m of code.matchAll(LITERAL_IMPORT)) {
+        if (raw(m, 2).startsWith(".") && !destructured.has(m.index)) {
+          throw new Unsupported(`${text.slice(m.index, m.index + m[0].length)} without destructuring`);
+        }
       }
     } catch (err) {
       if (!(err instanceof Unsupported)) throw err;
@@ -237,6 +282,7 @@ function main(): number {
   ];
   const findings: string[] = [];
   for (const [file, list] of exportsOf) {
+    if (!ENTRIES.has(file) && !importedBySrc.has(file)) findings.push(`orphan ${file}`);
     if (file === ROOT_FILE) continue;
     for (const { name, value } of list) {
       const key = `${file}\0${name}`;
@@ -246,9 +292,9 @@ function main(): number {
       }
       const users = usersOf(key);
       if (!value || users.length === 0 || !users.every((f) => f.startsWith("test/"))) continue;
-      const mentions = codes.get(file)!.match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g"));
-      const declarations = list.filter((e) => e.name === name).length;
-      if ((mentions?.length ?? 0) <= declarations) findings.push(`dead ${file} ${name}`);
+      if (!usedInOwnFile(codes.get(file)!, name, list.filter((e) => e.name === name).map((e) => e.span))) {
+        findings.push(`dead ${file} ${name}`);
+      }
     }
   }
   const unique = [...new Set(findings)].sort();

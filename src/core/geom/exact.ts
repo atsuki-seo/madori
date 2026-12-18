@@ -252,6 +252,39 @@ export function isSimpleRing(ring: IRing): boolean {
   return true;
 }
 
+// A polygon with holes as OGC (and shapely's is_valid) defines it: simple rings, holes inside the outer
+// ring with interiors disjoint from each other, and rings that touch only at points. A hole set that
+// splits the interior by touching at several points is not detected.
+export function isValidRegion(region: IRegion): boolean {
+  if (region.length === 0 || !region.every(isSimpleRing)) return false;
+  const [outer, ...holes] = region as [IRing, ...IRing[]];
+  for (let i = 0; i < holes.length; i++) {
+    const h = holes[i]!;
+    if (!regionWithin([h], [outer]) || shareSegment(h, outer)) return false;
+    for (const g of holes.slice(i + 1)) {
+      if (overlaps([h], [g]) || shareSegment(h, g)) return false;
+    }
+  }
+  return true;
+}
+
+function shareSegment(a: IRing, b: IRing): boolean {
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < b.length; j++) {
+      if (collinearOverlap(a[i]!, a[(i + 1) % a.length]!, b[j]!, b[(j + 1) % b.length]!)) return true;
+    }
+  }
+  return false;
+}
+
+function collinearOverlap(a: IPoint, b: IPoint, c: IPoint, d: IPoint): boolean {
+  if (orientation(a, b, c) !== 0 || orientation(a, b, d) !== 0) return false;
+  const k = a[0] !== b[0] ? 0 : 1;
+  const lo = (x: bigint, y: bigint) => (x < y ? x : y);
+  const hi = (x: bigint, y: bigint) => (x < y ? y : x);
+  return hi(lo(a[k], b[k]), lo(c[k], d[k])) < lo(hi(a[k], b[k]), hi(c[k], d[k]));
+}
+
 function segmentsTouch(a: IPoint, b: IPoint, c: IPoint, d: IPoint): boolean {
   if (orientation(a, b, c) * orientation(a, b, d) < 0 && orientation(c, d, a) * orientation(c, d, b) < 0) {
     return true;

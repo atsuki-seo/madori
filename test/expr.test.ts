@@ -100,6 +100,45 @@ describe("errors on mixed kinds (S10)", () => {
   });
 });
 
+// The reference implementation compares nested values with Python's ==, where True == 1 (plan section 8).
+describe("nested values compare kinds strictly", () => {
+  const env: Env = {
+    one: [Rational.ONE],
+    yes: [true],
+    one_again: [n("10/10")],
+    map_one: { x: Rational.ONE },
+    map_yes: { x: true },
+    nested_zero: [[Rational.ZERO]],
+    nested_no: [[false]],
+  };
+
+  it("a list or map holding 1 differs from one holding true", () => {
+    expect(shown("one == yes", env)).toBe(false);
+    expect(shown("one != yes", env)).toBe(true);
+    expect(shown("map_one == map_yes", env)).toBe(false);
+    expect(shown("nested_zero == nested_no", env)).toBe(false);
+  });
+
+  it("lists of equal numbers are equal", () => {
+    expect(shown("one == one_again", env)).toBe(true);
+  });
+});
+
+// The reference implementation accepts any Unicode digit (Python's \d); SPEC 5.3's grammar has ASCII
+// digits only (plan section 8).
+describe("digits are ASCII only", () => {
+  it.each(["١ + 1", "１ + 1", "१", "1٠", "x١"])("%s is a syntax error (EVL-01)", (src) => {
+    expect(code(src, { x: Rational.ONE })).toBe("EVL-01");
+  });
+
+  it("years_since rejects dates written with other digits (EVL-03)", () => {
+    expect(code('years_since("２０１９-12")', { as_of: "2026-12-14" })).toBe("EVL-03");
+    expect(code('years_since("2019-١٢")', { as_of: "2026-12-14" })).toBe("EVL-03");
+    expect(code('years_since("2019-12")', { as_of: "２０２６-12-14" })).toBe("EVL-03");
+    expect(shown('years_since("2019-12")', { as_of: "2026-12-14" })).toBe("7");
+  });
+});
+
 describe("short-circuit evaluation (S11)", () => {
   it("does not evaluate the right side once the result is known", () => {
     expect(shown("false and 1/0 == 1")).toBe(false);

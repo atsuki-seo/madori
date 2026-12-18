@@ -5,9 +5,11 @@ import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { Rational } from "../num/rational.ts";
+import { buildModel } from "../validate/model.ts";
 import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Source, SourceMap } from "./load.ts";
 import type { Expansion } from "./seam.ts";
+import { KEY_TEMPLATE_FIELDS } from "./walk.ts";
 
 // SPEC 5.11: each fact a condition may read, and the kinds of elements its computation uses.
 const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -29,6 +31,7 @@ const RULE_KEYS = new Set(["id", "when", "add"]);
 const ID = /^[a-z][a-z0-9_]*$/;
 const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 const TEXT_FIELDS = new Set(model.text_fields);
+const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 
 interface Rule {
   readonly id: string;
@@ -57,7 +60,11 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
 
   const applied = new Map<string, string[]>(rules.map((r) => [r.id, []]));
   const buildings = (Array.isArray(doc.buildings) ? doc.buildings : []) as readonly DataMap[];
-  const written = new Set(buildings.flatMap((b) => (b.unit_types as readonly DataMap[]).map((t) => t.id as string)));
+  // SPEC 3.2: a created type id is in the document scope, so it may not be any id written there.
+  const written = new Set(buildModel(doc).ids.entries.map((e) => e.id));
+  // Each created id and the original type and rules it is made from. SPEC 5.11 makes one type per
+  // pair, so two pairs that join to one id would share a type (the reference keys types by the pair).
+  const madeFrom = new Map<string, string>();
   const out = buildings.map((b) => {
     const types = new Map((b.unit_types as readonly DataMap[]).map((t) => [t.id as string, t]));
     const created = new Map<string, DataMap>();
@@ -73,12 +80,15 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
       for (const r of hits) applied.get(r.id)!.push(u.id as string);
       const original = u.type as string;
       const id = [original, ...hits.map((r) => r.id)].join("__");
-      if (!created.has(id)) {
-        if (written.has(id)) {
-          throw new EvalError("EVL-12", ["rules"], `unit type "${id}" is the id rules create; ids containing __ are the evaluator's`);
-        }
-        created.set(id, derivedType(types.get(original)!, id, hits, x));
+      if (written.has(id)) {
+        throw new EvalError("EVL-12", ["rules"], `"${id}" is the id of a unit type rules create; ids containing __ are the evaluator's`);
       }
+      const from = JSON.stringify([original, ...hits.map((r) => r.id)]);
+      if ((madeFrom.get(id) ?? from) !== from) {
+        throw new EvalError("EVL-12", ["rules"], `rules create unit type "${id}" from two different types and sets of rules`);
+      }
+      madeFrom.set(id, from);
+      if (!created.has(id)) created.set(id, derivedType(types.get(original)!, id, hits, x));
       split.add(original);
       return { ...u, type: id };
     });
@@ -94,6 +104,7 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
 
 function parseRules(source: Source): Rule[] {
   if (!Array.isArray(source)) throw new EvalError("EVL-12", ["rules"], "rules is a list");
+  const seen = new Set<string>();
   return source.map((r, i) => {
     const at: Path = ["rules", i];
     const keys = r instanceof Map ? [...r.keys()] : [];
@@ -107,6 +118,11 @@ function parseRules(source: Source): Rule[] {
     ) {
       throw new EvalError("EVL-12", at, "a rule is {id, when, add}, and its id starts with a lowercase letter");
     }
+    // Created type ids join rule ids with __ (SPEC 5.11), so only ids without __, each used once, give
+    // distinct sets of rules distinct ids. SPEC sets neither.
+    if (id.includes("__")) throw new EvalError("EVL-12", at, `rule id "${id}" contains __ (${NOT_IN_SPEC})`);
+    if (seen.has(id)) throw new EvalError("EVL-12", at, `rule id "${id}" is the id of an earlier rule (${NOT_IN_SPEC})`);
+    seen.add(id);
     const whenSrc = r.get("when");
     if (typeof whenSrc !== "string" || !whenSrc.startsWith("=")) {
       throw new EvalError("EVL-12", [...at, "when"], "a rule's when is an expression (starting with =)");
@@ -155,13 +171,15 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
 }
 
 // Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
-// fields, the `{...}` parts of templates, and both ends of repeat ranges. `ext` is not evaluated (5.1).
+// fields, the `{...}` parts of templates, keys only under the fields whose keys the walk expands, and
+// both ends of repeat ranges. `ext` is not evaluated (5.1).
 function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
     for (const [k, v] of node) {
       if (k === "ext") continue;
-      if (typeof k === "string") yield* templateParts(k);
+      if (typeof k === "string" && key !== undefined && KEY_TEMPLATE_FIELDS.has(key)) yield* templateParts(k);
       if (k === "repeat") yield* rangeExpressions(v);
+      else if (k === "cases") yield* casesExpressions(v, key);
       else yield* expressionsIn(v, typeof k === "string" ? k : undefined);
     }
   } else if (Array.isArray(node)) {
@@ -169,6 +187,14 @@ function* expressionsIn(node: Source, key: string | undefined): Generator<string
   } else if (typeof node === "string") {
     if (node.startsWith("=") && !(key !== undefined && TEXT_FIELDS.has(key))) yield node.slice(1);
     else yield* templateParts(node);
+  }
+}
+
+// SPEC 5.7: the chosen branch stands in place of the table, so the walk reads it under the same field.
+function* casesExpressions(list: Source, key: string | undefined): Generator<string> {
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!(c instanceof Map)) continue;
+    for (const [k, v] of c) yield* expressionsIn(v, k === "then" || k === "else" ? key : typeof k === "string" ? k : undefined);
   }
 }
 

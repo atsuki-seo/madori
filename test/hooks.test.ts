@@ -4,6 +4,7 @@ import {
   appendFileSync,
   constants,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -42,19 +43,22 @@ let base: string;
 let rootBefore: string;
 let installed: { before: Result; prepare: Result };
 
-function run(cwd: string, cmd: string, args: string[], extra: Record<string, string> = {}): Result {
+type Env = Record<string, string | undefined>;
+
+// spawnSync leaves out a variable whose value is undefined, so extra can also remove one from env.
+function run(cwd: string, cmd: string, args: string[], extra: Env = {}): Result {
   const r = spawnSync(cmd, args, { cwd, env: { ...env, ...extra }, encoding: "utf8" });
   if (r.error) throw r.error;
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
-function ok(cwd: string, cmd: string, args: string[], extra: Record<string, string> = {}): string {
+function ok(cwd: string, cmd: string, args: string[], extra: Env = {}): string {
   const r = run(cwd, cmd, args, extra);
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} exited ${r.status}\n${r.out}`);
   return r.out.trim();
 }
 
-const git = (args: string[], cwd = copy, extra: Record<string, string> = {}) => run(cwd, "git", args, extra);
+const git = (args: string[], cwd = copy, extra: Env = {}) => run(cwd, "git", args, extra);
 const gitOk = (args: string[], cwd = copy) => ok(cwd, "git", args);
 const commitWithoutHooks = (message: string, cwd = copy) =>
   gitOk(["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", message], cwd);
@@ -75,6 +79,21 @@ function linkDependencies(dir: string) {
 function restore() {
   gitOk(["reset", "-q", "--hard", base]);
   gitOk(["clean", "-fdq"]);
+}
+
+const AREA = "src/core/num/area.ts";
+const addFloat = () => appendFileSync(join(copy, AREA), "export const inexact = Math.PI;\n");
+
+function gitDirState(): string {
+  const dir = join(copy, ".git");
+  const alternates = join(dir, "objects/info/alternates");
+  return [
+    gitOk(["symbolic-ref", "HEAD"]),
+    head(),
+    readFileSync(join(dir, "config"), "utf8"),
+    ...readdirSync(join(dir, "info")).map((f) => `${f}: ${readFileSync(join(dir, "info", f), "utf8")}`),
+    existsSync(alternates) ? readFileSync(alternates, "utf8") : "no alternates",
+  ].join("\n--\n");
 }
 
 function stageNote(cwd = copy) {
@@ -113,7 +132,10 @@ beforeAll(() => {
     "-c",
     `set -o pipefail
 git -C "$1" ls-files -z --cached --others --exclude-standard |
-  while IFS= read -r -d '' f; do [ -e "$1/$f" ] || [ -L "$1/$f" ] && printf '%s\\0' "$f"; done |
+  while IFS= read -r -d '' f; do
+    case $f in node_modules | .venv) continue ;; esac
+    [ -e "$1/$f" ] || [ -L "$1/$f" ] && printf '%s\\0' "$f"
+  done |
   tar -C "$1" --null -T - -cf - | tar -C "$2" -xf -`,
     "_",
     ROOT,
@@ -186,8 +208,8 @@ describe("pre-commit", () => {
 
   it("refuses a banned token under src/core/num and names the gate", SLOW, () => {
     restore();
-    appendFileSync(join(copy, "src/core/num/area.ts"), "export const inexact = Math.PI;\n");
-    gitOk(["add", "src/core/num/area.ts"]);
+    addFloat();
+    gitOk(["add", AREA]);
     const r = git(["commit", "-m", "Use a float"]);
     expect(r.status, r.out).not.toBe(0);
     expect(r.out).toContain("FAIL G-MD-EXACT");
@@ -242,8 +264,8 @@ describe("pre-commit", () => {
   it("runs the same gates on a merge commit", SLOW, () => {
     restore();
     gitOk(["switch", "-q", "-c", "side", base]);
-    appendFileSync(join(copy, "src/core/num/area.ts"), "export const inexact = Math.PI;\n");
-    gitOk(["add", "src/core/num/area.ts"]);
+    addFloat();
+    gitOk(["add", AREA]);
     commitWithoutHooks("Use a float");
     gitOk(["switch", "-q", "-"]);
     const r = git(["merge", "--no-ff", "--no-edit", "side"]);
@@ -267,6 +289,89 @@ describe("pre-commit", () => {
     } finally {
       symlinkSync(realpathSync(join(ROOT, "node_modules")), join(copy, "node_modules"));
     }
+  });
+
+  it("checks the index git hands the hook for commit -a and commit -- <path>", SLOW, () => {
+    for (const args of [
+      ["commit", "-a", "-m", "Use a float"],
+      ["commit", "-m", "Use a float", "--", AREA],
+    ]) {
+      restore();
+      addFloat();
+      const r = git(args);
+      expect(r.status, `${args.join(" ")}\n${r.out}`).not.toBe(0);
+      expect(r.out).toContain("FAIL G-MD-EXACT");
+      expect(head()).toBe(base);
+    }
+  });
+
+  it("refuses the commit and leaves the repository unchanged when TMPDIR does not exist", SLOW, () => {
+    restore();
+    stageNote();
+    const before = gitDirState();
+    const r = git(["commit", "-m", "Add a note"], copy, { TMPDIR: join(tmp, "no-such-dir") });
+    expect(r.status, r.out).not.toBe(0);
+    expect(gitDirState()).toBe(before);
+  });
+
+  it("never writes the index file git hands it", SLOW, () => {
+    restore();
+    stageNote();
+    const index = join(tmp, "index-copy");
+    copyFileSync(join(copy, ".git", "index"), index);
+    const before = readFileSync(index);
+    const r = run(copy, ".githooks/pre-commit", [], { GIT_INDEX_FILE: index });
+    expect(r.status, r.out).toBe(0);
+    expect(readFileSync(index).equals(before)).toBe(true);
+  });
+
+  it("removes its temporary directory after a passing and a failing commit", SLOW, () => {
+    const dir = join(tmp, "tmpdir");
+    mkdirSync(dir);
+    // Node keeps the compile cache tsc asks for under TMPDIR unless told not to.
+    const extra = { TMPDIR: dir, NODE_DISABLE_COMPILE_CACHE: "1" };
+    restore();
+    stageNote();
+    const passing = git(["commit", "-m", "Add a note"], copy, extra);
+    expect(passing.status, passing.out).toBe(0);
+    expect(readdirSync(dir)).toEqual([]);
+    restore();
+    addFloat();
+    gitOk(["add", AREA]);
+    const failing = git(["commit", "-m", "Use a float"], copy, extra);
+    expect(failing.status, failing.out).not.toBe(0);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("runs the gates in a throwaway repository whose git status is clean", SLOW, () => {
+    restore();
+    const out = join(tmp, "throwaway-status");
+    writeFileSync(
+      join(copy, "scripts/gates.sh"),
+      'git status --porcelain --untracked-files=all --ignored > "$STATUS_OUT"\n',
+    );
+    gitOk(["add", "scripts/gates.sh"]);
+    const r = run(copy, ".githooks/pre-commit", [], { STATUS_OUT: out });
+    expect(r.status, r.out).toBe(0);
+    expect(readFileSync(out, "utf8")).toBe("!! .venv\n!! node_modules\n");
+  });
+
+  it("needs no identity or signing from the user's config", SLOW, () => {
+    restore();
+    stageNote();
+    const config = join(tmp, "gitconfig-signing");
+    writeFileSync(config, "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = false\n[user]\n\tuseConfigOnly = true\n");
+    const extra = {
+      GIT_CONFIG_GLOBAL: config,
+      GIT_AUTHOR_NAME: undefined,
+      GIT_AUTHOR_EMAIL: undefined,
+      GIT_COMMITTER_NAME: undefined,
+      GIT_COMMITTER_EMAIL: undefined,
+    };
+    const plain = git(["commit-tree", "-m", "probe", "HEAD^{tree}"], copy, extra);
+    expect(plain.status, plain.out).not.toBe(0);
+    const r = run(copy, ".githooks/pre-commit", [], extra);
+    expect(r.status, r.out).toBe(0);
   });
 
   it("takes less than 2 seconds on the clean tree (best of 5)", SLOW, () => {
@@ -308,17 +413,60 @@ describe("commit-msg", () => {
     expect(notComment.status, notComment.out).toBe(1);
   });
 
-  it("ignores everything below the scissors line", () => {
+  it("ignores everything below the scissors line of git commit -v", () => {
     const below = check(`Add a note\n# ${SCISSORS}\ndiff --git a/note b/note\n+${JA}\n`);
     expect(below.status, below.out).toBe(0);
+    const comments = check(`Add a note\n# ${SCISSORS}\n# Do not modify\n#\ndiff --git c/note i/note\n+${JA}\n`);
+    expect(comments.status, comments.out).toBe(0);
     const above = check(`Add a note\n${JA}\n# ${SCISSORS}\n`);
     expect(above.status, above.out).toBe(1);
+  });
+
+  it("checks the lines below a scissors line typed into the message", () => {
+    const typed = check(`Add a note\n# ${SCISSORS}\n${JA}\n`);
+    expect(typed.status, typed.out).toBe(1);
+    const fakeDiff = check(`Add a note\n# ${SCISSORS}\n${JA}\ndiff --git a/note b/note\n`);
+    expect(fakeDiff.status, fakeDiff.out).toBe(1);
+  });
+
+  it("refuses git commit -m with Japanese below a typed scissors line", SLOW, () => {
+    restore();
+    stageNote();
+    const r = git(["commit", "-m", `Add a note\n# ${SCISSORS}\n${JA}`]);
+    expect(r.status, r.out).not.toBe(0);
+    expect(r.out).toContain(JA);
+    expect(head()).toBe(base);
+  });
+
+  it("exits 2 under a locale that does not exist, for the message check and for G-MD-ENGLISH", SLOW, () => {
+    restore();
+    for (const f of ["scripts/check-commit-msg.sh", "scripts/gates.sh"]) {
+      const path = join(copy, f);
+      const text = readFileSync(path, "utf8");
+      const broken = text.replace("export LC_ALL=C.UTF-8\n", "export LC_ALL=xx_XX.UTF-8\n");
+      expect(broken, f).not.toBe(text);
+      writeFileSync(path, broken);
+    }
+    try {
+      const message = check("Add a note\n");
+      expect(message.status, message.out).toBe(2);
+      const gate = run(copy, "bash", ["scripts/gates.sh", "G-MD-ENGLISH"]);
+      expect(gate.status, gate.out).toBe(2);
+    } finally {
+      restore();
+    }
   });
 
   it("exits 2 when the search fails", () => {
     const shim = join(tmp, "grep-shim");
     mkdirSync(shim, { recursive: true });
-    writeFileSync(join(shim, "grep"), "#!/bin/sh\nexit 2\n", { mode: 0o755 });
+    const grep = ok(tmp, "bash", ["-c", "command -v grep"]);
+    // Only the search of the message fails; the locale probe before it reaches the real grep.
+    writeFileSync(
+      join(shim, "grep"),
+      `#!/bin/sh\ninput=$(cat)\ncase $input in *"Add a note"*) exit 2 ;; esac\nprintf '%s\\n' "$input" | ${grep} "$@"\n`,
+      { mode: 0o755 },
+    );
     const r = check("Add a note\n", { PATH: `${shim}:${env.PATH}` });
     expect(r.status, r.out).toBe(2);
   });

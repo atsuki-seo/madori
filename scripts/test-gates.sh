@@ -288,7 +288,18 @@ gate_case "S10 S11 G-MD-CONFORMANCE passes on the small copy" pass G-MD-CONFORMA
 area=$(cd "$COPY" && git ls-files 'conformance/fixtures/geom_area/*')
 rm "$COPY/$area"
 gate_case "S10 G-MD-CONFORMANCE fails when a tracked fixture is deleted" fail G-MD-CONFORMANCE \
-  "but git lists 13 fixtures"
+  "geom_area: checked=0 but git lists 1 fixtures"
+restore small
+# Two tracked expr fixtures, one deleted, and one untracked to_json fixture: the totals match, the kinds do not.
+expr_fixture=$(cd "$COPY" && git ls-files 'conformance/fixtures/expr/*')
+to_json_fixture=$(cd "$COPY" && git ls-files 'conformance/fixtures/to_json/*')
+extra_expr=$(cd "$COPY" && git ls-tree --name-only base conformance/fixtures/expr/ |
+  grep -vxFf <(git show base:conformance/divergences.yaml | sed -n 's|^- case: |conformance/fixtures/|p') |
+  grep -vxF "$expr_fixture" | head -n 1)
+copy_git checkout -q base -- "$extra_expr" && rm "$COPY/$expr_fixture" &&
+  cp "$COPY/$to_json_fixture" "$COPY/conformance/fixtures/to_json/untracked.json" || setup_failed "swapping fixtures"
+gate_case "S10 G-MD-CONFORMANCE fails when a deleted fixture of one kind meets an untracked one of another" fail \
+  G-MD-CONFORMANCE "to_json: checked=2 but git lists 1 fixtures"
 restore small
 copy_git rm -q "$area"
 gate_case "S11 G-MD-CONFORMANCE fails when a kind has no fixture" fail G-MD-CONFORMANCE \

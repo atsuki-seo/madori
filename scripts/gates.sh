@@ -81,18 +81,34 @@ vitest_gate() {
   vitest_report_ok "$report" "$@" && [ "$rc" -eq 0 ]
 }
 
+# Compares each kind's checked count with its tracked fixtures, so a deleted fixture of one kind cannot be
+# hidden by an untracked one of another.
 conformance_report_ok() {
-  local tracked
-  tracked=$(git ls-files -- 'conformance/fixtures/**/*.json' | wc -l) || { echo "git ls-files failed"; return 1; }
-  node --import tsx --input-type=module - "$1" "$tracked" <<'EOF'
+  node --import tsx --input-type=module - "$1" <<'EOF'
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 const { KINDS } = await import("./scripts/lib/fixtures.ts");
-const [file, tracked] = process.argv.slice(2);
-const r = JSON.parse(readFileSync(file, "utf8"));
+const r = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const keys = ["checked", "passed", "failed", "unimplemented", "divergences", "stale", "incomplete"];
 console.log(keys.map((k) => `${k}=${r[k]}`).join(" "));
+let listed;
+try {
+  listed = execFileSync("git", ["ls-files", "-z", "--", "conformance/fixtures/*/*.json"], { encoding: "utf8" });
+} catch {
+  console.log("git ls-files failed");
+  process.exit(1);
+}
+const tracked = new Map();
+for (const f of listed.split("\0").filter(Boolean)) {
+  const kind = f.split("/")[2];
+  tracked.set(kind, (tracked.get(kind) ?? 0) + 1);
+}
 const problems = [];
-if (r.checked !== Number(tracked)) problems.push(`checked=${r.checked} but git lists ${tracked} fixtures`);
+for (const kind of new Set([...KINDS, ...tracked.keys(), ...Object.keys(r.byKind ?? {})])) {
+  const checked = r.byKind?.[kind]?.checked ?? 0;
+  const want = tracked.get(kind) ?? 0;
+  if (checked !== want) problems.push(`${kind}: checked=${checked} but git lists ${want} fixtures`);
+}
 const unchecked = KINDS.filter((k) => !(r.byKind?.[k]?.checked > 0));
 if (unchecked.length > 0) problems.push(`no fixture checked for ${unchecked.join(", ")}`);
 for (const p of problems) console.log(p);

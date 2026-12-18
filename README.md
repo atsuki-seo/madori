@@ -171,7 +171,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Absolute value of a number outside `ext` in a document that is validated or built (`numberMagnitude`) | 9,007,199,254,740,992 | `SCH-01` |
 | Points that approximate one arc edge (`arcPoints`) | 1,000 | none |
 
-- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
+- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
 - The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
 - The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It does not apply to `evaluate` without rules.
 - An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.

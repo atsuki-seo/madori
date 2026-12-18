@@ -237,14 +237,20 @@ describe("elements made by inclusion (S7, S8)", () => {
     expect(rejected(doc(100)).code).toBe("EVL-06");
   });
 
-  it("stops a doubling include 22 levels deep at the limit", () => {
+  // c0 ... c21 each include the next twice. Counting each include entry and each node in order, the
+  // 100,001st element is an include entry of c20 with a node in c22, and of c21 without one.
+  const doubling = (c22: string) => {
     let comps = "";
     for (let i = 0; i < 22; i++) comps += `  c${i}:\n    include:\n      - {component: c${i + 1}, as: a}\n      - {component: c${i + 1}, as: b}\n`;
-    comps += "  c22:\n    nodes: {p: [0, 0]}\n";
-    expect(rejected(plan(comps, "              - {component: c0, as: a}\n"))).toEqual({
-      code: "EVL-06",
-      path: ["components", "c22", "nodes"],
-    });
+    return plan(`${comps}  c22: ${c22}\n`, "              - {component: c0, as: a}\n");
+  };
+
+  it("stops a doubling include 22 levels deep at the limit", () => {
+    expect(rejected(doubling("{nodes: {p: [0, 0]}}"))).toEqual({ code: "EVL-06", path: ["components", "c20", "include"] });
+  }, 20_000);
+
+  it("counts include entries, so a doubling include of empty components stops at the limit (S24)", () => {
+    expect(rejected(doubling("{}"))).toEqual({ code: "EVL-06", path: ["components", "c21", "include"] });
   }, 20_000);
 
   it("counts the elements written outside components as before: not at all", () => {

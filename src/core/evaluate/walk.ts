@@ -51,7 +51,10 @@ export class Expander implements Expansion {
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap {
     const includes = node.get("include") ?? [];
     const body = new Map([...node].filter(([k]) => k !== "include"));
-    if (stack.length > 0) for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
+    if (stack.length > 0) {
+      this.markIncluded(includes);
+      for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
+    }
     const walked = this.walkMap(body, env, path, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
     const out = walked as MutableDataMap;
@@ -66,7 +69,8 @@ export class Expander implements Expansion {
 
   // SPEC 5.6 limits the elements a document expands to, and each include makes its component's elements
   // anew. Each element counts once, where it is made: one made by repeat or when in items, as before; one
-  // written in an included body's collections in items too, or here for a node of the table form.
+  // written in an included body's collections or its include list in items too, or here for a node of
+  // the table form. Include entries count so that doubling includes of empty bodies stop too.
   private markIncluded(v: Source | undefined): void {
     if (Array.isArray(v)) this.included.add(v);
     else if (v instanceof Map && !v.has("cases")) this.included.add(v);

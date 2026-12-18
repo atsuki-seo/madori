@@ -69,7 +69,7 @@ gate_runner_selftest() {
 # Report only until the adapters exist: it fails only when the runner cannot produce a report.
 # Fixture kinds whose implementation is finished; the conformance gate fails on any failure in them.
 # Extended at each phase gate until it becomes "all" (P5-G).
-REQUIRED_KINDS="expr,to_json,render,rename,transform,validate,changes,build,geom_area,geom_offset,geom_edge_points,geom_overlap"
+REQUIRED_KINDS="all"
 
 gate_conformance_report() {
   mkdir -p .cache
@@ -88,11 +88,16 @@ gate_exact() {
   [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
 
+gate_codes() {
+  npx tsx scripts/check-codes.ts
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
   "G-MD-RUNNER-SELFTEST gate_runner_selftest"
   "G-MD-CONFORMANCE gate_conformance_report"
+  "G-MD-CODES gate_codes"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"

@@ -224,6 +224,7 @@ The repository exists only locally. Pushing at phase gates and reading CI needs 
 - **Placing unit shapes** (P4-4): a unit's space shapes are placed by transforming the nodes (mirror, rotate, translate; mirroring flips sagitta signs) and only then approximating arcs (`placedRegion` in `building.ts`). Moving grid points after approximation (`placeRegion` in `model.ts`) fixes the arc's starting endpoint before the transform, so an arc shared with a building floor can stop matching and touching shapes appear to overlap (S54). `placeRegion` is now used only to move a building onto the site (SITE-04); the builder (P5-1) must place unit shapes the `placedRegion` way. BLD-08 coverage is exact (`src/core/geom/cover.ts`): the virtual edge is split at every crossing with the unit outlines, and each piece's midpoint must lie inside a unit or on a unit edge running the same way. Closer to the spec than the reference (no fixture covers these): ROOF-02 also checks planes that failed ROOF-01; BLD-08 checks every building floor even with duplicate numbers; BLD-03 tells units apart by position; EXT-01 also counts the site's `fudosan_ids` (SPEC 10.3). Decided by the reference: ROOF-01 rejects heights for nodes not on the boundary; a roof plane with collinear boundary points is not a plane; a building without floors is placed on the site through its single unit, mirrored only; the roof is not part of the building's extent.
 - **Change documents and the validator** (P4-G): `applyChanges` now validates with the full validator, so `changes/test_eval-0006.json` (dangling `face`, EQP-01 → CHG-04) passes.
 - **Builder** (P5-1): "what lies beyond" a wall is decided by snapping the probe point to the 1/1024 mm grid and calling `locatePoint`; a point on a boundary is not inside. Other units are placed with `placedRegion`. Decided by the reference (the spec is silent): an inner outline that is not a valid polygon also gives DRV-01; a feature added without `status` blocks the same feature with a `status`; connections list each level's openings, then its virtual edges; the default ceiling height is not used for voids and outdoor spaces; `build.source` is `null` when omitted. Closer to the spec than the reference (no fixture covers these): left-behind fixtures are listed apart from features (9.7; the reference counts them as features); `common_area` is decided by the building floor's common spaces only (9.6); other units' spaces are tested with their holes. No fixture has an odd doubled area, so the half-up rounding of S56 is checked only by the TS tests. The window filter for outdoor/common spaces in 9.5 cannot affect the output (see the S95 row) and was removed.
+- **Rules** (P5-2): decided by the reference (the spec is silent): each rule is checked in the order shape (EVL-12 at `["rules", i]`), `when` starting with `=` (EVL-12), condition syntax (EVL-01), unknown facts (EVL-02), then for each `add` item its shape and `level` (EVL-12), layer separation (EVL-10 at `["rules", i]`), and EVL-13; only after all rules are checked is the document without rules built (EVL-16 at `["rules"]`); then each unit's conditions are evaluated (null → EVL-15, non-boolean → EVL-03), and each new type checks id clashes (EVL-12 at `["rules"]`) and the target level (EVL-02). Facts come from a build with the default ruleset. Closer to the spec than the reference (no fixture covers these): EVL-13 also inspects templates and repeat ranges, not text fields or `ext` (the reference regex-scans a YAML dump); new type ids are checked against every building's written type ids (document scope, 3.2); inputs the reference crashes on get EVL-12. S39 and the rules part of S89 are caught only by the TS tests, not by any fixture.
 - **Quarter-turn transforms** (P2-2): `transformVector` rotates by 90° multiples exactly (swap and negate); the reference uses `cos`/`sin`, which leaves a 6e-17 error. This can matter only on an exact 8-direction boundary (S62).
 
 ---
@@ -373,6 +374,8 @@ Claims in SPEC that affect conformance, and claims SPEC leaves open that the ref
 - **S99** The `path` of a change document's `set` can use `.`-separated nesting and array indices (chapter 7).
 - **S100** A change document's `add` creates the array if the parent has none.
 - **S101** Each of the 11 condition facts for rules (the 5.11 table) is built as the build results dictate.
+- **S102** A level that receives a rule's additions holds all three lists (`openings`, `fixtures`, `equipment`), with an empty list for kinds the rule does not add (decided by the reference).
+- **S103** `provenance.rules_applied` lists every rule, with an empty list for a rule that matches no unit (decided by the reference; `case-rules-rule_no_units_hit`).
 
 ### 4.14 What is added or changed
 
@@ -422,7 +425,7 @@ On failure, report which goal, which test, and which case failed.
 | `G-MD-TYPES` | `npx tsc --noEmit` | Exit code 0, empty output |
 | `G-MD-TEST` | `npx vitest run --reporter=json --outputFile=.cache/vitest.json && node -e 'const r=require("./.cache/vitest.json");process.exit(r.numFailedTests===0&&r.numTotalTests>0?0:1)'` | 0 failures, and the number run is not 0 |
 | `G-MD-CONFORMANCE` | `npx tsx scripts/conformance.ts --json` | In the output, `failed` is 0, `checked` equals the total number of fixture cases, `divergences` equals the number of entries in `conformance/divergences.yaml`, `stale` (exception cases that match the reference implementation) is 0, and `incomplete` (exceptions missing required fields) is 0 |
-| `G-MD-CODES` | `npx tsx scripts/check-codes.ts` | The list of codes among the 98 in `rules.yaml` that the TS implementation has never emitted on the fixtures is empty |
+| `G-MD-CODES` | `npx tsx scripts/check-codes.ts` (in `scripts/gates.sh` since P5-2) | The list of codes among the 98 in `rules.yaml` that the TS implementation has never emitted on the fixtures is empty |
 | `G-MD-EXAMPLES` | `npx tsx scripts/compare-examples.ts` (copies `spec/examples/` to a temp directory and runs the CLI there) | For every example, the TS CLI output matches `spec/examples/build/` in D14 units. 0 mismatches, and `git status --porcelain -- spec/` is empty |
 | `G-MD-FIXTURES-FRESH` | `$PY conformance/export.py && git status --porcelain -- conformance/fixtures` | Empty output |
 | `G-MD-MODEL-FRESH` | `$PY conformance/export_model.py && git status --porcelain -- src/core/generated` | Empty output |
@@ -504,12 +507,12 @@ Covered mechanically: all 98 codes, every output of every example, every input t
 | S34 | Negative | `test/evaluate.test.ts` (recorded EVL-09 cases, with library contents) | Remove the hash comparison | P3-2 |
 | S35 | Negative | `test/evaluate.test.ts` (a library component reads a document parameter → EVL-02) | Put document parameters into the environment | P3-2 |
 | S36 | Normal | `test/evaluate.rules.test.ts` (the 3 types split by rules in `mansion.src.yaml`) | Make `unit.corner` always false | P5-2 |
-| S37 | Negative | `test/evaluate.test.ts` (adding an opening conditioned on orientation → EVL-10) | Remove openings from the layer table | P5-2 |
-| S38 | Negative | `test/evaluate.test.ts` (`=unit.floor` in added content → EVL-13) | Remove the name check | P5-2 |
-| S39 | Negative | `test/evaluate.test.ts` (`unit.top_floor` in a detached house → EVL-15) | Treat null as false | P5-2 |
-| S40 | Negative | `test/evaluate.test.ts` (rules on a non-conformant document → EVL-16) | Remove validation before rules | P5-2 |
-| S41 | Time and order, data integrity | `test/evaluate.test.ts` (matches `mansion.resolved.yaml`: type ids, order, removal of original types) | Join rule ids in lexicographic order | P5-2 |
-| S42 | Normal | `test/evaluate.test.ts` (compare provenance `rules_applied`) | Do not write unit ids | P5-2 |
+| S37 | Negative | `test/evaluate.rules.test.ts` (adding an opening conditioned on orientation → EVL-10) | Remove openings from the layer table | P5-2 |
+| S38 | Negative | `test/evaluate.rules.test.ts` (`=unit.floor` in added content → EVL-13) | Remove the name check | P5-2 |
+| S39 | Negative | `test/evaluate.rules.test.ts` (`unit.top_floor` in a detached house → EVL-15) | Treat null as false | P5-2 |
+| S40 | Negative | `test/evaluate.rules.test.ts` (rules on a non-conformant document → EVL-16) | Remove validation before rules | P5-2 |
+| S41 | Time and order, data integrity | `test/evaluate.rules.test.ts` (matches `mansion.resolved.yaml`: type ids, order, removal of original types) | Join rule ids in lexicographic order | P5-2 |
+| S42 | Normal | `test/evaluate.rules.test.ts` (compare provenance `rules_applied`) | Do not write unit ids | P5-2 |
 | S43 | Normal | `test/evaluate.test.ts` (compare provenance except `evaluator`) | Write pre-override values into `params` | P3-1, P3-2 |
 | S44 | Normal | `test/evaluate.test.ts` (re-evaluate the resolved document of every example; all but provenance is identical) | Output node tables in array form | P3-1 |
 | S45 | Persistence | `G-MD-DETERMINISM` | Put the current time into the output | P5-3 |
@@ -570,6 +573,8 @@ Covered mechanically: all 98 codes, every output of every example, every input t
 | S99 | Normal | `test/changes.test.ts` (extra case: `path: spec.circuits.0.voltage`) | Interpret `path` one level only | P3-3 |
 | S100 | Normal | `test/changes.test.ts` (extra case: `add` to a level with no equipment) | Error when the array is missing | P3-3 |
 | S101 | Normal | `test/evaluate.rules.test.ts` (extra case: `mansion` with one rule for each of the 11 facts as its condition) | Shift `unit.floor` by 1 | P5-2 |
+| S102 | Normal | `test/evaluate.rules.test.ts` (`mansion.resolved.yaml` and the rule fixtures compare the added levels exactly) | Omit empty lists for kinds a rule does not add | P5-2 |
+| S103 | Normal | `test/evaluate.rules.test.ts` (`case-rules-rule_no_units_hit`) | Leave out rules that match no unit | P5-2 |
 
 Coverage check (run after P0 and in P6-3; the output must be empty and 0):
 

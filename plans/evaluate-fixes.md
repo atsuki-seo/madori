@@ -14,14 +14,14 @@
 
 ## 1. Goal and scope
 
-**Goal**: five places where evaluation disagrees with the spec. (1) A parameter that calls a date function fails with EVL-11 when `as_of` sorts after it, because the evaluation order ignores the implicit reference to `as_of`. (2) Two node-table keys that a template makes equal silently overwrite each other instead of EVL-17. (3) A component parameter or a repeat variable named like a text field (`name`, `line`) keeps `=` text unevaluated. (4) An `include` chosen through a level's `cases` is rejected with EVL-12. (5) A malformed range such as `"1...3"` is EVL-01, where the spec says EVL-06 (the reference also says EVL-01, so it becomes a divergence entry).
+**Goal**: five places where evaluation disagrees with the spec. (1) A parameter that calls a date function fails with EVL-11 when `as_of` sorts after it, because the evaluation order ignores the implicit reference to `as_of`. (2) Two node-table keys that a template makes equal silently overwrite each other instead of EVL-17. (3) A component parameter or a repeat variable named like a text field (`name`, `line`) keeps `=` text unevaluated. (4) An `include` chosen through a level's `cases` is rejected with EVL-12. (5) A malformed range such as `"1...3"` is EVL-01, where the spec says EVL-06. The reference makes each of the five mistakes too (found by the plan audit), so each fix gets a hand-written conformance case and a divergence entry (U1). The same roots also reach `heights` tables, component parameter defaults, `cases` around `include` at other places, and keys of node and height tables.
 
 ### In scope
 
 - `params.ts`: the implicit dependency of the date functions on `as_of`
 - `walk.ts`, `components.ts`: EVL-17 for keys a template makes equal; text fields decided by field, not by a variable's name; `cases` resolved before `include` at a level
 - `walk.ts` (or the range parser): range format errors are EVL-06
-- A conformance case and a divergence entry for (5), with its test
+- A conformance case and a divergence entry for each fix where the reference differs, each with a test that reads its fixture
 - Version 0.1.3
 
 ### Out of scope (with reasons)
@@ -75,15 +75,19 @@ Reproductions from the campaign's review (`trials/2026-12-18-spec/` in the campa
 - **S1** A parameter that calls `years_since` (or any date function) evaluates whatever its name's order relative to `as_of`; `age` and `zage` give the same value.
 - **S2** Without `as_of`, such a parameter is still EVL-11.
 - **S3** A cycle through the implicit `as_of` dependency (`as_of: =years_since(...)` style) is EVL-04.
+- **S16** A component parameter's default that reads another parameter of the same component (including `as_of` through a date function) uses that parameter whatever the declaration order; a cycle is EVL-04.
+- **S17** `as_of` follows ordinary scoping (SPEC 5.6, the inner name wins): a repeat variable or a component parameter named `as_of` changes the date functions' reference date, and a library component without its own `as_of` gets EVL-11 from a date function even when the document has one (5.10). Kept as today, pinned by tests.
 
 ### 4.2 Node ids
 
 - **S4** Two node-table keys equal after template expansion (`p1` and `p{k}` with `k: 1`) are EVL-17 at the table.
-- **S5** The same holds for keys from a `repeat` over the node table, from the array form of nodes, and from component inclusion (each already EVL-17 or newly so); distinct keys still evaluate.
+- **S18** The same holds for a `heights` table (a space's ceiling, a roof face): equal keys after expansion are EVL-17, since its keys are node ids.
+- **S5** Keys from a `repeat` over the node table, from the array form of nodes, and from component inclusion stay EVL-17 when equal (already so at the start; regression tests); distinct keys still evaluate.
 
 ### 4.3 Text fields
 
-- **S6** A component parameter named after a text field (`name`, `line`, …) whose value is `=2*m` evaluates to the number.
+- **S6** A component parameter named after a text field (`name`, `line`, …) whose value or default is `=2*m` evaluates to the number.
+- **S19** A node id or a `heights` key named after a text field (`nodes: {line: [=2*m, 0]}`, `heights: {name: =m}`) is not a field: its expressions evaluate.
 - **S7** A repeat variable named after a text field likewise evaluates.
 - **S8** A real text field keeps `=…` as text, inside components and repeats too.
 - **S9** The rules check (`rules.ts`) agrees with the walk on S6–S8 (a rule's added content uses the same rule).
@@ -92,12 +96,13 @@ Reproductions from the campaign's review (`trials/2026-12-18-spec/` in the campa
 
 - **S10** `include` inside the branch a level's `cases` chooses is applied as if written in the level; the result equals the plain document's.
 - **S11** `include` in a branch that is not chosen has no effect, even if it names a missing component.
+- **S20** `cases` is resolved first wherever it stands (SPEC 6.2): around a building floor, as the whole value of `levels:` or `floors:`, inside another `cases`, as the value of `include:`, and as an `include` entry; the chosen side's `include` is applied. A `repeat` written in a chosen branch stays EVL-12.
 
 ### 4.5 Ranges
 
-- **S12** `"1...3"`, `"1.."`, `"..3"`, `"1..(2"` are EVL-06 at the `repeat` entry.
-- **S13** `"1..n"` with `n` undefined is still EVL-02; `"1..2.5"` is still EVL-06 as today.
-- **S14** `conformance/divergences.yaml` has one entry for the new case `evaluate/case-evaluate-repeat_range_three_dots`, its test reads that fixture, and `G-MD-CONFORMANCE` reports 26 divergences.
+- **S12** Both ends are parsed before either is evaluated; `"1...3"`, `"1.."`, `"..3"`, `"1..(2"`, `"=1..3"`, `"1..2..3"`, and `"n..(2"` are EVL-06 at the `repeat` entry.
+- **S13** Errors after parsing keep their codes: `"1..n"` with `n` undefined EVL-02, `"1..1/0"` EVL-03, `"1..years_since(\"2020-01\")"` without `as_of` EVL-11, `"1..min()"` EVL-01, `"1..2.5"` EVL-06. The rules check's copy of the range pattern (`rules.ts:32`, `:205`) agrees.
+- **S14** Each fix where the reference differs has a hand-written case (`claims` from `plans/ts-conformant-impl.md`), its regenerated fixture, one `conformance/divergences.yaml` entry, and a test that reads the fixture; `G-MD-CONFORMANCE` reports 25 plus the number of new entries.
 
 ### 4.6 Version
 
@@ -122,11 +127,11 @@ Prerequisite goals: every gate in `bash scripts/gates.sh` (`G-MD-FIXTURES-FRESH`
 
 | ID | Command | Pass condition |
 | --- | --- | --- |
-| `G-EF-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 16 `PASS G-MD-*` lines; 26 divergences |
+| `G-EF-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 16 `PASS G-MD-*` lines; 25 divergences plus the new entries of S14 |
 | `G-EF-PR` | the pull request's run | both jobs succeed |
 | `G-EF-MAIN` | the push run of `main` after the merge | one run, success |
 | `G-EF-SPEC` | `git diff --exit-code 47a8ddc -- spec` | no diff |
-| `G-EF-FIXTURES` | `git diff --stat 47a8ddc -- conformance/fixtures` | exactly one file added (the new case), no file changed |
+| `G-EF-FIXTURES` | `git diff --stat --diff-filter=M 47a8ddc -- conformance/fixtures` | empty: fixtures are only added (one per new case), none changed |
 
 ### 5.2 Tests
 
@@ -145,10 +150,10 @@ Expected values are written by hand from SPEC.
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
 | S1 | normal | `evaluate.test.ts` `age` and `zage` | drop the implicit dependency | P1-1 |
-| S2 | boundary | `evaluate.test.ts` without `as_of` | add `as_of` to every parameter | P1-1 |
+| S2 | boundary | `evaluate.test.ts` without `as_of` | use a default date when `as_of` is missing | P1-1 |
 | S3 | boundary | `evaluate.test.ts` a cycle through `as_of` | skip the implicit edge in the cycle check | P1-1 |
 | S4 | normal | `evaluate.test.ts` `p1` and `p{k}` | let the later key overwrite | P1-1 |
-| S5 | real path | `evaluate.test.ts`, `evaluate.components.test.ts` repeat, array form, inclusion | check only literal keys | P1-1 |
+| S5 | real path | `evaluate.test.ts`, `evaluate.components.test.ts` repeat, array form, inclusion (regression; EVL-17 already at the start) | — | P1-1 |
 | S6 | normal | `evaluate.components.test.ts` parameter `name` | decide text by key name | P1-1 |
 | S7 | normal | `evaluate.test.ts` repeat variable `line` | decide text by key name | P1-1 |
 | S8 | effects not wanted | `evaluate.components.test.ts` a text field in a component | evaluate every `=` | P1-1 |
@@ -156,8 +161,13 @@ Expected values are written by hand from SPEC.
 | S10 | normal | `evaluate.test.ts` `level_cases` equals `level_plain` | reject `include` under `cases` | P1-1 |
 | S11 | boundary | `evaluate.test.ts` a missing component in the branch not chosen | expand every branch | P1-1 |
 | S12 | boundary | `evaluate.test.ts` four malformed ranges | keep EVL-01 | P1-1 |
-| S13 | boundary | `evaluate.test.ts` unknown name, non-integer end | map every end error to EVL-06 | P1-1 |
+| S13 | boundary | `evaluate.test.ts` the five codes after parsing | map every error except EVL-02 to EVL-06 | P1-1 |
 | S14 | data | `test/divergences.test.ts`, `G-MD-CONFORMANCE` | drop the entry | P1-1 |
+| S16 | normal | `evaluate.components.test.ts` defaults in both orders, a cycle | evaluate defaults in written order | P1-1 |
+| S17 | normal | `evaluate.test.ts`, `evaluate.components.test.ts` `as_of` as a repeat variable, a component parameter, inside a library | look the date up in the document's parameters only | P1-1 |
+| S18 | normal | `evaluate.test.ts` `heights` with equal keys | check only `nodes` | P1-1 |
+| S19 | boundary | `evaluate.test.ts` node id `line`, heights key `name` | exclude only variables | P1-1 |
+| S20 | real path | `evaluate.test.ts` the five `cases` placements | resolve `cases` one level deep inside level lists only | P1-1 |
 | S15 | document | `test/readme.test.ts` | bump only `package.json` | P1-1 |
 
 Coverage check (empty output and 0):
@@ -168,7 +178,10 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/evaluate-fixes.md | grep -oE '\*\*S[0
 sed -n '/^## 8\./,/^## 9\./p' plans/evaluate-fixes.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the reference makes all five mistakes (S14 for each), `heights` (S18), component defaults (S16), `as_of` scoping (S17, kept as today), `cases` around `include` elsewhere (S20), keys of node and height tables (S19), defaults named like text fields (S6), the parse-then-evaluate order of ranges (S12, S13), and the breakages of S2 and S5 were taken. Alternatives recorded for the maintainer:
+
+- D3 could read a range end that does not parse as an expression error (EVL-01), which matches the reference; this plan takes SPEC 5.6's "the range's form" (EVL-06).
+- D5 keeps `as_of` scoped like any name; the alternative reads only the document's parameter `as_of` (SPEC 5.3 says "the parameter as_of"), which would let a library see the document's date against 5.10's isolation.
 
 ---
 
@@ -212,4 +225,4 @@ None. Every claim is decided by a command.
 
 ## 10. Risks
 
-- **R1. The fixture export changes other fixtures**: `G-EF-FIXTURES` requires exactly one new file; any other change means the export is not deterministic or the reference moved, and stops the task.
+- **R1. The fixture export changes other fixtures**: `G-EF-FIXTURES` allows only added files; any other change means the export is not deterministic or the reference moved, and stops the task.

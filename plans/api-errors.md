@@ -260,6 +260,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — pull request #3, run `50392802658` on `2d7a03d` (success, both jobs)
 - Changed outputs: none of the fixtures or examples; new rejections only for inputs past the limits of D4
+- End: every goal passes on `main` after the merge: 16 gates, 2,369 tests; 25 divergences; version 0.1.1. `src/core/build/issues.ts` and `src/core/build/ruleset.ts` still convert rationals with `Number(num)/Number(den)` (candidate C14 unifies the conversion with `nearestDouble` in `src/core/validate/schema.ts`)
 
 ---
 

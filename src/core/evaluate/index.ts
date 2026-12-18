@@ -1,0 +1,67 @@
+import { toJson } from "../expr/eval.ts";
+import { type Env, EvalError, kindOf } from "../expr/value.ts";
+import pkg from "../../../package.json" with { type: "json" };
+import { buildComponentTable } from "./components.ts";
+import { type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
+import { loadImports, sha256Hex } from "./imports.ts";
+import { parseSource, parseSourceText, type ReadFile, type Source } from "./load.ts";
+import { evalParams } from "./params.ts";
+import { applyRules } from "./rules.ts";
+import { Expander } from "./walk.ts";
+
+export const EVALUATOR = { name: "madori-ts-evaluator", version: pkg.version } as const;
+
+const TOP_LEVEL = new Set(["madori", "listing", "site", "buildings", "params", "components", "imports", "rules", "provenance"]);
+const NOT_EXPANDED = new Set(["params", "components", "imports", "rules", "provenance"]);
+
+export interface EvaluateOptions {
+  readonly readFile: ReadFile;
+  // Raw `--param name=value` values; each is read as YAML (S98).
+  readonly params?: Readonly<Record<string, string>>;
+}
+
+export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap {
+  const raw = opts.readFile(entryPath);
+  if (raw === undefined) throw new Error(`cannot read ${entryPath}`);
+  const doc = parseSource(raw, []);
+  if (!(doc instanceof Map)) throw new EvalError("EVL-12", [], "the document is not a table");
+  for (const k of doc.keys()) {
+    if (typeof k !== "string" || !TOP_LEVEL.has(k)) {
+      throw new EvalError("EVL-12", [String(k)], `"${String(k)}" is not allowed at the top of the document`);
+    }
+  }
+
+  const overrides = new Map<string, Source>();
+  for (const [k, v] of Object.entries(opts.params ?? {})) overrides.set(k, parseSourceText(v, ["params", k]));
+  const params = evalParams(doc.get("params"), overrides);
+  const libraries = loadImports(doc.get("imports"), entryPath, opts.readFile);
+  const expander = new Expander(params, buildComponentTable(doc.get("components"), libraries));
+
+  const body = new Map([...doc].filter(([k]) => !NOT_EXPANDED.has(k as string)));
+  const expanded = expander.walk(body, params, [], undefined) as DataMap;
+  const { doc: out, applied } = applyRules(expanded, doc.get("rules"), expander);
+
+  const provenance: MutableDataMap = {
+    evaluator: { ...EVALUATOR },
+    source_sha256: sha256Hex(raw),
+    params: paramsRecord(params),
+  };
+  if (libraries.length > 0) provenance.imports = Object.fromEntries(libraries.map((l) => [l.alias, l.sha256]));
+  if (applied !== undefined) {
+    const record: MutableDataMap = {};
+    for (const [id, units] of applied) put(record, id, [...units]);
+    provenance.rules_applied = record;
+  }
+  const result: MutableDataMap = { ...out };
+  put(result, "provenance", provenance);
+  return result;
+}
+
+function paramsRecord(params: Env): DataMap {
+  const out: MutableDataMap = {};
+  for (const [k, v] of Object.entries(params)) {
+    const kind = kindOf(v);
+    put(out, k, kind === "list" || kind === "map" ? valueToData(v) : toJson(v, ["params", k]));
+  }
+  return out;
+}

@@ -14,7 +14,7 @@ Together they report all 98 rule codes in `spec/definitions/rules.yaml`.
 `spec/` is the madori 1.0 spec bundle, extracted from `madori-spec-1.0.zip` and imported unchanged in commit `b6ef7b1`.
 It is written in Japanese.
 The bundle names no author and no license.
-This repository has no license file either.
+The MIT license in `LICENSE` covers the rest of this repository, not `spec/`.
 
 - `spec/SPEC.md` is the spec document. It is normative. SPEC 2.2 says that where the spec document and the reference implementation disagree, the spec document governs.
 - `spec/tools/*.py` is the Python reference implementation. This repository uses it only to generate the expected outputs in `conformance/fixtures/`. The TypeScript code is written from the spec document. It follows the Python only on details that the spec document leaves open.

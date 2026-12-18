@@ -306,11 +306,12 @@ document instead of the reference. Each entry needs `case` (the fixture path rel
 `test`; a `float-last-unit` entry needs only `case`. A listed case that still differs passes. A listed
 case that matches, or that does not exist, is `stale`; an entry missing a field is `incomplete`.
 
-`npx tsx scripts/conformance.ts [--json] [--require <kind,...>|all]` prints `checked`, `passed`,
+`npx tsx scripts/conformance.ts [--json] [--require]` prints `checked`, `passed`,
 `failed` (mismatches, adapter exceptions, and `unimplemented`), `unimplemented`, `divergences` (entries
 in the file), `diverged` (cases those entries accepted), `floatLastUnit`, `stale`, `incomplete`,
 `byKind`, and `failures` (the first 50, stale and incomplete entries first). With `--require` it exits 1
-when a listed kind has a failed, stale, or incomplete case; without it, it exits 0. It exits 2 when it
-cannot run (a fixture or `divergences.yaml` that does not parse, an adapter without a default export).
+when any case of any kind is failed, stale, or incomplete; without it, it exits 0. It exits 2 when it
+cannot run (a fixture or `divergences.yaml` that does not parse, an adapter without a default export)
+or when `--require` is given a value.
 `--fixtures`, `--adapters`, and `--divergences` replace the default paths.
 `scripts/test-conformance-runner.sh` checks the runner itself on a copy of a few fixtures.

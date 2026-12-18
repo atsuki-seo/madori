@@ -158,11 +158,11 @@ The TypeScript tests never run Python. They compare against these files.
 Compare the TypeScript implementation with every fixture:
 
 ```sh
-npm run conformance -- --json --require all
+npm run conformance -- --json --require
 ```
 
 The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
-With `--require all`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
+With `--require`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
 
 Run the unit tests, or every goal of the plan in `plans/ts-conformant-impl.md`:
 
@@ -210,7 +210,7 @@ Each entry has these fields, and all of them are required:
 The comparison accepts a listed case only while the case still differs from the fixture.
 A listed case that matches the fixture, or that does not exist, is reported as `stale`.
 An entry with a missing field is reported as `incomplete`.
-Both fail `--require all`, so the file cannot keep old exceptions.
+Both fail `--require`, so the file cannot keep old exceptions.
 
 Differences in the last unit of a double-precision value need no entry.
 SPEC 3.6 allows them when the exact value lies next to a rounding boundary.

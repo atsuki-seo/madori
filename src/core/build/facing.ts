@@ -29,9 +29,9 @@ export function windows(levels: readonly LevelModel[]): Window[] {
       if (o.kind !== "window") continue;
       const edge = o.edge as string;
       const width = o.width_mm as bigint;
+      // Every space next to the window gets an entry; only kitchen and habitable spaces are ever looked
+      // up, so a window facing only outdoor or common areas never counts (SPEC 9.5, S95).
       for (const sid of plane.neighbors(edge)) {
-        const group = plane.spaces.get(sid)!.group;
-        if (group === "outdoor" || group === "common") continue;
         const at = Number(o.offset_mm as bigint) + Number(width) / 2;
         const [, normal] = plane.outward(edge, sid, at)!;
         out.push({ id: o.id as string, space: sid, widthMm: width, heightMm: field(o, "height_mm") as bigint | undefined, normal });

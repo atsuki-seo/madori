@@ -754,6 +754,7 @@ Write only these four kinds of entries. Facts learned during implementation go d
   - P2-G — push `d476194`, CI run `50188195383` (success). Divergences: 8
   - P3-G — push `15d3372`, CI run `50193449544` (success). Divergences: 19 entries from 5 causes
   - P4-G — push `e06d1ad`, CI run `50198343375` (success). Divergences: 20 entries from 5 causes
+  - P5-G — push `12ca5e7`, CI run `50203896124` (success). Fixtures 1388/1388, rule codes 98/98, examples 9/9. Divergences: 20 entries from 5 causes
 - Changed outputs: none (`spec/` is not changed)
 - End: (written in P6-4)
 

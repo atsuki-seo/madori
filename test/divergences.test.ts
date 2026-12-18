@@ -41,10 +41,26 @@ describe("divergences.yaml", () => {
     const tests = collectedTests(files);
     // An entry may leave out outer describe blocks (the geom entries name the `it` alone), so it matches
     // a test whose full name ends with the entry's names.
+    // `vitest list` reports `it.each` tests by their template ("rejects %s with EVL-12") with quotes
+    // escaped, so a listed name with placeholders matches any expansion of them (the expanded argument
+    // itself is not checked). An entry may leave out
+    // outer describe blocks (the geom entries name the `it` alone), so it may match any trailing part of
+    // a listed name.
+    const pattern = (listed: string) =>
+      new RegExp(
+        `^${listed
+          .replaceAll('\\"', '"')
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/%[sdifjo#]/g, ".+")}$`,
+      );
     const exists = (name: string) => {
       const file = name.split(" > ")[0]!;
       const inner = name.slice(file.length + " > ".length);
-      return tests.some((t) => t.startsWith(`${file} > `) && (t === name || t.endsWith(` > ${inner}`)));
+      return tests.some((t) => {
+        if (!t.startsWith(`${file} > `)) return false;
+        const parts = t.slice(file.length + " > ".length).split(" > ");
+        return parts.some((_, k) => pattern(parts.slice(k).join(" > ")).test(inner));
+      });
     };
     expect(named.filter((e) => e.test === undefined || !exists(e.test)).map((e) => `${e.case}: ${e.test}`)).toEqual([]);
   });

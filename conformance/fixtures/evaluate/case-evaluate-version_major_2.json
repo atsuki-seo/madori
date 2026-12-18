@@ -3,7 +3,7 @@
  "origin": "case:evaluate.yaml",
  "title": "madori \"2.0\", a major version the reader does not know (SPEC 11)",
  "claims": [
-  "S1"
+  "S105"
  ],
  "input": {
   "entry": "case.src.yaml",

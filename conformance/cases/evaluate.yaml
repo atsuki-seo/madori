@@ -528,7 +528,7 @@ cases:
           site: {b: =1/0, a: =zz}
           buildings: [{id: =1 +}]
   - name: yaml_anchor_alias
-    claims: [S1]
+    claims: [S104]
     title: an anchor and its alias (SPEC 3.1 documents use none)
     evaluate:
       files:
@@ -536,7 +536,7 @@ cases:
           madori: "1.0"
           site: {a: &x {v: 1}, b: *x}
   - name: yaml_core_tag
-    claims: [S1]
+    claims: [S104]
     title: a core schema tag !!str (SPEC 3.1 documents use none)
     evaluate:
       files:
@@ -544,7 +544,7 @@ cases:
           madori: "1.0"
           site: {a: !!str 1}
   - name: version_major_2
-    claims: [S1]
+    claims: [S105]
     title: madori "2.0", a major version the reader does not know (SPEC 11)
     evaluate:
       files:

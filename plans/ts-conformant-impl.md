@@ -377,6 +377,8 @@ Claims in SPEC that affect conformance, and claims SPEC leaves open that the ref
 - **S101** Each of the 11 condition facts for rules (the 5.11 table) is built as the build results dictate.
 - **S102** A level that receives a rule's additions holds all three lists (`openings`, `fixtures`, `equipment`), with an empty list for kinds the rule does not add (decided by the reference).
 - **S103** `provenance.rules_applied` lists every rule, with an empty list for a rule that matches no unit (decided by the reference; `case-rules-rule_no_units_hit`).
+- **S104** A source document, library, change document, or `--param` value that uses a YAML anchor, alias, or tag (standard tags such as `!!str` included) is rejected with EVL-12 at the path of the file being read (3.1; the reference expands aliases and applies tags, see `divergences.yaml`).
+- **S105** A document whose `madori` major version (before the first `.`) is not `1` is rejected with EVL-12 at `["madori"]`; minor versions `1.x` are read, and a missing or non-string `madori` is left to the validator (SCH-01) (11; the reference accepts any version). Libraries still require `madori_library: "1.0"` exactly (EVL-09), as the reference does.
 
 ### 4.14 What is added or changed
 
@@ -577,6 +579,8 @@ Covered mechanically: all 98 codes, every output of every example, every input t
 | S101 | Normal | `test/evaluate.rules.test.ts` (extra case: `mansion` with one rule for each of the 11 facts as its condition) | Shift `unit.floor` by 1 | P5-2 |
 | S102 | Normal | `test/evaluate.rules.test.ts` (`mansion.resolved.yaml` and the rule fixtures compare the added levels exactly) | Omit empty lists for kinds a rule does not add | P5-2 |
 | S103 | Normal | `test/evaluate.rules.test.ts` (`case-rules-rule_no_units_hit`) | Leave out rules that match no unit | P5-2 |
+| S104 | Negative | `test/evaluate.test.ts` ("no anchors, aliases, or tags (SPEC 3.1)"; `case-evaluate-yaml_anchor_alias`, `case-evaluate-yaml_core_tag`) | Accept anchors, aliases, and tags | P6-3 |
+| S105 | Negative | `test/evaluate.test.ts` ("the document version (SPEC 11)"; `case-evaluate-version_major_2`) | Ignore the version | P6-3 |
 
 Coverage check (run after P0 and in P6-3; the output must be empty and 0):
 
@@ -587,6 +591,10 @@ sed -n '/^## 10\./,/^## 11\./p' plans/ts-conformant-impl.md | grep '^- ' | grep 
 ```
 
 An independent audit (subagent, 2026-12-18) raised 20 findings, all incorporated. Where they went: pinning the base of the spec-unchanged goal and covering untracked files (G-MD-SPEC-UNCHANGED); running the CLI in a temp directory (§5.2, S78); EDG-02 and EQP-02 warnings (S52, S79, S80); YAML 1.1 vs 1.2 differences (D13, S1, §8); entry points to record and per-entry-point minimums (D6, S76); units of comparison (D14); `build.source` and `provenance.evaluator` (D14, S71); ruleset values (S81); the builder rejecting non-conformant documents (S82); claims from SPEC 5.6, 5.10, and 3.2 (S25, S26, S83–S85); details decided by the reference implementation (S13, S86–S92); rows that did not fail when broken (the breaking methods and cases for S44, S65, S13); the 11 rule facts (S101); build boundaries (S62, S93–S97); running in a browser (G-MD-LAYER, `test/layer.test.ts`, D15); fixture contamination (D6); stale exceptions (D9, G-MD-CONFORMANCE); the machine-checkable parts of §10 (double precision in D9, G-MD-README); inconsistencies between lists (§4.14, D12); the `--param` and change document paths (S98–S100).
+
+Not incorporated: none.
+
+The post-implementation audit (P6-3, subagent, 2026-12-18) raised 18 findings; 10 of the 12 mutations it tried survived every test. All 18 were handled: tests that now kill each surviving mutation for the rule facts (S101, new fixture `case-rules-facts_across_buildings`), the empty lists (S102, `case-rules-add_to_bare_level`), EVL-13 in repeat ranges and document-scope type ids (two new divergences), component inputs the reference crashes on, the P4-3/P4-1/P4-4/P5-1/P3-3 details recorded in §3.4, inputs left unmodified (`test/immutability.test.ts`), the `test` names in `divergences.yaml` (`test/divergences.test.ts`), the §8 expression rows, the CLI's own choices, and the browser-run core on the library, rule, and change paths (`test/layer.test.ts`); a new goal `G-MD-PYYAML` checks that PyYAML reads the TS output back as the same data; `surd.ts` and `cover.ts` joined G-MD-EXACT; S95 was restated so that it can fail; YAML anchors, aliases, and tags and unknown major versions are now rejected (S104, S105); and the endless huge-range repeat is recorded as R6 instead of changing the behavior the spec defines. §10 was re-examined: both items still need a person (the audit's point that the `test` names must exist is now `test/divergences.test.ts`; `vitest list` reports `it.each` tests by their template, so for those the template is checked but not the expanded argument).
 
 Not incorporated: none.
 

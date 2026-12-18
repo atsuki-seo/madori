@@ -3,7 +3,7 @@
  "origin": "case:evaluate.yaml",
  "title": "a core schema tag !!str (SPEC 3.1 documents use none)",
  "claims": [
-  "S1"
+  "S104"
  ],
  "input": {
   "entry": "case.src.yaml",

@@ -526,8 +526,8 @@ describe("render fixtures (S17, S18)", () => {
   it.each(files)("%s", (file) => check("render", file, renderAdapter));
 });
 
-// Fixtures whose document uses components, libraries, or rules wait for P3-2 and P5-2: the evaluator
-// stops at the stub with NotImplementedError naming the feature, and the document must use it.
+// Fixtures whose document uses rules wait for P5-2: the evaluator stops at the rules stub with
+// NotImplementedError, and the document must use rules.
 describe("evaluate fixtures (S92)", () => {
   const files = fixtureFiles("evaluate");
   it("exist", () => expect(files.length).toBeGreaterThan(0));
@@ -539,6 +539,7 @@ describe("evaluate fixtures (S92)", () => {
       const fixture = JSON.parse(readFileSync(join("conformance/fixtures/evaluate", file), "utf8")) as {
         input: { entry: string; files: Record<string, string> };
       };
+      expect(err.feature).toBe("rules");
       expect(fixture.input.files[fixture.input.entry]).toMatch(new RegExp(`(^|[\\s{,])${err.feature}:`, "m"));
     }
   });

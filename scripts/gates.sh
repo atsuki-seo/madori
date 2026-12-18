@@ -134,7 +134,7 @@ gate_layer() {
 }
 
 gate_exact() {
-  local paths=(src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/surd.ts src/core/geom/cover.ts)
+  local paths=(src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/box.ts src/core/geom/surd.ts src/core/geom/cover.ts)
   expect_files "${paths[@]}" || return 1
   expect_no_match git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- "${paths[@]}"
 }

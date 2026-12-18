@@ -1,5 +1,6 @@
 import type { DataMap } from "../evaluate/data.ts";
 import { type Point, toGrid } from "../geom/arc.ts";
+import { boxIndex, boxOf, type PointQuery } from "../geom/box.ts";
 import { type IRegion, locatePoint } from "../geom/exact.ts";
 import { roundHalfUp } from "../geom/float.ts";
 import { transformPoint } from "../geom/transform.ts";
@@ -33,14 +34,19 @@ export type CornerOutput =
   | { readonly value: boolean; readonly source: "derived"; readonly exposures: readonly Exposure[] }
   | { readonly value: boolean | null; readonly source: "input" };
 
+interface UnitRegion {
+  readonly unit: number;
+  readonly region: IRegion;
+}
+
 export interface Surroundings {
-  readonly units: ReadonlyMap<bigint, readonly { readonly unit: number; readonly region: IRegion }[]>;
-  readonly common: ReadonlyMap<bigint, readonly IRegion[]>;
+  readonly units: ReadonlyMap<bigint, PointQuery<UnitRegion>>;
+  readonly common: ReadonlyMap<bigint, PointQuery<IRegion>>;
 }
 
 export function surroundings(b: BuildingModel): Surroundings {
   const floors = b.floors ?? [];
-  const units = new Map<bigint, { unit: number; region: IRegion }[]>();
+  const units = new Map<bigint, UnitRegion[]>();
   b.units.forEach((u, unit) => {
     const pl = placementOf(u)!;
     const t = unitTypeOf(b, u)!;
@@ -55,14 +61,15 @@ export function surroundings(b: BuildingModel): Surroundings {
   // SPEC 9.6 names the common area of the building floor; the reference implementation tests every space
   // of the floor, and only the outer ring of other units' spaces. Both differences need an outdoor space
   // on a building floor or a point in a hole, which no fixture has.
-  const common = new Map<bigint, IRegion[]>();
+  const common = new Map<bigint, PointQuery<IRegion>>();
   for (const f of floors) {
     const regions = [...f.plane.spaces.values()]
       .filter((s) => s.group === "common")
       .map((s) => f.plane.shape(s.id)!.region);
-    common.set(f.number, regions);
+    common.set(f.number, boxIndex(regions, boxOf));
   }
-  return { units, common };
+  const indexed = new Map([...units].map(([n, on]) => [n, boxIndex(on, (x) => boxOf(x.region))] as const));
+  return { units: indexed, common };
 }
 
 export interface ExteriorFrame {
@@ -82,8 +89,9 @@ function beyondValue(frame: ExteriorFrame, number: bigint, mid: Point, normal: P
     transformPoint([mid[0] + normal[0] * STEP_OUT_MM, mid[1] + normal[1] * STEP_OUT_MM], pl.mirror, pl.rotation, pl.origin),
   );
   const inside = (r: IRegion) => locatePoint(q, r) === "inside";
-  if ((s.units.get(number) ?? []).some((x) => x.unit !== frame.unitIndex && inside(x.region))) return "other_unit";
-  if ((s.common.get(number) ?? []).some(inside)) return "common_area";
+  const at = <T>(m: ReadonlyMap<bigint, PointQuery<T>>) => m.get(number)?.(q[0], q[1], 1n) ?? [];
+  if (at(s.units).some((x) => x.unit !== frame.unitIndex && inside(x.region))) return "other_unit";
+  if (at(s.common).some(inside)) return "common_area";
   return "outdoor";
 }
 

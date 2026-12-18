@@ -17,6 +17,7 @@ import {
   type RingVertex,
 } from "../src/core/geom/arc.ts";
 import { ringSignedArea, spaceAreaMm2 } from "../src/core/geom/area.ts";
+import { type Box, boxesMeet, boxIndex, boxOf } from "../src/core/geom/box.ts";
 import {
   type IRing,
   isSimpleRing,
@@ -177,6 +178,35 @@ describe("exact overlap and containment (S54)", () => {
     ]);
     expect(isSimpleRing(selfTouching)).toBe(false);
     expect(isSimpleRing(ring([[0, 0], [10, 0], [20, 0]]))).toBe(false);
+  });
+});
+
+describe("box index", () => {
+  it("finds exactly the boxes that hold a point, including on their sides", () => {
+    let seed = 7;
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return BigInt(seed % n);
+    };
+    const boxes: Box[] = Array.from({ length: 300 }, () => {
+      const [x, y] = [rand(1000), rand(1000)];
+      return { minX: x, minY: y, maxX: x + rand(80), maxY: y + rand(80) };
+    });
+    const query = boxIndex(boxes, (b) => b);
+    for (let k = 0; k < 500; k++) {
+      const [x, y, w] = [rand(2200), rand(2200), 1n + rand(2)];
+      const expected = boxes.filter((b) => b.minX * w <= x && x <= b.maxX * w && b.minY * w <= y && y <= b.maxY * w);
+      expect(new Set(query(x, y, w))).toEqual(new Set(expected));
+    }
+  });
+
+  it("tells interiors that meet from boxes that only touch", () => {
+    const a: Box = { minX: 0n, minY: 0n, maxX: 10n, maxY: 10n };
+    const touching: Box = { minX: 10n, minY: 0n, maxX: 20n, maxY: 10n };
+    expect(boxesMeet(a, touching, true)).toBe(false);
+    expect(boxesMeet(a, touching, false)).toBe(true);
+    expect(boxesMeet(a, { ...touching, minX: 9n }, true)).toBe(true);
+    expect(boxOf([])).toBeUndefined();
   });
 });
 

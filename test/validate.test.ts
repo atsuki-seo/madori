@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import validateAdapter from "../scripts/adapters/validate.ts";
+import validateAdapter, { toData } from "../scripts/adapters/validate.ts";
 import type { Value, ValueObject } from "../scripts/lib/fixtures.ts";
-import type { DataMap } from "../src/core/evaluate/data.ts";
+import type { Data, DataMap } from "../src/core/evaluate/data.ts";
+import { validate } from "../src/core/index.ts";
 import rules from "../src/core/generated/rules.json" with { type: "json" };
 import { GRID, gridRing, type Point } from "../src/core/geom/arc.ts";
 import { overlaps } from "../src/core/geom/exact.ts";
@@ -178,6 +179,60 @@ describe("plane model (SPEC 4.2)", () => {
     expect(p.sides("ab").left).toBe("two");
     expect(p.sideConflicts).toContainEqual({ edge: "ab", side: "left", first: "one", second: "two" });
   });
+});
+
+// A fixture's document as the validator receives it (integers are bigint), free to modify.
+type Obj = { [key: string]: Data };
+
+const doc = (name: string): Obj => toData((loadValidateFixture(`${name}.json`).input as ValueObject).doc!) as Obj;
+const refCodes = (d: Obj) => validate(d).items.filter((i) => i.code.startsWith("REF-")).map((i) => i.code);
+
+describe("the kind of a reference (REF-01, REF-02, SPEC 3.2)", () => {
+  const withDoorEdge = (edge: string) => {
+    const d = doc("example-minimal_1k");
+    const level = (((d.buildings as Obj[])[0]!.unit_types as Obj[])[0]!.levels as Obj[])[0]!;
+    (level.openings as Obj[]).find((o) => o.id === "door_room")!.edge = edge;
+    return d;
+  };
+
+  it("reports an opening on the id of a space of the same unit type as REF-02", () => {
+    expect(refCodes(withDoorEdge("kitchen"))).toEqual(["REF-02"]);
+  });
+
+  it("reports an opening on an id that names nothing as REF-01", () => {
+    expect(refCodes(withDoorEdge("nowhere"))).toEqual(["REF-01"]);
+  });
+});
+
+describe("placement.floor in a building with floors (REF-01, SPEC 3.2, 4.6)", () => {
+  // example-apartment plus a copy of its building with every document-scope id renamed, so the second
+  // building's floor bf9 exists in the document.
+  const twoBuildings = () => {
+    const d = doc("example-apartment");
+    const rename: Record<string, string> = { bldg: "bldg9", bf2: "bf9", type_1k: "type_9", u201: "u901", u202: "u902", u203: "u903" };
+    const renamed = (v: Data): Data => {
+      if (typeof v === "string") return rename[v] ?? v;
+      if (Array.isArray(v)) return v.map(renamed);
+      if (v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renamed(x)]));
+      }
+      return v;
+    };
+    const copy = renamed((doc("example-apartment").buildings as Obj[])[0]!) as Obj;
+    for (const u of copy.units as Obj[]) delete u.external_ids;
+    (d.buildings as Obj[]).push(copy);
+    return d;
+  };
+  const placeOn = (d: Obj, floor: string) => {
+    (((d.buildings as Obj[])[0]!.units as Obj[])[0]!.placement as Obj).floor = floor;
+    return d;
+  };
+
+  it("accepts each unit on a floor of its own building", () => expect(refCodes(twoBuildings())).toEqual([]));
+
+  it("reports a floor that does not exist", () => expect(refCodes(placeOn(twoBuildings(), "bf0"))).toEqual(["REF-01"]));
+
+  it("reports a floor of another building", () => expect(refCodes(placeOn(twoBuildings(), "bf9"))).toEqual(["REF-01"]));
 });
 
 describe("levels and placement (SPEC 4.6)", () => {

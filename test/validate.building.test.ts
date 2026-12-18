@@ -93,6 +93,24 @@ describe("units on building floors (BLD-03, BLD-08, SPEC 4.6, 8.2)", () => {
     (at(d, "buildings", 0).units as Obj[]).splice(2, 1);
     expect(codes(d)).toEqual(["BLD-08"]);
   });
+
+  it("checks every building floor when two share a number", () => {
+    // Without u203, the virtual edges of bf2 are not covered; a second floor bf2b numbered 2 repeats bf2.
+    const d = apartment();
+    (at(d, "buildings", 0).units as Obj[]).splice(2, 1);
+    (at(d, "buildings", 0).floors as Obj[]).push({ ...structuredClone(bf2(d)), id: "bf2b" });
+    const floors = validate(d)
+      .items.filter((i) => i.code === "BLD-08")
+      .map((i) => i.message.split(" ")[0]);
+    expect([...new Set(floors)].sort()).toEqual(["bldg/bf2", "bldg/bf2b"]);
+  });
+
+  it("tells units apart by position, not by id", () => {
+    // u202 takes the id u201 and moves 1 mm west, onto u201.
+    const d = apartment();
+    Object.assign(unit(d, 1), { id: "u201", placement: { ...(unit(d, 1).placement as Obj), origin: pt(7279, 0) } });
+    expect(codes(d)).toContain("BLD-03");
+  });
 });
 
 describe("open sides covered exactly (BLD-08)", () => {

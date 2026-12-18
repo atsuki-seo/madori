@@ -146,7 +146,7 @@ export function evalExpr(src: string, env: Env, path: Path): Value {
   return ev(parseExpr(src, path), env, path);
 }
 
-export type JsonScalar = boolean | string | bigint | Rational;
+type JsonScalar = boolean | string | bigint | Rational;
 
 // SPEC 5.3: integers become bigint; other finite decimals stay Rational (write them with decimalString).
 export function toJson(v: Value, path: Path): JsonScalar {

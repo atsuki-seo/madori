@@ -8,7 +8,7 @@ import type { BuildIssue } from "./issues.ts";
 import { DEFAULT_RULESET, parseRuleset, type Ruleset } from "./ruleset.ts";
 import { deriveUnit, type UnitOutput } from "./unit.ts";
 
-export const GENERATOR = { name: "madori-ts", version: pkg.version } as const;
+const GENERATOR = { name: "madori-ts", version: pkg.version } as const;
 
 export type BuildOutput = {
   build: {

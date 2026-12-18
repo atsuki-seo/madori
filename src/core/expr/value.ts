@@ -20,7 +20,7 @@ export class EvalError extends Error {
   }
 }
 
-export type Kind = "number" | "string" | "boolean" | "null" | "list" | "map";
+type Kind = "number" | "string" | "boolean" | "null" | "list" | "map";
 
 export function kindOf(v: Value): Kind {
   if (v === null) return "null";

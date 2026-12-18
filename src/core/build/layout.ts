@@ -3,9 +3,9 @@ import { type BuildIssue, drv } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 import type { SpaceOutput } from "./spaces.ts";
 
-export type KitchenType = "R" | "K" | "DK" | "LDK";
+type KitchenType = "R" | "K" | "DK" | "LDK";
 
-export interface KitchenOutput {
+interface KitchenOutput {
   readonly type: KitchenType;
   readonly declared: Exclude<KitchenType, "R">;
   readonly spaces: readonly string[];

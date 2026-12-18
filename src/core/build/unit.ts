@@ -19,7 +19,7 @@ import { idsOfKinds, type LayoutOutput, layout } from "./layout.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 import { levelSpaces, type SpaceOutput } from "./spaces.ts";
 
-export interface LevelArea {
+interface LevelArea {
   readonly level: string;
   readonly kind: "storey" | "mezzanine";
   readonly floor_number: number | null;
@@ -27,7 +27,7 @@ export interface LevelArea {
   readonly area_mm2: number;
 }
 
-export interface AreaOutput {
+interface AreaOutput {
   readonly basis: "wall_center";
   readonly floor_area_mm2: number;
   readonly floor_area_m2: number;
@@ -38,12 +38,12 @@ export interface AreaOutput {
   readonly by_level: readonly LevelArea[];
 }
 
-export interface FloorsOutput {
+interface FloorsOutput {
   readonly storeys: readonly { readonly level: string; readonly number: number }[];
   readonly top_floor: boolean | null;
 }
 
-export interface Connection {
+interface Connection {
   readonly via: string;
   readonly kind: string;
   readonly between: readonly [string, string];

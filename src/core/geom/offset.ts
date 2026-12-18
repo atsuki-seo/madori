@@ -155,7 +155,7 @@ export function offsetRingArea(
 // (a railing, or a wall without thickness_mm).
 export type InteriorEdge = readonly [vertex: RingVertex, thickness: number | undefined];
 
-export type NetInteriorArea =
+type NetInteriorArea =
   | { ok: true; mm2: number; outlines: Point[][] }
   | { ok: false; ring: number; edge: number };
 

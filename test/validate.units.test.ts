@@ -104,7 +104,7 @@ describe("ceiling heights along an edge (SPEC 4.4, 8.2)", () => {
 
 describe("containment without tolerance (SPEC 8.2)", () => {
   it("reports FIX-01 for a footprint 0.5 mm outside its space", () => {
-    const fixture = byName("case-validate-fixture_out_by_half");
+    const fixture = fixtures.find((f) => f.id === "validate/case-validate-fixture_out_by_half.json")!;
     expect(divergent).toContain(fixture.id);
     expect(codeDifference(fixture, keep)).toEqual({ missing: [], extra: ["error FIX-01"] });
   });

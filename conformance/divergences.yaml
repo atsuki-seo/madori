@@ -121,3 +121,9 @@
   reference: "counts the 200,000 combinations of the repeat before evaluating when: EVL-06 at the repeat"
   ts: "evaluates when for the first combination before 100,000 elements are expanded; when reads the undefined name j: EVL-02 at the when"
   test: "test/evaluate.test.ts > the expansion limit (S26) > evaluates when before the count passes the limit"
+- case: evaluate/case-components-at_one_coordinate.json
+  type: spec-governs
+  spec: "5.9, 2.2"
+  reference: "crashes with an uncaught IndexError on include at: [0] (it checks only that the items are integers, then reads at[1])"
+  ts: "at is not a point of two integer coordinates: EVL-03 at the include entry"
+  test: "test/evaluate.components.test.ts > the at: [0] divergence (S88, plan section 8) > is EVL-03 at the include entry where the reference crashes"

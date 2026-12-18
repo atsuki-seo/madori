@@ -49,7 +49,7 @@
 
 ### D4. What pre-commit looks at [Decided]
 
-- **Decision:** the index. The hook writes the index into a temporary tree (`git checkout-index -a --prefix=<tmp>/`), links `node_modules` and `.venv` into it, and runs that tree's `scripts/gates.sh <IDs>` with `GIT_WORK_TREE=<tmp>`, so the gates see exactly what the commit holds. (2026-12-19, decided on the recommendation, revised after the plan audit.)
+- **Decision:** the index. The hook builds a throwaway repository in a temporary directory whose objects come from this one through `alternates`, loads the index into it (`git ls-files --stage` into `update-index --index-info`), points its `HEAD` at a commit of that tree (`commit-tree`), checks it out, links `node_modules` and `.venv` into it, and runs that tree's `scripts/gates.sh <IDs>`, so the gates see exactly what the commit holds and `git status` there is clean for staged content. It first unsets git's local environment (`git rev-parse --local-env-vars`) so the caller's index is never written. (The first form, `GIT_WORK_TREE=<tmp>` with this repository's `HEAD`, made `git status` report every staged change and failed S22; found in P1-1.) (2026-12-19, decided on the recommendation, revised after the plan audit.)
 - Recommendation: the plan audit showed that checking the working tree lets a staged `Math.` through when the working tree was put back, and refuses a correctly regenerated, staged `src/core/generated` file. Writing the index out takes 32–54 ms (measured by the audit), so the six gates stay near 0.5–0.7 s.
 - Alternative (the first draft): the working tree; rejected for the two cases above.
 

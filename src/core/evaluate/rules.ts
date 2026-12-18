@@ -30,6 +30,7 @@ const RULE_KEYS = new Set(["id", "when", "add"]);
 const ID = /^[a-z][a-z0-9_]*$/;
 const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 const TEXT_FIELDS = new Set(model.text_fields);
+const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 
 interface Rule {
   readonly id: string;
@@ -109,10 +110,10 @@ function parseRules(source: Source): Rule[] {
     ) {
       throw new EvalError("EVL-12", at, "a rule is {id, when, add}, and its id starts with a lowercase letter");
     }
-    // SPEC 3.2, 5.11: created type ids join rule ids with __, so only ids without __, each used once,
-    // give distinct sets of rules distinct ids.
-    if (id.includes("__")) throw new EvalError("EVL-12", [...at, "id"], `rule id "${id}" contains __, which joins rule ids in created type ids`);
-    if (seen.has(id)) throw new EvalError("EVL-12", [...at, "id"], `rule id "${id}" is already the id of an earlier rule`);
+    // Created type ids join rule ids with __ (SPEC 5.11), so only ids without __, each used once, give
+    // distinct sets of rules distinct ids. SPEC sets neither.
+    if (id.includes("__")) throw new EvalError("EVL-12", at, `rule id "${id}" contains __ (${NOT_IN_SPEC})`);
+    if (seen.has(id)) throw new EvalError("EVL-12", at, `rule id "${id}" is the id of an earlier rule (${NOT_IN_SPEC})`);
     seen.add(id);
     const whenSrc = r.get("when");
     if (typeof whenSrc !== "string" || !whenSrc.startsWith("=")) {

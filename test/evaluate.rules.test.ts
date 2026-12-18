@@ -362,7 +362,7 @@ describe("keys in added content (rules-fixes S1-S3)", () => {
 describe("rule ids that would clash (rules-fixes S4-S6)", () => {
   it("rejects a rule id containing __ (EVL-12, S4)", () => {
     const rules = [light("a__b", "=unit.mirror"), light("a", "=not unit.mirror"), light("b", "=not unit.mirror")].join("\n");
-    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path: ["rules", 0, "id"] });
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path: ["rules", 0] });
   });
 
   it("rejects it before any rule applies (EVL-12, S4)", () => {
@@ -371,12 +371,12 @@ describe("rule ids that would clash (rules-fixes S4-S6)", () => {
       `  - {id: top, when: '=unit.top_floor', add: [{level: f1, equipment: []}]}`,
       `  - {id: a__b, when: '=true', add: [{level: f1, equipment: []}]}`,
     ].join("\n");
-    expect(fail(HOUSE, house(rules))).toEqual({ code: "EVL-12", path: ["rules", 1, "id"] });
+    expect(fail(HOUSE, house(rules))).toEqual({ code: "EVL-12", path: ["rules", 1] });
   });
 
   it.each([
-    ["two rules r", ["r", "r"], ["rules", 1, "id"]],
-    ["r again after s", ["r", "s", "r"], ["rules", 2, "id"]],
+    ["two rules r", ["r", "r"], ["rules", 1]],
+    ["r again after s", ["r", "s", "r"], ["rules", 2]],
   ])("rejects a repeated rule id at the later rule (EVL-12, S5): %s", (_name, ids, path) => {
     const rules = ids.map((id, i) => light(id, "=unit.mirror").replace(`l_${id}`, `l_${i}`)).join("\n");
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path });

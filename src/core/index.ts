@@ -4,7 +4,7 @@ import { type EvaluateOptions, evaluateFile } from "./evaluate/index.ts";
 import type { ReadFile } from "./evaluate/load.ts";
 import { EvalError } from "./expr/value.ts";
 import type { Issue } from "./validate/issue.ts";
-import { schemaIssues } from "./validate/schema.ts";
+import { validate } from "./validate/index.ts";
 
 export type { Data, DataMap } from "./evaluate/data.ts";
 export type { EvaluateOptions } from "./evaluate/index.ts";
@@ -32,7 +32,7 @@ export function evaluate(entryPath: string, opts: EvaluateOptions): EvalResult {
 
 export function applyChanges(changesPath: string, opts: { readFile: ReadFile }): EvalResult {
   try {
-    return { ok: true, doc: applyChangesFile(changesPath, opts.readFile, schemaIssues) };
+    return { ok: true, doc: applyChangesFile(changesPath, opts.readFile, (doc) => validate(doc).items) };
   } catch (err) {
     if (err instanceof EvalError) return { ok: false, error: err };
     throw err;

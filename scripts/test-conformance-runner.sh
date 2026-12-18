@@ -6,6 +6,11 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 cd "$ROOT"
 
+setup_failed() {
+  echo "FAIL setup: $1"
+  exit 1
+}
+
 # Reference crashes are left out: no adapter can match them.
 node - "$ROOT/conformance/fixtures" "$TMP/oracle" <<'EOF'
 const fs = require("fs"), path = require("path");
@@ -20,22 +25,26 @@ for (const kind of ["expr", "to_json", "render", "evaluate", "changes", "validat
     fs.mkdirSync(path.join(dst, kind), { recursive: true });
     fs.copyFileSync(path.join(src, kind, file), path.join(dst, kind, file));
   }
+  if (picked.size === 0) throw new Error(`no ${kind} fixture to copy`);
 }
 // One case whose reference result differs from a run with correctly rounded trigonometry.
 const kind = "geom_edge_points";
 const file = fs.readdirSync(path.join(src, kind)).sort()
   .find((f) => JSON.parse(fs.readFileSync(path.join(src, kind, f), "utf8")).float_check?.correctly_rounded?.length);
+if (file === undefined) throw new Error(`no ${kind} fixture with float_check.correctly_rounded`);
 fs.mkdirSync(path.join(dst, kind), { recursive: true });
 fs.copyFileSync(path.join(src, kind, file), path.join(dst, kind, file));
 EOF
-cp -r "$TMP/oracle" "$TMP/fixtures"
-mkdir -p "$TMP/adapters" "$TMP/no-adapters"
+[ $? -eq 0 ] || setup_failed "copying the fixtures"
+cp -r "$TMP/oracle" "$TMP/fixtures" && mkdir -p "$TMP/adapters" "$TMP/no-adapters" || setup_failed "the temp directories"
 # Without this, tsx loads the adapters as CommonJS and gets a second copy of fixtures.ts, whose Num class
 # differs from the runner's.
-printf '{"type": "module"}\n' > "$TMP/adapters/package.json"
+printf '{"type": "module"}\n' > "$TMP/adapters/package.json" || setup_failed "package.json"
 EXPR_OK=$(cd "$TMP/fixtures" && node -e '
 const fs = require("fs");
-console.log("expr/" + fs.readdirSync("expr").find((f) => "ok" in JSON.parse(fs.readFileSync("expr/" + f)).expect));')
+const file = fs.readdirSync("expr").find((f) => "ok" in JSON.parse(fs.readFileSync("expr/" + f)).expect);
+if (file === undefined) throw new Error("no expr fixture with an ok result");
+console.log("expr/" + file);') || setup_failed "picking an expr case"
 
 # The fake adapter answers from the pristine copy, and changes what the comparison must ignore
 # (messages, issue order and repetition, build.generator, provenance.evaluator, key order).
@@ -98,14 +107,15 @@ export function fake(kind: string): (input: Value) => unknown {
   };
 }
 EOF
+[ $? -eq 0 ] || setup_failed "the fake adapter"
 for dir in "$TMP"/oracle/*/; do
   kind=$(basename "$dir")
-  printf 'import { fake } from "./_fake.ts";\nexport default fake("%s");\n' "$kind" > "$TMP/adapters/$kind.ts"
+  printf 'import { fake } from "./_fake.ts";\nexport default fake("%s");\n' "$kind" > "$TMP/adapters/$kind.ts" ||
+    setup_failed "the $kind adapter"
 done
 
 CASES=$(find "$TMP/fixtures" -name '*.json' | wc -l)
-mkdir -p "$TMP/expr-only"
-cp -r "$TMP/oracle/expr" "$TMP/expr-only/expr"
+mkdir -p "$TMP/expr-only" && cp -r "$TMP/oracle/expr" "$TMP/expr-only/expr" || setup_failed "the expr-only fixtures"
 EXPR_CASES=$(find "$TMP/expr-only" -name '*.json' | wc -l)
 failures=0
 

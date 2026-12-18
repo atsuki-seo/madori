@@ -61,7 +61,7 @@
 
 ### D6. `concurrency` and `timeout-minutes` [Decided]
 
-- **Decision:** `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }` (a newer push to a pull request cancels the older run; runs on `main` always finish); `timeout-minutes: 20` per job (about eight times today's 2.5 min); `permissions: { contents: read }`. (2026-12-19, decided on the recommendation.)
+- **Decision:** `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }` (a newer push to a pull request cancels the older run; on `main` a running run finishes, though a run still waiting in the group is replaced by a newer one, as GitHub's concurrency does); `timeout-minutes: 20` per job (about eight times today's 2.5 min); `permissions: { contents: read }`. (2026-12-19, decided on the recommendation.)
 
 ---
 
@@ -87,19 +87,24 @@
 - **S5** `node-version` is `24.22.3` and `python-version` is `3.14.10` in every job that sets them, and `runs-on` is `ubuntu-24.04`.
 - **S6** Actions are referenced by tag (`@v<major>`), not by branch.
 - **S7** The Python install runs `pip install -r conformance/requirements.txt` without a condition, so a missing file fails the job; pip's cache is keyed on that file.
+- **S15** The workflow has exactly the jobs `fixtures` and `gates`; each sets up Python, and each that runs `scripts/gates.sh` sets up Node.
+- **S16** The `run` strings match exactly, and no job or step has `if`, `continue-on-error`, `needs`, or its own `permissions`; `on` matches exactly (no `paths`, `paths-ignore`, `branches-ignore`, or `types`).
+- **S19** `process.version` and `.venv/bin/python3 --version` equal the pins of S5 (checked by `test/ci.test.ts`, so CI checks the real versions and a local upgrade is noticed); the `fixtures` job prints both versions.
 - **S8** Job `fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`, and job `gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`.
 
 ### 4.2 Gates
 
 - **S9** `bash scripts/gates.sh --except <ID>...` runs every gate except the named ones, in the usual order; an unknown or repeated ID exits 2 before running anything, and `--except` combined with gate IDs is a usage error (exit 2).
 - **S10** `G-MD-README` no longer exists; `bash scripts/gates.sh` runs 16 gates.
-- **S11** One `bash scripts/gates.sh` run runs `scripts/conformance.ts` once (from `G-MD-CONFORMANCE`), and runs `test/readme.test.ts` once (from `G-MD-TEST`).
+- **S18** `--except` with no ID, or one that leaves no gate, exits 2 without running anything; `--except` may only come first.
+- **S11** One `bash scripts/gates.sh` run compares the repository's fixtures once (`G-MD-CONFORMANCE`; the self-tests run the runner on their own small sets), and runs `test/readme.test.ts` once (from `G-MD-TEST`); no other test calls `scripts/conformance.ts`.
+- **S17** `package.json`'s `scripts.conformance` is `tsx scripts/conformance.ts`, so the README line that is no longer run stays the command `G-MD-CONFORMANCE` runs.
 - **S12** `test/readme.test.ts` still fails when README lacks the conformance line (`npm run conformance -- --json --require`).
 - **S13** `scripts/test-gates.sh` passes with the new gate list, and a `describe.skip` in `test/readme.test.ts` still makes `G-MD-TEST` fail.
 
 ### 4.3 Docs
 
-- **S14** README names no `G-MD-README` and says that CI runs on `main` and pull requests in two jobs.
+- **S14** No tracked file outside `plans/` names `G-MD-README` (`git grep -n G-MD-README -- ':!plans'` exits 1); README describes `--except` and says that CI runs on `main` and pull requests in two jobs.
 
 ### 4.4 What is added or changed
 
@@ -122,8 +127,8 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `058322a`.
 | ID | Command | Pass condition |
 | --- | --- | --- |
 | `G-CI-ALL` | `bash scripts/gates.sh` | exit 0, last line `All gates passed.`, 16 `PASS G-MD-*` lines, no `G-MD-README` |
-| `G-CI-PR` | the pull request's run: `gh run list --branch ci-tidy --event pull_request --json databaseId,conclusion,headSha` for the head SHA, then `gh run watch <id> --exit-status` | both jobs succeed; no `push` run exists for that SHA (`gh run list --commit <sha> --event push` is empty) |
-| `G-CI-MAIN` | after the merge, `gh run list --commit "$(git rev-parse main)" --workflow ci.yml` | exactly one run, event `push`, success |
+| `G-CI-PR` | the pull request's run: `gh run list --branch ci-tidy --event pull_request --json databaseId,conclusion,headSha` for the head SHA, `gh run watch <id> --exit-status`, `gh run view <id> --json jobs`, `gh run view <id> --log` | jobs are exactly `fixtures` and `gates`, both `success`; the `gates` log has 15 `PASS G-MD-` lines without `G-MD-FIXTURES-FRESH`; the `fixtures` log has `PASS G-MD-FIXTURES-FRESH`, `All gates passed.`, `v24.22.3`, and `Python 3.14.10`; no `push` run exists for that SHA |
+| `G-CI-MAIN` | after the merge, wait until `gh run list --commit "$(git rev-parse main)" --workflow ci.yml` lists a run, then `gh run watch <id> --exit-status` | exactly one run, event `push`, success |
 | `G-CI-NO-SRC` | `git diff --exit-code 058322a -- src spec conformance` | no diff |
 
 ### 5.2 Tests
@@ -147,16 +152,20 @@ A failing test is not loosened; the cause is investigated.
 | S3 | normal | `ci.test.ts` | drop `permissions` | P1-1 |
 | S4 | normal | `ci.test.ts` | cancel on `main` too | P1-1 |
 | S5 | normal | `ci.test.ts` per job | `node-version: 24` | P1-1 |
-| S5 | real path | the CI log of `G-CI-PR` shows `node: v24.22.3` and `CPython (3.14.10)` | — (read in P1-G) | P1-G |
 | S6 | normal | `ci.test.ts` | `@main` | P1-1 |
 | S7 | boundary | `ci.test.ts` (no `if [ -f`; `cache-dependency-path`) | put the condition back | P1-1 |
 | S8 | normal | `ci.test.ts` | omit `--except` | P1-1 |
 | S9 | boundary | `test-gates.sh`: `--except` of one gate, of an unknown ID, of a repeated ID, mixed with IDs | ignore `--except` | P1-1 |
 | S10 | normal | `G-CI-ALL`; `test-gates.sh` gate list | keep `G-MD-README` | P1-1 |
 | S11 | cost | `test/readme.test.ts` checks the `NOT_RUN` entry and its reason | run the line | P1-1 |
-| S12 | document | `test/readme.test.ts` | remove the README line | P1-1 |
+| S12 | document | `test/readme.test.ts` (every `NOT_RUN` pattern must match a README line) | remove the README line | P1-1 |
 | S13 | real path | `test-gates.sh` case with `describe.skip` in `test/readme.test.ts` against `G-MD-TEST` | drop the case | P1-1 |
-| S14 | document | `test/readme.test.ts` | leave `G-MD-README` in README | P1-1 |
+| S14 | document | `test/readme.test.ts` (README text and the `git grep`) | put `(G-MD-README)` back into a describe name | P1-1 |
+| S15 | boundary | `ci.test.ts` | rename `fixtures` to `fixture`; drop a setup-python step | P1-1 |
+| S16 | real path | `ci.test.ts` | add `if: github.event_name == 'push'`; add `\|\| true`; add `paths-ignore` | P1-1 |
+| S17 | document | `test/readme.test.ts` | change `scripts.conformance` | P1-1 |
+| S18 | boundary | `test-gates.sh` (`CT-` labels) | print `All gates passed.` for an empty selection | P1-1 |
+| S19 | real path | `ci.test.ts` in the `gates` job; the `fixtures` job's printed versions, read in `G-CI-PR` | create the venv with `/usr/bin/python3` | P1-1 |
 
 Coverage check (empty output and 0):
 
@@ -166,7 +175,12 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/ci-tidy.md | grep -oE '\*\*S[0-9]+\*\
 sed -n '/^## 8\./,/^## 9\./p' plans/ci-tidy.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (21; it ran alongside P1-1, whose agent got them mid-task): taken as S15–S19, the wider S11 and S14, the `CT-` labels in `scripts/test-gates.sh` (so this plan's items do not mix with `plans/gate-hardening.md`'s S numbers that its S35 list checks), the cheaper self-test cases, `G-CI-PR`'s job and log checks, the wait in `G-CI-MAIN`, and the wording of D6. Facts recorded instead of tested:
+
+- `main` has no branch protection and no rulesets (`gh api …/branches/main/protection` is 404), so no required check depends on the job names; a pull request merged on GitHub is not stopped by CI either. D1 merges locally.
+- A pull request with conflicts gets no `pull_request` run, and branch pushes get none after this plan (R2).
+- In CI, `G-MD-FIXTURES-FRESH` now runs in a clean checkout instead of after the other gates in the same tree.
+- The local Node and Python are system packages (`/usr/bin/python3`, nodejs 24.22.3) that a system upgrade moves; S19 makes that a failing test instead of a silent drift.
 
 ---
 

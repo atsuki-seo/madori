@@ -286,6 +286,9 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `36ff1b1` on `main`; `bash scripts/gates.sh` passes with 15 gates
+- Phase gates:
+  - P1-G — push `5752f75` (after merging `main` at `1f12843`, which added `src/core/geom/box.ts` to EXACT's paths), CI run `50336542874` (success); 16 gates, 2018 tests, 73 self-test cases
+- Changed outputs: none (`src/`, `spec/`, and the fixtures are unchanged)
 
 ---
 

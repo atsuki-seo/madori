@@ -358,3 +358,63 @@ describe("keys in added content (rules-fixes S1-S3)", () => {
     expect(lastAdded(light("f", "=unit.corner", `, spec: {${field}: {'n{top}': 1}}`)).spec).toEqual({ [field]: { n10: 1n } });
   });
 });
+
+describe("rule ids that would clash (rules-fixes S4-S6)", () => {
+  it("rejects a rule id containing __ (EVL-12, S4)", () => {
+    const rules = [light("a__b", "=unit.mirror"), light("a", "=not unit.mirror"), light("b", "=not unit.mirror")].join("\n");
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path: ["rules", 0, "id"] });
+  });
+
+  it("rejects it before any rule applies (EVL-12, S4)", () => {
+    // Applied, the first rule would fail with EVL-15 in a detached house.
+    const rules = [
+      `  - {id: top, when: '=unit.top_floor', add: [{level: f1, equipment: []}]}`,
+      `  - {id: a__b, when: '=true', add: [{level: f1, equipment: []}]}`,
+    ].join("\n");
+    expect(fail(HOUSE, house(rules))).toEqual({ code: "EVL-12", path: ["rules", 1, "id"] });
+  });
+
+  it.each([
+    ["two rules r", ["r", "r"], ["rules", 1, "id"]],
+    ["r again after s", ["r", "s", "r"], ["rules", 2, "id"]],
+  ])("rejects a repeated rule id at the later rule (EVL-12, S5): %s", (_name, ids, path) => {
+    const rules = ids.map((id, i) => light(id, "=unit.mirror").replace(`l_${id}`, `l_${i}`)).join("\n");
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path });
+  });
+
+  // Rule i matches the unit at index s of `units` exactly when bit i of s is set, so the units carry
+  // every subset of the rules, the empty one included.
+  const units = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `2${String(n).padStart(2, "0")}`), ...[1, 2, 3, 4, 5, 6].map((n) => `30${n}`)];
+  const subsets = (ids: readonly string[]) => {
+    const n = 2 ** ids.length;
+    const when = (i: number) =>
+      units
+        .slice(0, n)
+        .filter((_, s) => (s >> i) & 1)
+        .map((u) => `unit.room_number == "${u}"`)
+        .join(" or ");
+    const rules = ids.map((id, i) => light(id, `=${when(i)}`).replace(`l_${id}`, `l_${i}`)).join("\n");
+    return { r: run(MANSION, mansion(rules)), n };
+  };
+
+  it("gives every subset of rules a, b, c, ab its own type id, joined as SPEC 5.11 says (S6)", () => {
+    const ids = ["a", "b", "c", "ab"];
+    const { r, n } = subsets(ids);
+    if (!r.ok) throw new Error(`${r.error.code} at ${JSON.stringify(r.error.path)}`);
+    const types = unitTypes(r.doc);
+    const got = units.slice(0, n).map((u) => types[`u${u}`]);
+    const subsetIds = (s: number) => ids.filter((_, i) => (s >> i) & 1);
+    expect(got).toEqual(units.slice(0, n).map((_, s) => ["type_1k", ...subsetIds(s)].join("__")));
+    expect(new Set(got).size).toBe(n);
+  });
+
+  it.each([
+    ["a, b, a__b", ["a", "b", "a__b"]],
+    ["r, r", ["r", "r"]],
+  ])("never lets two subsets of %s share a type id: it rejects the rules instead (S6)", (_name, ids) => {
+    const { r, n } = subsets(ids);
+    const distinct = (doc: DataMap) => new Set(units.slice(0, n).map((u) => unitTypes(doc)[`u${u}`])).size === n;
+    const outcome = r.ok ? (distinct(r.doc) ? "distinct ids" : "a shared id") : r.error.code;
+    expect(["distinct ids", "EVL-12"]).toContain(outcome);
+  });
+});

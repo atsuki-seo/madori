@@ -95,6 +95,7 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
 
 function parseRules(source: Source): Rule[] {
   if (!Array.isArray(source)) throw new EvalError("EVL-12", ["rules"], "rules is a list");
+  const seen = new Set<string>();
   return source.map((r, i) => {
     const at: Path = ["rules", i];
     const keys = r instanceof Map ? [...r.keys()] : [];
@@ -108,6 +109,11 @@ function parseRules(source: Source): Rule[] {
     ) {
       throw new EvalError("EVL-12", at, "a rule is {id, when, add}, and its id starts with a lowercase letter");
     }
+    // SPEC 3.2, 5.11: created type ids join rule ids with __, so only ids without __, each used once,
+    // give distinct sets of rules distinct ids.
+    if (id.includes("__")) throw new EvalError("EVL-12", [...at, "id"], `rule id "${id}" contains __, which joins rule ids in created type ids`);
+    if (seen.has(id)) throw new EvalError("EVL-12", [...at, "id"], `rule id "${id}" is already the id of an earlier rule`);
+    seen.add(id);
     const whenSrc = r.get("when");
     if (typeof whenSrc !== "string" || !whenSrc.startsWith("=")) {
       throw new EvalError("EVL-12", [...at, "when"], "a rule's when is an expression (starting with =)");

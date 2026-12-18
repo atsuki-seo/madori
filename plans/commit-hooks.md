@@ -86,6 +86,12 @@
 - **S13** A banned token that is staged but removed from the working tree is refused; one that is only in the working tree, unstaged, does not stop the commit.
 - **S22** A commit that stages a correctly regenerated `src/core/generated` file passes `G-MD-MODEL-FRESH`.
 - **S15** `.githooks/pre-merge-commit` runs the same gates on a merge commit.
+- **S28** `git commit -a` and `git commit -- <path>` are checked on the index git hands the hook (`GIT_INDEX_FILE`), so a banned token in such a commit is refused.
+- **S29** When the throwaway repository cannot be made (for example `TMPDIR` does not exist), the hook refuses the commit and leaves this repository's `HEAD`, config, `.git/info`, and objects unchanged.
+- **S30** The hook never writes the caller's index file.
+- **S31** The hook removes its temporary directory, whether the gates pass or fail.
+- **S32** `git status --porcelain` in the throwaway repository is empty before the gates run (`node_modules` and `.venv` are excluded there).
+- **S33** The throwaway commit needs no identity or signing from the user's config (`commit.gpgsign=true` with a failing `gpg.program` does not stop the hook).
 - **S21** The hooks and `scripts/gates.sh` run with `LC_ALL=C.UTF-8`, so `G-MD-ENGLISH` finds Japanese under `LC_ALL=C` too.
 - **S24** The hooks run npm offline (`npm_config_offline=true`), so without `node_modules` the commit fails at `G-MD-TYPES` without a download.
 - **S5** A commit that adds a banned token (for example `Math.` under `src/core/num`) is refused, and the output names the gate (`FAIL G-MD-EXACT`).
@@ -98,6 +104,8 @@
 - **S9** It exits 0 on an English message, including one whose comment lines (git's template, which is localized) contain Japanese; comment lines are those `git stripspace --strip-comments` removes, so `core.commentChar` is honored.
 - **S23** It ignores everything below git's scissors line (`git commit -v`).
 - **S14** `git commit -m` with an English first line and a `#` line in Japanese stores no `#` line (with `commit.cleanup=strip`, S25), so a skipped comment line never reaches the history.
+- **S26** The scissors line ends the message only in the form `git commit -v` writes (only comment lines after it, then a `diff --git ` line); a scissors line typed into a `-m` or `-F` message does not hide the lines below it.
+- **S27** Before judging, each Japanese search (the commit-msg check and `G-MD-ENGLISH`) proves that its pattern finds a known Han character, and exits 2 when it does not (a missing `C.UTF-8` locale).
 - **S20** It exits 2 when its pattern search fails (a `grep` that exits 2), instead of passing.
 - **S10** It exits 2 when the file is missing or unreadable.
 - **S11** commit-msg runs it on git's message file, so `git commit -m` with a Japanese message is refused, in the main work tree and in a linked worktree.
@@ -171,6 +179,14 @@ A failing test is not loosened; the cause is investigated.
 | S8 | normal | `hooks.test.ts` on a message with Japanese | invert the match | P1-1 |
 | S9 | boundary | `hooks.test.ts` on a message with Japanese `#` lines, and with `core.commentChar=;` | check comment lines too; strip only `#` | P1-1 |
 | S10 | boundary | `hooks.test.ts` on a missing file | treat missing as empty | P1-1 |
+| S26 | boundary | `hooks.test.ts`: `git commit -m` with a typed scissors line and Japanese below it → refused | always cut at the scissors | P1-4 |
+| S27 | boundary | `hooks.test.ts`: a locale name that does not exist → exit 2, for the commit-msg check and for `G-MD-ENGLISH` | drop the self-check | P1-4 |
+| S28 | real path | `hooks.test.ts`: `commit -a` and `commit -- <path>` with `Math.` → refused | unset the git variables before reading the index | P1-4 |
+| S29 | boundary | `hooks.test.ts`: `TMPDIR` that does not exist → refused; `HEAD`, config, `.git/info`, alternates unchanged | drop `set -e` | P1-4 |
+| S30 | side effects | `hooks.test.ts` runs the hook with a copy of the index in `GIT_INDEX_FILE` and compares it after | drop the unset | P1-4 |
+| S31 | side effects | `hooks.test.ts` with `TMPDIR` under the test's directory: no `tmp.*` left after passing and failing commits | drop the trap | P1-4 |
+| S32 | normal | `hooks.test.ts` captures the throwaway repository's status | drop the `info/exclude` lines | P1-4 |
+| S33 | boundary | `hooks.test.ts` with a global config of `commit.gpgsign=true`, `gpg.program=false`, no `GIT_AUTHOR_*` | use a plain `commit-tree` | P1-4 |
 | S11 | real path | `hooks.test.ts` `git commit -m` with Japanese in the clone and in a linked worktree of it | leave commit-msg out of `.githooks` | P1-1 |
 | S12 | document | `test/readme.test.ts` checks the three statements | remove the README lines | P1-1 |
 
@@ -181,6 +197,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/commit-hooks.md | grep -oE '\*\*S[0-9
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/commit-hooks.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/commit-hooks.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (9): a typed scissors line, a missing `C.UTF-8`, `commit -a` and path commits, a failed set-up, the caller's index, the temporary directory, the throwaway repository's status, signing and identity, and copying `node_modules` links all became S26–S33 or test set-up; none was left out.
 
 Findings of the independent plan audit (24 items): taken into D4 (the index, not the working tree), §1's out-of-scope list (paths without hooks), S13–S25, the test set-up of §5.2, `G-CH-INSTALLED`, `G-CH-NO-TOOL`, and the Japanese in this plan, which `G-MD-ENGLISH` caught. Not taken:
 
@@ -205,6 +223,7 @@ Findings of the independent plan audit (24 items): taken into D4 (the index, not
 | --- | --- | --- |
 | P1-1 | §4: hooks, scripts, `prepare`, tests, README | `npx vitest run test/hooks.test.ts test/readme.test.ts` passes with 0 skipped; `G-CH-ALL`; `G-CH-INSTALLED`; `G-CH-NO-TOOL`; the §5.3 breakages fail the tests (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P1-4 | The coverage audit's findings: S26–S33, and copying the working tree without `node_modules` and `.venv` links | `npx vitest run test/hooks.test.ts` passes with 0 skipped; `G-CH-ALL`; the §5.3 breakages for S26–S33 fail the tests |
 | P1-3 | Merge into `main`, push, read the CI run of the push | `G-CH-ALL` on `main`; the run succeeds |
 
 ---
@@ -215,7 +234,8 @@ Findings of the independent plan audit (24 items): taken into D4 (the index, not
 | --- | --- | --- |
 | P1-1 | P0-2 | `.githooks/*`, `scripts/install-hooks.sh`, `scripts/check-commit-msg.sh`, `scripts/gates.sh`, `package.json`, `test/hooks.test.ts`, `test/readme.test.ts`, `README.md` |
 | P1-2 | P1-1 | `plans/commit-hooks.md` |
-| P1-3 | P1-2 | — |
+| P1-4 | P1-2 | `.githooks/*`, `scripts/check-commit-msg.sh`, `scripts/gates.sh`, `test/hooks.test.ts` |
+| P1-3 | P1-4 | — |
 
 ---
 

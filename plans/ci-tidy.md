@@ -226,6 +226,10 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `058322a` on `main`; 17 gates pass; CI run `50369298097` took 2 min 29 s
+- Phase gates:
+  - P1-G — pull request #2; runs `50374834440` and `50375849043` failed in `G-MD-TEST` (`test/hooks.test.ts` assumed a branch is checked out; a pull request's checkout is a detached merge commit), run `50376932855` on `0be4db9` succeeded (jobs `fixtures` and `gates`)
+- Changed outputs: none
+- End: every goal passes on `main` after the merge: 16 gates, CI in two pinned jobs
 
 ---
 

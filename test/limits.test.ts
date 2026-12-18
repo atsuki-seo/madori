@@ -134,12 +134,16 @@ describe("include depth (S5)", () => {
     expect(rejected(doc(65))).toEqual({ code: "EVL-12", path: ["components", "c63", "include", 0] });
   });
 
-  it("evaluates every expression form 256 deep and YAML 256 deep inside includes 64 deep", () => {
+  // In the resolved document the fixture's lists sit inside 9 collections: the document, buildings, the
+  // building, unit_types, the type, levels, the level, fixtures, and the fixture.
+  it("evaluates every expression form 256 deep inside includes 64 deep, and a result 256 deep", () => {
+    const innermost = (lists: number, x: string) =>
+      `    nodes: {p: [0, 0]}\n    fixtures: [{id: f, x: ${JSON.stringify(x)}, deep: ${"[".repeat(lists)}1${"]".repeat(lists)}}]\n`;
+    const doc = (lists: number, x = "=1") => plan(chain(64, innermost(lists, x)), "              - {component: c0, as: a}\n");
     for (const [name, { make }] of Object.entries(FORMS)) {
-      const nested = `${"[".repeat(251)}1${"]".repeat(251)}`;
-      const innermost = `    nodes: {p: [0, 0]}\n    fixtures: [{id: f, x: ${JSON.stringify(`=${make(256)}`)}, deep: ${nested}}]\n`;
-      expect(() => ok(plan(chain(64, innermost), "              - {component: c0, as: a}\n")), name).not.toThrow();
+      expect(() => ok(doc(247, `=${make(256)}`)), name).not.toThrow();
     }
+    expect(rejected(doc(248))).toEqual({ code: "EVL-12", path: [] });
   });
 });
 

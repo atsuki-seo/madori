@@ -160,7 +160,7 @@ restore base
 
 cmp -s "$ROOT/scripts/gates.sh" "$COPY/scripts/gates.sh"
 record "S29 the copy runs the working tree's scripts/gates.sh" "$([ $? -eq 0 ] && echo 1 || echo 0)" "differs"
-[ "$npm_config_offline" = true ] && [ -z "$(git -C "$COPY" config user.name)" ]
+[ "${npm_config_offline:-}" = true ] && [ -z "$(git -C "$COPY" config user.name)" ]
 record "S30 the self-test runs offline and without a git identity" "$([ $? -eq 0 ] && echo 1 || echo 0)" ""
 
 gate_case "S2 G-MD-LAYER passes on the unbroken copy" pass G-MD-LAYER

@@ -92,12 +92,22 @@ gate_codes() {
   npx tsx scripts/check-codes.ts
 }
 
+gate_examples() {
+  npx tsx scripts/compare-examples.ts
+}
+
+gate_determinism() {
+  bash scripts/determinism.sh
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
   "G-MD-RUNNER-SELFTEST gate_runner_selftest"
   "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-CODES gate_codes"
+  "G-MD-EXAMPLES gate_examples"
+  "G-MD-DETERMINISM gate_determinism"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"

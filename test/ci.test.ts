@@ -93,7 +93,7 @@ describe("the CI workflow", () => {
       "fixtures",
       [
         "python -m venv .venv\n.venv/bin/pip install -r conformance/requirements.txt\n",
-        ".venv/bin/python3 --version\nnode --version\n",
+        'test "$(.venv/bin/python3 --version)" = "Python 3.14.10"\ntest "$(node --version)" = v24.22.3\n',
         "bash scripts/gates.sh G-MD-FIXTURES-FRESH",
       ],
     ],
@@ -107,6 +107,57 @@ describe("the CI workflow", () => {
     ],
   ])("job %s runs exactly these commands", (name, runs) => {
     expect(job(name).steps.flatMap((s) => (s.run === undefined ? [] : [s.run]))).toEqual(runs);
+  });
+});
+
+const checkout = (fetchDepth: boolean): Step =>
+  fetchDepth ? { uses: "actions/checkout@v5", with: { "fetch-depth": 0 } } : { uses: "actions/checkout@v5" };
+const setupNode = (cache: boolean): Step => ({
+  uses: "actions/setup-node@v5",
+  with: cache ? { "node-version": NODE, cache: "npm" } : { "node-version": NODE },
+});
+const setupPython: Step = {
+  uses: "actions/setup-python@v6",
+  with: { "python-version": PYTHON, cache: "pip", "cache-dependency-path": "conformance/requirements.txt" },
+};
+const installPython: Step = {
+  name: "Install Python dependencies",
+  run: "python -m venv .venv\n.venv/bin/pip install -r conformance/requirements.txt\n",
+};
+
+describe("the whole CI workflow", () => {
+  it("has no top-level key besides name, on, permissions, concurrency, and jobs (no env or defaults)", () => {
+    expect(Object.keys(workflow).sort()).toEqual(["concurrency", "jobs", "name", "on", "permissions"]);
+  });
+
+  it.each([
+    [
+      "fixtures",
+      [
+        checkout(false),
+        setupNode(false),
+        setupPython,
+        installPython,
+        {
+          name: "Check the tool versions",
+          run: `test "$(.venv/bin/python3 --version)" = "Python ${PYTHON}"\ntest "$(node --version)" = v${NODE}\n`,
+        },
+        { run: "bash scripts/gates.sh G-MD-FIXTURES-FRESH" },
+      ],
+    ],
+    [
+      "gates",
+      [
+        checkout(true),
+        setupNode(true),
+        setupPython,
+        installPython,
+        { run: "npm ci" },
+        { run: "bash scripts/gates.sh --except G-MD-FIXTURES-FRESH" },
+      ],
+    ],
+  ])("job %s has exactly these steps", (name, steps) => {
+    expect(job(name).steps).toEqual(steps);
   });
 });
 

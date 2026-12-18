@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, syml
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 const ROOT = resolve(".");
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
@@ -146,6 +147,24 @@ describe("README contents", () => {
     expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
     expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");
     expect(README).toContain("`gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`");
+    expect(README).toContain("name them after `--except`");
+    const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
+    };
+    const pin = (action: string, key: string) =>
+      new Set(Object.values(ci.jobs).flatMap((j) => j.steps.filter((s) => s.uses?.startsWith(action)).map((s) => s.with?.[key])));
+    const node = [...pin("actions/setup-node@", "node-version")];
+    const python = [...pin("actions/setup-python@", "python-version")];
+    expect([node.length, python.length]).toEqual([1, 1]);
+    expect(README).toContain(`It pins Node ${node[0]} and Python ${python[0]}`);
+  });
+
+  it("runs the conformance script from no test file but this one", () => {
+    const r = spawnSync("git", ["grep", "-l", "--untracked", "-E", "conformance\\.ts|npm run conformance", "--", "test"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(r.stdout.trim().split("\n")).toEqual(["test/readme.test.ts"]);
   });
 
   it("leaves no tracked file outside plans/ naming the removed README gate", () => {

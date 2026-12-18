@@ -66,7 +66,11 @@ if (missing.length > 0) problems.push(`not in the report: ${missing.join(", ")}`
 if (extra.length > 0) problems.push(`not asked for: ${extra.join(", ")}`);
 for (const t of r.testResults) {
   if (t.status === "failed" && t.message) problems.push(`${relative(process.cwd(), t.name)}: ${t.message}`);
-  for (const a of t.assertionResults) if (a.status === "failed") problems.push(`failed: ${a.fullName}`);
+  for (const a of t.assertionResults) {
+    if (a.status !== "failed") continue;
+    const why = (a.failureMessages ?? []).join("\n").split("\n").slice(0, 12).map((l) => `    ${l}`).join("\n");
+    problems.push(`failed: ${a.fullName}` + (why ? `\n${why}` : ""));
+  }
 }
 console.log(`tests: ${r.numPassedTests} of ${r.numTotalTests} passed in ${got.size} files`);
 for (const p of problems) console.log(p);

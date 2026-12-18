@@ -34,10 +34,10 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r conformance/requirements.txt
 
-      - name: Show the tool versions
+      - name: Check the tool versions
         run: |
-          .venv/bin/python3 --version
-          node --version
+          test "$(.venv/bin/python3 --version)" = "Python 3.14.10"
+          test "$(node --version)" = v24.22.3
 
       - run: bash scripts/gates.sh G-MD-FIXTURES-FRESH
 

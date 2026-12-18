@@ -88,8 +88,8 @@
 - **S6** Actions are referenced by tag (`@v<major>`), not by branch.
 - **S7** The Python install runs `pip install -r conformance/requirements.txt` without a condition, so a missing file fails the job; pip's cache is keyed on that file.
 - **S15** The workflow has exactly the jobs `fixtures` and `gates`; each sets up Python, and each that runs `scripts/gates.sh` sets up Node.
-- **S16** The `run` strings match exactly, and no job or step has `if`, `continue-on-error`, `needs`, or its own `permissions`; `on` matches exactly (no `paths`, `paths-ignore`, `branches-ignore`, or `types`).
-- **S19** `process.version` and `.venv/bin/python3 --version` equal the pins of S5 (checked by `test/ci.test.ts`, so CI checks the real versions and a local upgrade is noticed); the `fixtures` job prints both versions.
+- **S16** Every job's steps match exactly (actions, their `with`, `run` strings), the workflow has no top-level `env` or `defaults`, and no job or step has `if`, `continue-on-error`, `needs`, or its own `permissions`; `on` matches exactly (no `paths`, `paths-ignore`, `branches-ignore`, or `types`).
+- **S19** `process.version` and `.venv/bin/python3 --version` equal the pins of S5 (checked by `test/ci.test.ts`, so CI checks the real versions and a local upgrade is noticed); the `fixtures` job fails unless both match.
 - **S8** Job `fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`, and job `gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`.
 
 ### 4.2 Gates
@@ -104,7 +104,7 @@
 
 ### 4.3 Docs
 
-- **S14** No tracked file outside `plans/` names `G-MD-README` (`git grep -n G-MD-README -- ':!plans'` exits 1); README describes `--except` and says that CI runs on `main` and pull requests in two jobs.
+- **S14** No tracked file outside `plans/` names `G-MD-README` (`git grep -n G-MD-README -- ':!plans'` exits 1); README describes `--except`, says that CI runs on `main` and pull requests in two jobs, and states the pinned versions that `ci.yml` holds.
 
 ### 4.4 What is added or changed
 
@@ -174,6 +174,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/ci-tidy.md | grep -oE '\*\*S[0-9]+\*\
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/ci-tidy.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/ci-tidy.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (7): the top-level `env` and `defaults`, the `with` of every action (a checkout of `ref: main` passed), the `fixtures` job that only printed versions, a second caller of `scripts/conformance.ts`, and the two README sentences became tests (S14, S16, S19, S11); the stderr of `--except` errors and the shallow `fixtures` checkout are fixed by the exact steps and need nothing more. While reading the first pull-request run, `G-MD-TEST` printed only the failing test's name, so the report check now prints the first lines of each failure message.
 
 Findings of the independent plan audit (21; it ran alongside P1-1, whose agent got them mid-task): taken as S15–S19, the wider S11 and S14, the `CT-` labels in `scripts/test-gates.sh` (so this plan's items do not mix with `plans/gate-hardening.md`'s S numbers that its S35 list checks), the cheaper self-test cases, `G-CI-PR`'s job and log checks, the wait in `G-CI-MAIN`, and the wording of D6. Facts recorded instead of tested:
 

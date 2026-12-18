@@ -30,6 +30,12 @@ export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap 
       throw new EvalError("EVL-12", [String(k)], `"${String(k)}" is not allowed at the top of the document`);
     }
   }
+  // SPEC 11: a reader rejects an unknown major version. A minor version (1.x) only adds compatible
+  // items, and a missing or non-string version is left to validation (SCH-01).
+  const version = doc.get("madori");
+  if (typeof version === "string" && version.split(".")[0] !== "1") {
+    throw new EvalError("EVL-12", ["madori"], `madori "${version}" is a major version this evaluator does not know`);
+  }
 
   const overrides = new Map<string, Source>();
   for (const [k, v] of Object.entries(opts.params ?? {})) overrides.set(k, parseSourceText(v, ["params", k]));

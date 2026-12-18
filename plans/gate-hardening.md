@@ -303,7 +303,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — push `5752f75` (after merging `main` at `1f12843`, which added `src/core/geom/box.ts` to EXACT's paths), CI run `50336542874` (success); 16 gates, 2018 tests, 73 self-test cases
 - Changed outputs: none (`src/`, `spec/`, and the fixtures are unchanged)
-- End: every goal passes on `main` after the merge: 16 gates, 2018 tests, 86 gate self-test cases covering S1–S11, S13–S20, S24–S37 (S12 is in the runner self-test, S21–S23 in vitest); 25 divergences, each read by its test
+- End: every goal passes on `main` after the merge: 16 gates, 2020 tests, 86 gate self-test cases covering S1–S11, S13–S20, S24–S37 (S12 is in the runner self-test, S21–S23 in vitest); 25 divergences, each read by its test
 
 ---
 

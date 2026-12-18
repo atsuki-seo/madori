@@ -20,12 +20,6 @@ export function transformSagitta(sagitta: number, mirror: boolean): number {
   return mirror ? -sagitta : sagitta;
 }
 
-// A fixture's facing direction (degrees counter-clockwise from +x): mirroring maps θ to 180° − θ,
-// rotating adds the rotation. The result is in [0, 360).
-export function transformFrontDeg(frontDeg: number, mirror: boolean, rotationDeg: Rotation): number {
-  return pyMod((mirror ? 180 - frontDeg : frontDeg) + rotationDeg, 360);
-}
-
 // Quarter turns by swapping and negating, not cos/sin of the angle as the reference does (its
 // cos(pi/2) = 6e-17 tilts axis-aligned vectors), so the result is the mathematical one (SPEC 3.6).
 export function transformVector(v: Point, mirror: boolean, rotationDeg: Rotation): Point {

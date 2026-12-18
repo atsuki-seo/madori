@@ -1,4 +1,3 @@
-import type { DataMap } from "../evaluate/data.ts";
 import type { Point } from "../geom/arc.ts";
 import { roundHalfUp } from "../geom/float.ts";
 import { type Dir8, dir8 } from "../geom/transform.ts";

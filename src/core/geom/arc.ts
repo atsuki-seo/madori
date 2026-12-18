@@ -5,7 +5,7 @@ import { acos, asin, atan2, cos, hypot, sin } from "./float.ts";
 
 export type Point = readonly [x: number, y: number];
 
-export interface ArcGeometry {
+interface ArcGeometry {
   readonly cx: number;
   readonly cy: number;
   readonly r: number;
@@ -65,7 +65,7 @@ export function segmentArea(p: Point, q: Point, sagitta: number): number {
   return ((g.r * g.r) / 2) * (g.theta - sin(g.theta));
 }
 
-export const ARC_TOL_MM = 0.5;
+const ARC_TOL_MM = 0.5;
 
 // The polyline from p to q (both exact) whose chords deviate from the arc by at most `tolMm`
 // (SPEC 8.2): n equal angular steps, each at most 2 acos(1 - tol / r), which bounds the sagitta of

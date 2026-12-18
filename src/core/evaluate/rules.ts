@@ -37,7 +37,7 @@ interface Rule {
   readonly add: readonly SourceMap[];
 }
 
-export interface RulesOutcome {
+interface RulesOutcome {
   readonly doc: DataMap;
   readonly applied: ReadonlyMap<string, readonly string[]> | undefined;
 }

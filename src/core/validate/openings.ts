@@ -10,7 +10,7 @@ import { compareToLength, defaultCeiling, exceedsCeiling } from "./heights.ts";
 import { type Issue, issue } from "./issue.ts";
 import type { DocModel, Plane } from "./model.ts";
 
-export interface OpeningSpan {
+interface OpeningSpan {
   readonly bottom: bigint | undefined;
   readonly top: bigint | undefined;
 }

@@ -15,6 +15,7 @@ import {
   type ValueObject,
 } from "../scripts/lib/fixtures.ts";
 import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
+import { transformVector } from "../src/core/geom/transform.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
 const encoder = new TextEncoder();
@@ -192,6 +193,36 @@ describe("coordinate transforms (S32)", () => {
     expect((out.fixtures as Doc[])[0]).toMatchObject({ center: point, front_deg: front });
     expect(((out.equipment as Doc[])[0]!.mount as Doc).at).toEqual(point);
     expect(((out.spaces as Doc[])[0]!.spec as Doc).run).toEqual({ from: point, to: point });
+  });
+
+  // S9: the expected direction turns the unit vector of front_deg as geometry turns, so it does not
+  // repeat the evaluator's angle arithmetic.
+  it("turns front_deg the same way as the geometry, for both mirror values and all four rotations", () => {
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+    for (const mirror of [false, true]) {
+      for (const rotation of [0, 90, 180, 270] as const) {
+        for (const front of [0, 30, 90, 135, 270]) {
+          const comp = `components:\n  c: {fixtures: [{id: f, kind: toilet, space: s, center: [0, 0], front_deg: ${front}}]}`;
+          const out = levelOf(comp, `include: [{component: c, as: k, rotation_deg: ${rotation}, mirror: ${mirror}}]`);
+          const turned = (out.fixtures as Doc[])[0]!.front_deg;
+          const label = `mirror ${mirror}, rotation ${rotation}, front_deg ${front}`;
+          // SPEC 4.12: front_deg is an integer of 0 or more.
+          expect(typeof turned === "bigint" && turned >= 0n && turned < 360n, `${label}: ${String(turned)}`).toBe(true);
+          const [vx, vy] = transformVector([Math.cos(rad(front)), Math.sin(rad(front))], mirror, rotation);
+          expect(Math.cos(rad(Number(turned))), label).toBeCloseTo(vx, 12);
+          expect(Math.sin(rad(Number(turned))), label).toBeCloseTo(vy, 12);
+        }
+      }
+    }
+  });
+
+  it.each([
+    [270, 0, 270n],
+    [90, 270, 0n],
+  ])("mirrored front_deg %i with rotation %i is exactly %s", (front, rotation, turned) => {
+    const comp = `components:\n  c: {fixtures: [{id: f, kind: toilet, space: s, center: [0, 0], front_deg: ${front}}]}`;
+    const out = levelOf(comp, `include: [{component: c, as: k, rotation_deg: ${rotation}, mirror: true}]`);
+    expect((out.fixtures as Doc[])[0]!.front_deg).toBe(turned);
   });
 
   it("keeps offsets, heights, and decimal coordinates exact", () => {

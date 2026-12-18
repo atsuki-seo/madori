@@ -34,7 +34,6 @@ import {
   dir8,
   outwardNormal,
   type Rotation,
-  transformFrontDeg,
   transformPoint,
   transformSagitta,
   transformVector,
@@ -355,39 +354,26 @@ describe("net interior area (S59)", () => {
 
 describe("transforms (S32)", () => {
   // Expected values by hand: mirror x -> -x first, then quarter turns counter-clockwise.
-  const cases: [boolean, Rotation, Point, number][] = [
-    [false, 0, [1, 2], 30],
-    [false, 90, [-2, 1], 120],
-    [false, 180, [-1, -2], 210],
-    [false, 270, [2, -1], 300],
-    [true, 0, [-1, 2], 150],
-    [true, 90, [-2, -1], 240],
-    [true, 180, [1, -2], 330],
-    [true, 270, [2, 1], 60],
+  const cases: [boolean, Rotation, Point][] = [
+    [false, 0, [1, 2]],
+    [false, 90, [-2, 1]],
+    [false, 180, [-1, -2]],
+    [false, 270, [2, -1]],
+    [true, 0, [-1, 2]],
+    [true, 90, [-2, -1]],
+    [true, 180, [1, -2]],
+    [true, 270, [2, 1]],
   ];
 
   it("mirrors, then rotates, then translates, for all four rotations", () => {
-    for (const [mirror, rot, point, front] of cases) {
+    for (const [mirror, rot, point] of cases) {
       expect(transformPoint([1, 2], mirror, rot), `${mirror} ${rot}`).toEqual(point);
       expect(transformPoint([1, 2], mirror, rot, [5000, -10]), `${mirror} ${rot}`).toEqual([
         point[0] + 5000,
         point[1] - 10,
       ]);
       expect(transformVector([1, 2], mirror, rot)).toEqual(point);
-      expect(transformFrontDeg(30, mirror, rot), `${mirror} ${rot}`).toBe(front);
       expect(transformSagitta(100, mirror)).toBe(mirror ? -100 : 100);
-    }
-  });
-
-  it("turns the facing direction the same way as the geometry", () => {
-    for (const [mirror, rot] of cases) {
-      for (const front of [0, 30, 90, 135, 270]) {
-        const rad = (front * Math.PI) / 180;
-        const [vx, vy] = transformVector([Math.cos(rad), Math.sin(rad)], mirror, rot);
-        const turned = (transformFrontDeg(front, mirror, rot) * Math.PI) / 180;
-        expect(vx).toBeCloseTo(Math.cos(turned), 12);
-        expect(vy).toBeCloseTo(Math.sin(turned), 12);
-      }
     }
   });
 });

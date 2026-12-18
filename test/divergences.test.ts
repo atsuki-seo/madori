@@ -66,7 +66,8 @@ describe("divergences.yaml", () => {
   });
 
   // A test of that name may still check another input, so its file must name the case it reads
-  // (plan gate-hardening D5).
+  // (plan gate-hardening D5). The match is on the whole file's text, so a comment holding the path
+  // also passes; that the named test runs the fixture is left to review.
   it("every named test file holds the entry's fixture path", () => {
     const named = entries.filter((e) => e.type !== "float-last-unit");
     expect(named.length).toBeGreaterThan(0);

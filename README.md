@@ -161,21 +161,22 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Limit | Value | Code |
 | --- | --- | --- |
 | Elements one document expands to (`elements`, SPEC 5.6) | 100,000 | `EVL-06` |
-| Operators, calls, and parentheses nested in one expression (`expressionDepth`) | 256 | `EVL-01` |
+| Operators, calls, and parentheses nested in one expression, a chain such as `a + b + c` counting one per operator (`expressionDepth`) | 256 | `EVL-01` |
 | Bits of the numerator or the denominator of a result of `+`, `-`, `*`, `/`, `//`, or `%` (`numberBits`) | 65,536 | `EVL-03` |
 | Width of a template format such as `{n:02}` (`templateWidth`) | 1,000 | `EVL-07` |
 | Characters one template gives (`templateLength`) | 1,000,000 | `EVL-07` |
 | Includes nested inside one another (`includeDepth`) | 64 | `EVL-12` |
-| Tables and lists nested in one YAML file (`yamlDepth`) | 256 | `EVL-12` |
+| Tables and lists nested in one YAML file or one resolved document (`yamlDepth`) | 256 | `EVL-12` |
 | Keys in the `path` of a `set` change (`changePathKeys`) | 64 | `CHG-01` |
 | Absolute value of a number outside `ext` in a document that is validated or built (`numberMagnitude`) | 9,007,199,254,740,992 | `SCH-01` |
 | Points that approximate one arc edge (`arcPoints`) | 1,000 | none |
 
-- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
+- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
 - The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
-- The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It does not apply to `evaluate` without rules.
+- The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It compares exact values, so 2^53 + 1 is past it. It does not apply to `evaluate` without rules. Through rules it shows as `EVL-16`, and through a change document as `CHG-04`, as other validation errors do.
 - An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
-- Each document read and each `--param` value is checked for its YAML depth.
+- Each document read and each `--param` value is checked for its YAML depth, and so is each document `evaluate` (`EVL-12`) and `applyChanges` (`CHG-04`) give, so that `validate` and `build` can read back what they write. `validate` and `build` report a document deeper than this, one that contains itself, or one that holds a value other than document data, such as a JavaScript number, as `SCH-01`.
+- The CLI exits 1 with `EVL-06` when the YAML it would write is longer than a JavaScript string can be.
 
 ## Checking conformance
 

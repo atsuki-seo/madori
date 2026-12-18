@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { type Data, type DataMap, evaluate, type EvalResult } from "../src/core/index.ts";
 import type { Source } from "../src/core/evaluate/load.ts";
 import { evalParams } from "../src/core/evaluate/params.ts";
@@ -6,18 +8,19 @@ import { Rational } from "../src/core/num/rational.ts";
 
 const encoder = new TextEncoder();
 
-function run(doc: string): EvalResult {
-  return evaluate("/d.yaml", { readFile: (p) => (p === "/d.yaml" ? encoder.encode(doc) : undefined) });
+function run(doc: string, others: Record<string, string> = {}): EvalResult {
+  const files: Record<string, string> = { ...others, "/d.yaml": doc };
+  return evaluate("/d.yaml", { readFile: (p) => (Object.hasOwn(files, p) ? encoder.encode(files[p]!) : undefined) });
 }
 
-function ok(doc: string): DataMap {
-  const r = run(doc);
+function ok(doc: string, others: Record<string, string> = {}): DataMap {
+  const r = run(doc, others);
   if (!r.ok) throw new Error(`expected ok, got ${r.error.code} at ${JSON.stringify(r.error.path)}: ${r.error.message}`);
   return r.doc;
 }
 
-function rejected(doc: string): { code: string; path: readonly (string | number)[] } {
-  const r = run(doc);
+function rejected(doc: string, others: Record<string, string> = {}): { code: string; path: readonly (string | number)[] } {
+  const r = run(doc, others);
   if (r.ok) throw new Error("expected an error, got ok");
   return { code: r.error.code, path: r.error.path };
 }
@@ -56,6 +59,44 @@ describe("expression depth (S1, S2)", () => {
     const mixed = (n: number) => `${"abs(-(".repeat(n)}1${"))".repeat(n)}`;
     expect(siteX(site(`=${mixed(85)}+0`))).toBe(1n);
     expect(rejected(site(`=${mixed(86)}`))).toEqual({ code: "EVL-01", path: ["site", "x"] });
+  });
+
+  // A rule's when, a component's parameter, and a repeat's range each parse their expression elsewhere.
+  const house = readFileSync("spec/examples/house.yaml", "utf8");
+  const rule = (when: string) => `${house}\nrules:\n  - {id: r, when: ${JSON.stringify(`=${when}`)}, add: []}\n`;
+  const component = (value: string) =>
+    plan(`  c:\n    params: {v: {}}\n    nodes: {p: [0, 0]}\n`, `              - {component: c, as: a, params: {v: ${JSON.stringify(`=${value}`)}}}\n`);
+  const range = (end: string) => `${H}site: {x: [{repeat: {i: ${JSON.stringify(`1..${end}`)}}, y: =i}]}\n`;
+
+  it("evaluates 256 deep and rejects 257 with EVL-01 in a rule's when, a component parameter, and a repeat range", () => {
+    expect(ok(rule(FORMS.not!.make(256))).provenance).toMatchObject({ rules_applied: { r: ["unit_1"] } });
+    expect(() => ok(component(FORMS.calls!.make(256)))).not.toThrow();
+    expect(siteX(range(FORMS.parentheses!.make(256)))).toEqual([{ y: 1n }]);
+    for (const [name, { make }] of Object.entries(FORMS)) {
+      expect(rejected(rule(make(257))), name).toEqual({ code: "EVL-01", path: ["rules", 0, "when"] });
+      expect(rejected(component(make(257))), name).toEqual({
+        code: "EVL-01",
+        path: ["buildings", 0, "unit_types", 0, "levels", 0, "include", 0, "params", "v"],
+      });
+      expect(rejected(range(make(257))), name).toEqual({ code: "EVL-01", path: ["site", "x", 0, "repeat"] });
+    }
+  });
+
+  it("counts a chain inside a call or parentheses with the call or the parentheses", () => {
+    const sum = (terms: number) => Array(terms).fill("1").join("+");
+    expect(siteX(site(`=abs(${sum(256)})`))).toBe(256n);
+    expect(siteX(site(`=(${sum(256)})`))).toBe(256n);
+    expect(rejected(site(`=abs(${sum(257)})`))).toEqual({ code: "EVL-01", path: ["site", "x"] });
+    expect(rejected(site(`=(${sum(257)})`))).toEqual({ code: "EVL-01", path: ["site", "x"] });
+    // Each call or pair of parentheses holds a 250-term chain, 200 deep: 50,000 nested operations.
+    let calls = "1";
+    let parens = "1";
+    for (let i = 0; i < 200; i++) {
+      calls = `abs(${calls}${"+1".repeat(250)})`;
+      parens = `(${parens}${"+1".repeat(250)})`;
+    }
+    expect(rejected(site(`=${calls}`))).toEqual({ code: "EVL-01", path: ["site", "x"] });
+    expect(rejected(site(`=${parens}`))).toEqual({ code: "EVL-01", path: ["site", "x"] });
   });
 
   it("rejects a 10,000-term sum with EVL-01, not a stack overflow", () => {
@@ -134,12 +175,27 @@ describe("include depth (S5)", () => {
     expect(rejected(doc(65))).toEqual({ code: "EVL-12", path: ["components", "c63", "include", 0] });
   });
 
-  it("evaluates every expression form 256 deep and YAML 256 deep inside includes 64 deep", () => {
+  it("counts includes of library components, which include one another, toward the 64", () => {
+    const lib = (n: number) => `madori_library: "1.0"\ncomponents:\n${chain(n, "    nodes: {p: [0, 0]}\n")}`;
+    const doc = (n: number) => {
+      const sha = createHash("sha256").update(lib(n)).digest("hex");
+      const imports = `imports:\n  lx: {path: lib.yaml, sha256: "${sha}"}\n`;
+      return [plan("", "              - {component: lx.c0, as: a}\n").replace("components:\n", imports), { "/lib.yaml": lib(n) }] as const;
+    };
+    expect(() => ok(...doc(64))).not.toThrow();
+    expect(rejected(...doc(65))).toEqual({ code: "EVL-12", path: ["components", "c63", "include", 0] });
+  });
+
+  // In the resolved document the fixture's lists sit inside 9 collections: the document, buildings, the
+  // building, unit_types, the type, levels, the level, fixtures, and the fixture.
+  it("evaluates every expression form 256 deep inside includes 64 deep, and a result 256 deep", () => {
+    const innermost = (lists: number, x: string) =>
+      `    nodes: {p: [0, 0]}\n    fixtures: [{id: f, x: ${JSON.stringify(x)}, deep: ${"[".repeat(lists)}1${"]".repeat(lists)}}]\n`;
+    const doc = (lists: number, x = "=1") => plan(chain(64, innermost(lists, x)), "              - {component: c0, as: a}\n");
     for (const [name, { make }] of Object.entries(FORMS)) {
-      const nested = `${"[".repeat(251)}1${"]".repeat(251)}`;
-      const innermost = `    nodes: {p: [0, 0]}\n    fixtures: [{id: f, x: ${JSON.stringify(`=${make(256)}`)}, deep: ${nested}}]\n`;
-      expect(() => ok(plan(chain(64, innermost), "              - {component: c0, as: a}\n")), name).not.toThrow();
+      expect(() => ok(doc(247, `=${make(256)}`)), name).not.toThrow();
     }
+    expect(rejected(doc(248))).toEqual({ code: "EVL-12", path: [] });
   });
 });
 
@@ -174,10 +230,14 @@ describe("YAML depth", () => {
 describe("long chains without the call stack", () => {
   // The YAML library checks a table's keys for duplicates pairwise, so a source with 100,000 parameters
   // takes minutes to read; the chain is built as read source instead.
-  it("evaluates a chain of 100,000 parameters", () => {
+  it("evaluates a chain of 100,000 parameters, each referring to the previous or the next", () => {
     const chain = new Map<unknown, Source>([["p0", 7n]]);
     for (let i = 1; i < 100_000; i++) chain.set(`p${i}`, `=p${i - 1}`);
     expect(evalParams(chain, new Map())).toMatchObject({ p0: Rational.of(7n), p99999: Rational.of(7n) });
+    // Evaluation starts from p0, the first name in sorted order, which here depends on all the others.
+    const reversed = new Map<unknown, Source>([["p99999", 7n]]);
+    for (let i = 0; i < 99_999; i++) reversed.set(`p${i}`, `=p${i + 1}`);
+    expect(evalParams(reversed, new Map())).toMatchObject({ p0: Rational.of(7n), p99999: Rational.of(7n) });
   });
 
   it("still reports a cycle of parameters with EVL-04", () => {
@@ -237,14 +297,20 @@ describe("elements made by inclusion (S7, S8)", () => {
     expect(rejected(doc(100)).code).toBe("EVL-06");
   });
 
-  it("stops a doubling include 22 levels deep at the limit", () => {
+  // c0 ... c21 each include the next twice. Counting each include entry and each node in order, the
+  // 100,001st element is an include entry of c20 with a node in c22, and of c21 without one.
+  const doubling = (c22: string) => {
     let comps = "";
     for (let i = 0; i < 22; i++) comps += `  c${i}:\n    include:\n      - {component: c${i + 1}, as: a}\n      - {component: c${i + 1}, as: b}\n`;
-    comps += "  c22:\n    nodes: {p: [0, 0]}\n";
-    expect(rejected(plan(comps, "              - {component: c0, as: a}\n"))).toEqual({
-      code: "EVL-06",
-      path: ["components", "c22", "nodes"],
-    });
+    return plan(`${comps}  c22: ${c22}\n`, "              - {component: c0, as: a}\n");
+  };
+
+  it("stops a doubling include 22 levels deep at the limit", () => {
+    expect(rejected(doubling("{nodes: {p: [0, 0]}}"))).toEqual({ code: "EVL-06", path: ["components", "c20", "include"] });
+  }, 20_000);
+
+  it("counts include entries, so a doubling include of empty components stops at the limit (S24)", () => {
+    expect(rejected(doubling("{}"))).toEqual({ code: "EVL-06", path: ["components", "c21", "include"] });
   }, 20_000);
 
   it("counts the elements written outside components as before: not at all", () => {

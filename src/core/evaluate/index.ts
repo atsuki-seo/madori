@@ -1,8 +1,9 @@
 import { toJson } from "../expr/eval.ts";
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, kindOf } from "../expr/value.ts";
 import pkg from "../../../package.json" with { type: "json" };
 import { buildComponentTable } from "./components.ts";
-import { type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
+import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
 import { loadImports, sha256Hex } from "./imports.ts";
 import { parseSource, parseSourceText, type ReadFile, readSource, type Source } from "./load.ts";
 import { evalParams } from "./params.ts";
@@ -62,6 +63,11 @@ export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap 
   }
   const result: MutableDataMap = { ...out };
   put(result, "provenance", provenance);
+  // A document may read within the YAML limit and still resolve deeper, as when a deep parameter is
+  // recorded under provenance; written out, it could not be read back.
+  if (dataDepth(result) > LIMITS.yamlDepth) {
+    throw new EvalError("EVL-12", [], `the resolved document nests more than ${LIMITS.yamlDepth} deep (${BEYOND_SPEC})`);
+  }
   return result;
 }
 

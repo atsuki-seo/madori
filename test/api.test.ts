@@ -18,7 +18,10 @@ import {
   RulesetError,
   validate,
 } from "../src/core/index.ts";
+import type { Data, MutableDataMap } from "../src/core/evaluate/data.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
+import { Rational } from "../src/core/num/rational.ts";
+import schemas from "../src/core/generated/schemas.json" with { type: "json" };
 
 const CODES = new Set(rules.map((r) => r.code));
 const encoder = new TextEncoder();
@@ -49,9 +52,13 @@ describe("files that cannot be read (S9-S11)", () => {
     throw new Error("disk on fire");
   };
   const notBytes = (() => "text") as unknown as ReadFile;
+  const otherViews = [
+    () => new Uint16Array(encoder.encode('madori: "1.0"\n').buffer),
+    () => new DataView(encoder.encode('madori: "1.0"\n').buffer),
+  ] as unknown as ReadFile[];
 
   it("returns EVL-09 when the entry is missing, is not bytes, or readFile throws", () => {
-    for (const readFile of [files({}), notBytes, throwing]) {
+    for (const readFile of [files({}), notBytes, throwing, ...otherViews]) {
       expect(error(evaluate("/d.yaml", { readFile }))).toEqual({ code: "EVL-09", path: [] });
     }
   });
@@ -66,6 +73,7 @@ describe("files that cannot be read (S9-S11)", () => {
       only(doc("lib.yaml"), (() => "madori_library: '1.0'") as unknown as ReadFile),
       only(doc("lib.yaml"), throwing),
       only(doc(dir), readFsOrUndefined),
+      ...otherViews.map((view) => only(doc("lib.yaml"), view)),
     ];
     for (const readFile of cases) {
       expect(error(evaluate("/d.yaml", { readFile }))).toEqual({ code: "EVL-09", path: ["imports", "mx"] });
@@ -77,7 +85,7 @@ describe("files that cannot be read (S9-S11)", () => {
     expect(error(applyChanges("/c.yaml", { readFile: throwing }))).toEqual({ code: "CHG-01", path: [] });
     const change = 'madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "00"}\nchanges: []\n';
     const only = (other: ReadFile): ReadFile => (p) => (p === "/c.yaml" ? encoder.encode(change) : other(p));
-    for (const readFile of [only(files({})), only(notBytes), only(throwing)]) {
+    for (const readFile of [only(files({})), only(notBytes), only(throwing), ...otherViews.map(only)]) {
       expect(error(applyChanges("/c.yaml", { readFile }))).toEqual({ code: "CHG-02", path: ["base"] });
     }
   });
@@ -195,6 +203,116 @@ describe("no input escapes without a rule code (S13)", () => {
     const b = build(doc);
     expect(b.ok).toBe(false);
   });
+
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const BEYOND = "the number is beyond ±2^53 as a double";
+
+  it("reports such a number as EVL-16 through rules and as CHG-04 through a change document", () => {
+    const rules = '\nrules:\n  - {id: r, when: "=true", add: []}\n';
+    const r = evaluate("/d.yaml", { readFile: files({ "/d.yaml": scaled("0".repeat(400)) + rules }) });
+    expect(error(r)).toEqual({ code: "EVL-16", path: ["rules"] });
+    expect(evaluate("/d.yaml", { readFile: files({ "/d.yaml": MINIMAL + rules }) }).ok).toBe(true);
+    const change = `madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "${sha(MINIMAL)}"}\nchanges:\n  - {op: set, target: type_1k/win_south, path: offset_mm, value: 1${"0".repeat(400)}}\n`;
+    const c = applyChanges("/c.yaml", { readFile: files({ "/c.yaml": change, "/b.yaml": MINIMAL }) });
+    expect(error(c)).toEqual({ code: "CHG-04", path: [] });
+    expect((c as { error: EvalError }).error.message).toContain(BEYOND);
+  });
+
+  // The resolved MINIMAL with one value replaced, given to validate as data.
+  const minimal = (edit: (doc: MutableDataMap) => void): DataMap => {
+    const doc = sourceToData(parseSource(encoder.encode(MINIMAL), []), []) as MutableDataMap;
+    edit(doc);
+    return doc;
+  };
+  const at = (doc: MutableDataMap, ...keys: (string | number)[]): MutableDataMap =>
+    keys.reduce<Data>((d, k) => (d as Record<string | number, Data>)[k]!, doc) as MutableDataMap;
+  const node = (x: Data) => minimal((doc) => (at(doc, "buildings", 0, "unit_types", 0, "levels", 0, "nodes").b = [x, 0n]));
+  const months = (x: Data) => minimal((doc) => (at(doc, "listing", "rent", "deposit").months = x));
+  const messages = (doc: DataMap) => validate(doc).items.filter((i) => i.code === "SCH-01").map((i) => i.message);
+
+  it("takes ±2^53 and rejects anything past it, as exact values", () => {
+    const edge = 2n ** 53n;
+    for (const x of [edge, -edge]) expect(messages(node(x)), String(x)).toEqual([]);
+    expect(messages(months(Rational.of(2n * edge - 1n, 2n)))).toEqual([]);
+    expect(messages(months(Rational.of(2n * edge + 1n, 2n)))).toEqual([`/listing/rent/deposit/months: ${BEYOND} (a limit of this implementation, not of SPEC)`]);
+    for (const x of [edge + 1n, -edge - 1n, Rational.of(2n * edge + 1n, 2n), Rational.of(-(10n ** 400n) - 1n, 2n)]) {
+      expect(messages(node(x)), String(x)).toEqual([`/buildings/0/unit_types/0/levels/0/nodes/b/0: ${BEYOND} (a limit of this implementation, not of SPEC)`]);
+    }
+  });
+
+  it("does not check the numbers in ext", () => {
+    const doc = minimal((doc) => {
+      at(doc, "listing").ext = { "com.example": { n: 10n ** 400n, r: Rational.of(10n ** 400n + 1n, 2n), deep: [[-(10n ** 400n)]] } };
+    });
+    expect(validate(doc).items.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("reports a non-integer in an integer field as SCH-01, however close to an integer (S22)", () => {
+    const opening = (x: Data) => minimal((doc) => (at(doc, "buildings", 0, "unit_types", 0, "levels", 0, "openings", 0).offset_mm = x));
+    const close = [
+      Rational.of(4_000_000_000_000_000_001n, 10n ** 19n),
+      Rational.of(3_999_999_999_999_999_999n, 10n ** 19n),
+      Rational.of(400n * 2n ** 1100n + 1n, 2n ** 1100n),
+      Rational.of(1n, 10n ** 400n),
+      Rational.of(2n ** 52n * 2n + 1n, 2n),
+    ];
+    for (const x of close) {
+      expect(messages(opening(x)), String(x)).toContain("/buildings/0/unit_types/0/levels/0/openings/0/offset_mm: must be integer");
+    }
+    const r = evaluate("/d.yaml", { readFile: files({ "/d.yaml": MINIMAL.replace("offset_mm: 400", 'offset_mm: "=400.0000000000000001"') }) });
+    if (!r.ok) throw r.error;
+    expect(messages(r.doc)).toContain("/buildings/0/unit_types/0/levels/0/openings/0/offset_mm: must be integer");
+  });
+
+  it("compares a number through its exact value, so a 1,100-bit rational is not taken for an overflow", () => {
+    expect(messages(months(Rational.of(3n * 2n ** 1100n + 1n, 2n ** 1101n)))).toContain("/listing/rent/deposit/months: must be multiple of 0.5");
+    expect(messages(months(Rational.of(3n, 2n)))).toEqual([]);
+    const area = (x: Data) => minimal((doc) => (doc.site = { id: "s", registered_area_m2: x }));
+    expect(messages(area(Rational.of(400n * 2n ** 1100n + 1n, 2n ** 1100n)))).toEqual([]);
+    expect(messages(area(Rational.of(-1n, 10n ** 400n)))).toEqual(["/site/registered_area_m2: must be > 0"]);
+  });
+
+  // validate gives Ajv a double for each number; that it decides as the exact value would rests on this.
+  it("bounds numbers in the schemas only by integers, and asks only for multiples of 0.5", () => {
+    const found: string[] = [];
+    const pending: unknown[] = [schemas];
+    for (let s = pending.pop(); s !== undefined; s = pending.pop()) {
+      if (s === null || typeof s !== "object") continue;
+      for (const [k, v] of Object.entries(s)) {
+        if (["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "const"].includes(k) && typeof v === "number") {
+          if (!Number.isInteger(v)) found.push(`${k} ${v}`);
+        } else if (k === "multipleOf" && v !== 0.5) found.push(`${k} ${v}`);
+        else if (k === "enum" && Array.isArray(v) && v.some((x) => typeof x === "number" && !Number.isInteger(x))) found.push(`${k} ${v}`);
+        pending.push(v);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("reports a document that is too deep, contains itself, or holds a value that is not data as SCH-01 (S25)", () => {
+    let deep: Data = 1n;
+    for (let i = 0; i < 20_000; i++) deep = [deep];
+    const cycle: MutableDataMap = {};
+    cycle.self = cycle;
+    const json = JSON.parse(JSON.stringify(minimal(() => {}), (_k, v: unknown) => (typeof v === "bigint" ? Number(v) : v))) as DataMap;
+    const docs: [string, DataMap, string][] = [
+      ["20,000 deep in ext", minimal((doc) => (at(doc, "listing").ext = { deep })), "/listing/ext/deep/0/0"],
+      ["a cycle", minimal((doc) => (at(doc, "listing").ext = cycle)), "/listing/ext/self: the document contains itself"],
+      ["JSON numbers", json, "/listing/rent/rent_yen: the JavaScript number 58000"],
+      ["a function", minimal((doc) => (doc.site = (() => 1) as unknown as Data)), "/site: a function"],
+      ["undefined", minimal((doc) => (doc.site = undefined as unknown as Data)), "/site: undefined"],
+      ["an integer as a Rational", node(Rational.of(5n)), "/buildings/0/unit_types/0/levels/0/nodes/b/0: the Rational 5"],
+      ["a Map", minimal((doc) => (doc.site = new Map() as unknown as Data)), "/site: a Map"],
+    ];
+    for (const [name, doc, message] of docs) {
+      const items = validate(doc).items;
+      expect(items.length, name).toBeGreaterThan(0);
+      expect(items.every((i) => i.code === "SCH-01"), name).toBe(true);
+      expect(items[0]!.message, name).toContain(message);
+      const b = build(doc);
+      expect(b.ok, name).toBe(false);
+    }
+  });
 });
 
 // Seeded mutations of the examples: repeat an element, nest a value, add digits. Each mutant runs
@@ -250,6 +368,27 @@ describe("seeded structural mutations (S13)", () => {
         return p.startsWith("/libs/") ? new Uint8Array(readFileSync(`spec/examples${p}`)) : undefined;
       };
       const codes = runAll("evaluate", "/d.yaml", readFile);
+      for (const c of codes) expect(CODES, `mutant ${i}`).toContain(c);
+    }
+  }, 60_000);
+
+  // The change document's changes, and in some mutants the base too; the base's SHA-256 is kept matching.
+  it("gives only rule codes for 60 mutants of a change document through applyChanges", () => {
+    const changesText = readFileSync("spec/examples/apartment_reform.changes.yaml", "utf8");
+    const baseText = readFileSync("spec/examples/apartment.yaml", "utf8");
+    for (let i = 0; i < 60; i++) {
+      const changes = parse(changesText) as { changes: Node; base: { sha256: string } };
+      const base = parse(baseText) as Node;
+      const targets = [changes.changes, ...(i % 3 === 0 ? [base] : [])];
+      for (let m = 0; m < 1 + random(3); m++) {
+        const all = slots(targets[random(targets.length)]);
+        const [holder, key] = all[random(all.length)]!;
+        holder[key] = MUTATIONS[random(MUTATIONS.length)]!(holder[key]);
+      }
+      const baseOut = stringify(base, { aliasDuplicateObjects: false });
+      changes.base.sha256 = createHash("sha256").update(baseOut).digest("hex");
+      const readFile = files({ "/c.yaml": stringify(changes, { aliasDuplicateObjects: false }), "/apartment.yaml": baseOut });
+      const codes = runAll("changes", "/c.yaml", readFile);
       for (const c of codes) expect(CODES, `mutant ${i}`).toContain(c);
     }
   }, 60_000);

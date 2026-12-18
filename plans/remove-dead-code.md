@@ -242,6 +242,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — push `8bf0d08`, CI run `50347740612` (success); 17 gates, 2020 tests
 - Changed outputs: none
+- End: every goal passes on `main` after the merge: 17 gates, 2074 tests (52 in `test/check-exports.test.ts`); the check reads 217 exports with none needless, dead, or orphaned
 
 ---
 

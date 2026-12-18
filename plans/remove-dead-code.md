@@ -79,12 +79,20 @@
 - **S4** It exits 2 on `export *`, on `export default` under `src/`, and on a relative specifier it cannot resolve to a tracked file.
 - **S5** It counts a name imported with `type`, renamed with `as`, re-exported with `export {…} from`, or destructured from `await import("…")` as imported.
 - **S6** It exits 2 when it finds no `src/` file or no export, so an empty input cannot pass.
-- **S7** `G-MD-EXPORTS` in `scripts/gates.sh` runs the check; `bash scripts/gates.sh` lists it.
+- **S7** `G-MD-EXPORTS` in `scripts/gates.sh` runs the check; `bash scripts/gates.sh` lists it, and the gate list in `scripts/test-gates.sh` (S20 of `plans/gate-hardening.md`) names it.
+- **S12** It exits 2 on `import * as`, on an `await import("…")` that is not destructured, on `export {…}` without `from`, and on an `export` declaration with more than one name.
+- **S13** A re-export `export {…} from` in a `src/` file other than `src/core/index.ts` is itself an export that must be imported, so a chain of re-exports cannot keep a name alive.
+- **S14** Imports are matched by resolved file and name, so a name exported by two files counts only for the file it was imported from.
+- **S15** A value whose name appears in its own file only in comments is unused there (dead when only tests import it).
+- **S16** It reads untracked files that are not ignored, as the other gates do.
+- **S17** It exits 2 on a `src/` file whose extension is not `.ts`, `.mjs`, or `.json`.
+- **S18** `tsconfig.json` sets `noUnusedLocals`, so `G-MD-TYPES` fails on an unused import or local; the unused import in `src/core/build/facing.ts:1` is removed.
 
 ### 4.2 The code
 
 - **S8** `transformFrontDeg` no longer exists in `src/`.
-- **S9** The facing direction of a fixture placed through a component follows the geometry for every mirror and quarter-turn rotation (the property that `test/geom.test.ts:382-391` checked on the copy), checked through `transformFragment`.
+- **S9** The facing direction of a fixture placed through a component follows the geometry for every mirror and quarter-turn rotation (the property that `test/geom.test.ts:382-391` checked on the copy), checked through `include`.
+- **S19** The turned `front_deg` is exactly in [0, 360): mirrored 270 with rotation 0 is 270, and mirrored 90 with rotation 270 is 0.
 - **S10** None of the 35 names of §3.1 is exported; each is still used where it was.
 - **S11** No output changes: fixtures, examples, and the build outputs are unchanged (`G-MD-CONFORMANCE`, `G-MD-EXAMPLES`, `G-MD-DETERMINISM`).
 
@@ -102,7 +110,7 @@
 
 ## 5. Machine-checkable goals
 
-Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `$(git merge-base HEAD main)`.
+Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `e221a5b`, the start of scope.
 
 ### 5.1 Structure
 
@@ -110,7 +118,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `$(git merg
 | --- | --- | --- |
 | `G-DC-ALL` | `bash scripts/gates.sh` | exit 0, last line `All gates passed.`, a `PASS` line for each of the 17 gate IDs |
 | `G-DC-EXPORTS` | `npx tsx scripts/check-exports.ts` | exit 0 |
-| `G-DC-GONE` | `git grep -n transformFrontDeg -- src test scripts` | no output |
+| `G-DC-GONE` | `git grep -n transformFrontDeg -- src test scripts` | exit 1 (no match; 128 would be an error) |
 | `G-DC-NO-OUTPUT` | `git diff --exit-code $BASE -- spec conformance src/core/generated` | no diff |
 
 ### 5.2 Tests
@@ -138,6 +146,14 @@ A failing test is not loosened; the cause is investigated.
 | S8 | normal | `G-DC-GONE` | keep the function | P1-2 |
 | S9 | normal | the property test in `test/evaluate.components.test.ts` | turn `front_deg` without the mirror in `components.ts` | P1-2 |
 | S10 | normal | `G-DC-EXPORTS` | export one of the names again | P1-2 |
+| S12 | boundary | `check-exports.test.ts`: each form of S12 exits 2 | count a namespace import as using every name | P2-1 |
+| S13 | boundary | `check-exports.test.ts`: A exports X, B re-exports it, nobody imports B's X | count re-exports as uses only | P2-1 |
+| S14 | boundary | `check-exports.test.ts`: two files export `Kind`, one is imported | match by name only | P2-1 |
+| S15 | boundary | `check-exports.test.ts`: a value mentioned in a comment of its file and imported by a test only | count text occurrences | P2-1 |
+| S16 | real path | `check-exports.test.ts`: an untracked file with an unused export | read `git ls-files` without `--others` | P2-1 |
+| S17 | boundary | `check-exports.test.ts`: a `src/x.js` file | skip unknown extensions | P2-1 |
+| S18 | normal | `G-MD-TYPES` | drop `noUnusedLocals` (then an added unused import passes) | P2-1 |
+| S19 | boundary | exact `front_deg` cases in `test/evaluate.components.test.ts` | use a truncating remainder | P2-1 |
 | S11 | side effects | `G-MD-CONFORMANCE`, `G-MD-EXAMPLES`, `G-MD-DETERMINISM`, `G-DC-NO-OUTPUT` | — (no output is meant to change) | P1-2 |
 
 Coverage check (empty output and 0):
@@ -148,7 +164,10 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/remove-dead-code.md | grep -oE '\*\*S
 sed -n '/^## 8\./,/^## 9\./p' plans/remove-dead-code.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (arrived after P1; taken in P2-1): the counts (35 names), `test-gates.sh`'s gate list, unknown import and export forms, re-export chains, matching by file, comments in the own-file use, untracked files, extensions, `noUnusedLocals` with the unused import in `facing.ts`, exact `front_deg` bounds, the base of `G-DC-NO-OUTPUT`, and the status of `G-DC-GONE`. Not taken:
+
+- Imports inside comments or strings count as uses — the scanner reads only statements that start a line with `import` or `export`, and the self-test writes its sample trees as escaped string arrays, so neither a comment line nor a sample tree reaches it; a block comment line starting with `import {` would, which no file has.
+- `RulesetError` still escapes the public `build()` — candidate C5 makes the API return `{ok:false}` there; dropping the export does not change what callers can catch today (nobody imported it).
 
 ---
 
@@ -175,7 +194,7 @@ The phase gate runs `bash scripts/gates.sh` on the work branch after both tasks 
 
 | ID | Task | Done condition |
 | --- | --- | --- |
-| P2-1 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P2-1 | Take the plan audit's findings (S12–S19), then a coverage audit by an independent subagent | `npx vitest run` and `bash scripts/gates.sh` pass; the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P2-2 | Merge into `main`, push, read CI | `G-DC-ALL` on `main`; the CI run of the push succeeds |
 
 ---
@@ -207,4 +226,4 @@ None. Every claim is decided by a command.
 ## 10. Risks
 
 - **R1. The text scan misreads a construct**: a multi-line or unusual import could be missed and report a used export as needless (a false failure, not a silent pass). S4 makes unknown forms fail; a false report shows up as a failing gate with the name, which is fixed by teaching the scanner the form.
-- **R2. A later candidate needs an export back**: C5 may catch `RulesetError` in the API. Exporting it again is one word, and the gate then requires the importer to exist.
+- **R2. A later candidate needs an export back**: C5 may catch `RulesetError` in the API (today the public `build()` lets it escape, `src/core/build/index.ts:32`). Exporting it again is one word, and the gate then requires the importer to exist.

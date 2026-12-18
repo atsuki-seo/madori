@@ -1,0 +1,300 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import evaluateAdapter from "../scripts/adapters/evaluate.ts";
+import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
+import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
+import { type Data, type DataMap, evaluate, type EvalResult, validate } from "../src/core/index.ts";
+
+const encoder = new TextEncoder();
+const MANSION = "spec/examples/mansion.src.yaml";
+const HOUSE = "spec/examples/house.yaml";
+const RULES_BLOCK = /^rules:\n[\s\S]*?(?=^listing:)/m;
+
+function fromDisk(p: string): Uint8Array | undefined {
+  try {
+    return readFileSync(p);
+  } catch {
+    return undefined;
+  }
+}
+
+// Evaluates `entry` with its text replaced by `text`; other files (libraries) come from disk.
+function run(entry: string, text: string): EvalResult {
+  return evaluate(entry, { readFile: (p) => (p === entry ? encoder.encode(text) : fromDisk(p)) });
+}
+
+function ok(entry: string, text: string): DataMap {
+  const r = run(entry, text);
+  if (!r.ok) throw new Error(`${r.error.code} at ${JSON.stringify(r.error.path)}: ${r.error.message}`);
+  return r.doc;
+}
+
+function fail(entry: string, text: string): { code: string; path: (string | number)[] } {
+  const r = run(entry, text);
+  if (r.ok) throw new Error("expected an evaluation error");
+  return { code: r.error.code, path: [...r.error.path] };
+}
+
+const mansionText = readFileSync(MANSION, "utf8");
+const mansion = (rules: string) => mansionText.replace(RULES_BLOCK, `rules:\n${rules}\n`);
+const houseText = readFileSync(HOUSE, "utf8");
+const house = (rules: string) => `${houseText}\nrules:\n${rules}\n`;
+
+// One rule adding a light to the mansion's level `lv`, with extra fields in the light.
+const light = (id: string, when: string, extra = "") =>
+  `  - {id: ${id}, when: '${when}', add: [{level: lv, equipment: [{id: l_${id}, type: light, mount: {kind: space, space: room}${extra}}]}]}`;
+
+const buildingsOf = (d: DataMap) => d.buildings as readonly DataMap[];
+const typeIds = (d: DataMap) => buildingsOf(d).flatMap((b) => (b.unit_types as readonly DataMap[]).map((t) => t.id));
+const unitTypes = (d: DataMap) =>
+  Object.fromEntries(buildingsOf(d).flatMap((b) => (b.units as readonly DataMap[]).map((u) => [u.id, u.type])));
+const rulesApplied = (d: DataMap) => (d.provenance as DataMap).rules_applied;
+
+const fixtureDir = "conformance/fixtures/evaluate";
+const usesRules = (file: string) => {
+  const fixture = JSON.parse(readFileSync(join(fixtureDir, file), "utf8")) as { input: { entry: string; files: Record<string, string> } };
+  return /^rules:/m.test(fixture.input.files[fixture.input.entry]!);
+};
+const ruleFixtures = readdirSync(fixtureDir)
+  .filter((f) => f.endsWith(".json") && usesRules(f))
+  .sort();
+const diverged = new Set(parseDivergences(readFileSync("conformance/divergences.yaml", "utf8")).map((d) => d.case));
+
+describe("evaluate fixtures with rules (S36-S42, S85, S89, S101)", () => {
+  it("are the 23 recorded cases", () => expect(ruleFixtures).toHaveLength(23));
+  it.each(ruleFixtures)("%s", (file) => {
+    const id = `evaluate/${file}`;
+    const fixture = parseFixture(id, readFileSync(join(fixtureDir, file), "utf8"));
+    const verdict = compareResult(fixture, evaluateAdapter(fixture.input));
+    if (diverged.has(id)) expect(verdict.match).toBe(false);
+    else expect(verdict.match ? "match" : verdict.reason).toBe("match");
+  });
+});
+
+describe("mansion.src.yaml (S36, S41, S42)", () => {
+  const out = ok(MANSION, mansionText);
+
+  it("evaluates to mansion.resolved.yaml except the evaluator name", () => {
+    const expected = sourceToData(parseSource(readFileSync("spec/examples/build/mansion.resolved.yaml"), []), []) as DataMap;
+    const strip = (d: DataMap): Data => ({ ...d, provenance: { ...(d.provenance as DataMap), evaluator: null } });
+    expect(strip(out)).toEqual(strip(expected));
+  });
+
+  it("splits the one written type into the corner and top-floor corner types", () => {
+    expect(typeIds(out)).toEqual(["type_1k", "type_1k__corner_outlet", "type_1k__corner_outlet__top_dryer"]);
+    const types = unitTypes(out);
+    expect(types.u201).toBe("type_1k__corner_outlet");
+    expect(types.u202).toBe("type_1k");
+    expect(types.u1001).toBe("type_1k__corner_outlet__top_dryer");
+  });
+});
+
+describe("condition facts (S36, S101)", () => {
+  // Each rule reads one fact; the units it matches show the fact's value per unit.
+  const facts = ok(
+    MANSION,
+    mansion(
+      [
+        light("corner", "=unit.corner"),
+        light("top", "=unit.top_floor"),
+        light("floor", "=unit.floor == 3"),
+        light("facing", '=unit.facing == "S"'),
+        light("area", "=unit.floor_area_mm2 > 26000000"),
+        light("layout", '=unit.layout == "1K"'),
+        light("room", '=unit.room_number == "704"'),
+        light("mirror", "=unit.mirror and unit.floor == 2"),
+        light("type", '=unit.type == "type_1k" and unit.floor == 9'),
+        light("floors", "=building.floors_above == 10 and unit.floor == 5 and unit.mirror"),
+        light("kind", '=building.kind == "mansion" and unit.room_number == "1010"'),
+      ].join("\n"),
+    ),
+  );
+  const applied = rulesApplied(facts) as { [id: string]: string[] };
+  const row = (f: number, ns: number[]) => ns.map((n) => `u${f}${String(n).padStart(2, "0")}`);
+  const all = Array.from({ length: 9 }, (_, i) => row(i + 2, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).flat();
+
+  it.each([
+    ["corner", Array.from({ length: 9 }, (_, i) => `u${i + 2}01`)],
+    ["top", row(10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])],
+    ["floor", row(3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])],
+    ["facing", all],
+    ["area", all],
+    ["layout", all],
+    ["room", ["u704"]],
+    ["mirror", row(2, [2, 4, 6, 8, 10])],
+    ["type", row(9, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])],
+    ["floors", row(5, [2, 4, 6, 8, 10])],
+    ["kind", ["u1010"]],
+  ])("%s", (rule, units) => expect(applied[rule]).toEqual(units));
+});
+
+describe("layer separation (S37)", () => {
+  it("rejects a rule on orientation that adds openings (EVL-10)", () => {
+    const rules = `  - {id: south, when: '=unit.facing == "S"', add: [{level: lv, openings: []}]}`;
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-10", path: ["rules", 0] });
+  });
+
+  it("checks every addition of the rule", () => {
+    const adds = `  - {id: s, when: '=unit.mirror or unit.facing == "S"', add: [{level: lv, equipment: []}, {level: lv, openings: []}]}`;
+    expect(fail(MANSION, mansion(adds))).toEqual({ code: "EVL-10", path: ["rules", 0] });
+  });
+
+  it("allows openings on facts not computed from openings", () => {
+    const rules = `  - {id: top, when: '=unit.top_floor and unit.floor_area_mm2 > 0', add: [{level: lv, openings: []}]}`;
+    expect(typeIds(ok(MANSION, mansion(rules)))).toEqual(["type_1k", "type_1k__top"]);
+  });
+});
+
+describe("added content reads parameters only (S38)", () => {
+  it("rejects =unit.… in an added value (EVL-13)", () => {
+    const rules = light("f", "=unit.corner", ", spec: {watts: =unit.floor}");
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("rejects building.… in a template and in an added element's when (EVL-13)", () => {
+    const template = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{id: 'l{building.floors_above}', type: light, mount: {kind: space, space: room}}]}]}`;
+    expect(fail(MANSION, mansion(template))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+    const when = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{when: '=building.kind == "mansion"', id: l, type: light, mount: {kind: space, space: room}}]}]}`;
+    expect(fail(MANSION, mansion(when))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("does not read text fields or ext as expressions", () => {
+    const rules = light("f", "=unit.corner", ", name: '=unit.floor', ext: {note: '=unit.floor'}");
+    const out = ok(MANSION, mansion(rules));
+    const added = buildingsOf(out)[0]!.unit_types as readonly DataMap[];
+    const lv = (added[1]!.levels as readonly DataMap[])[0]!;
+    expect((lv.equipment as readonly DataMap[]).at(-1)).toMatchObject({ id: "l_f", name: "=unit.floor", ext: { note: "=unit.floor" } });
+  });
+
+  it("evaluates parameters in added content", () => {
+    const rules = light("f", "=unit.corner", ", spec: {watts: =w / 91}");
+    const out = ok(MANSION, mansion(rules));
+    const lv = ((buildingsOf(out)[0]!.unit_types as readonly DataMap[])[1]!.levels as readonly DataMap[])[0]!;
+    expect((lv.equipment as readonly DataMap[]).at(-1)!.spec).toEqual({ watts: 40n });
+  });
+});
+
+describe("unknown facts (S39)", () => {
+  it("rejects unit.top_floor in a detached house (EVL-15)", () => {
+    const rules = `  - {id: top, when: '=unit.top_floor', add: [{level: f1, equipment: []}]}`;
+    expect(fail(HOUSE, house(rules))).toEqual({ code: "EVL-15", path: ["rules", 0, "when"] });
+  });
+
+  it("accepts facts that are known in a detached house", () => {
+    const rules = `  - {id: one, when: '=unit.floor == 1 and building.floors_above == 2', add: [{level: f1, equipment: []}]}`;
+    const out = ok(HOUSE, house(rules));
+    expect(rulesApplied(out)).toEqual({ one: ["unit_1"] });
+    expect(typeIds(out)).toEqual(["type_a__one"]);
+  });
+});
+
+describe("validation before rules (S40)", () => {
+  // Two spaces named hall on the ground floor: an ID-01 error.
+  const broken = (rules: string) => mansion(rules).replace("- {id: ev, kind: elevator", "- {id: hall, kind: elevator");
+
+  it("rejects rules on a document that does not validate (EVL-16)", () => {
+    expect(fail(MANSION, broken(light("f", "=unit.corner")))).toEqual({ code: "EVL-16", path: ["rules"] });
+  });
+
+  it("evaluates the same document when it has no rules", () => {
+    const out = ok(MANSION, broken("").replace(RULES_BLOCK, ""));
+    expect(validate(out).items.some((i) => i.severity === "error")).toBe(true);
+  });
+});
+
+describe("new unit types (S41, S42)", () => {
+  const rules = [light("z_mirror", "=unit.mirror"), light("a_second", "=unit.floor == 2")].join("\n");
+  const out = ok(MANSION, mansion(rules));
+
+  it("joins rule ids in written order and orders types by their first unit", () => {
+    expect(typeIds(out)).toEqual(["type_1k", "type_1k__a_second", "type_1k__z_mirror__a_second", "type_1k__z_mirror"]);
+    const types = unitTypes(out);
+    expect([types.u201, types.u202, types.u203, types.u301, types.u302]).toEqual([
+      "type_1k__a_second",
+      "type_1k__z_mirror__a_second",
+      "type_1k__a_second",
+      "type_1k",
+      "type_1k__z_mirror",
+    ]);
+  });
+
+  it("copies the type and appends each matched rule's content in rule order", () => {
+    const both = (buildingsOf(out)[0]!.unit_types as readonly DataMap[]).find((t) => t.id === "type_1k__z_mirror__a_second")!;
+    const original = (buildingsOf(out)[0]!.unit_types as readonly DataMap[])[0]!;
+    const ids = (t: DataMap) => ((t.levels as readonly DataMap[])[0]!.equipment as readonly DataMap[]).map((e) => e.id);
+    expect(ids(both)).toEqual([...ids(original), "l_z_mirror", "l_a_second"]);
+    expect({ ...both, id: null, levels: null }).toEqual({ ...original, id: null, levels: null });
+  });
+
+  it("records the units of each rule in provenance", () => {
+    const evens = (f: number) => [2, 4, 6, 8, 10].map((n) => `u${f}${String(n).padStart(2, "0")}`);
+    expect(rulesApplied(out)).toEqual({
+      z_mirror: Array.from({ length: 9 }, (_, i) => evens(i + 2)).flat(),
+      a_second: Array.from({ length: 10 }, (_, i) => `u2${String(i + 1).padStart(2, "0")}`),
+    });
+  });
+
+  it("removes an original type that no unit uses any more", () => {
+    const every = ok(MANSION, mansion(light("every", "=true")));
+    expect(typeIds(every)).toEqual(["type_1k__every"]);
+  });
+
+  it("keeps the types and records empty lists when no unit matches", () => {
+    const none = ok(MANSION, mansion(light("none", "=false")));
+    expect(typeIds(none)).toEqual(["type_1k"]);
+    expect(rulesApplied(none)).toEqual({ none: [] });
+  });
+
+  it("writes no rules_applied without rules", () => {
+    const out = ok(MANSION, mansion("  []"));
+    expect(Object.hasOwn(out.provenance as DataMap, "rules_applied")).toBe(false);
+  });
+});
+
+describe("ids rules create (S85)", () => {
+  const clash = JSON.parse(readFileSync(join(fixtureDir, "case-rules-rule_type_id_clash.json"), "utf8")) as {
+    input: { entry: string; files: Record<string, string> };
+  };
+  const files = clash.input.files;
+  const runClash = (text: string) =>
+    evaluate(clash.input.entry, {
+      readFile: (p) => (p === clash.input.entry ? encoder.encode(text) : Object.hasOwn(files, p) ? encoder.encode(files[p]!) : undefined),
+    });
+
+  it("rejects a written unit type id equal to one rules create (EVL-12)", () => {
+    const r = runClash(files[clash.input.entry]!);
+    expect(r.ok ? null : { code: r.error.code, path: r.error.path }).toEqual({ code: "EVL-12", path: ["rules"] });
+  });
+
+  it("accepts the same written id when the rules create no such type", () => {
+    const r = runClash(files[clash.input.entry]!.replaceAll("when: =unit.corner", "when: =false"));
+    expect(r.ok && typeIds(r.doc).includes("type_1k__corner_outlet")).toBe(true);
+  });
+});
+
+describe("malformed rules (S89)", () => {
+  it.each([
+    ["an extra key in a rule", `  - {id: r, when: '=true', add: [], note: x}`, ["rules", 0]],
+    ["a rule id that is not an id", `  - {id: R1, when: '=true', add: []}`, ["rules", 0]],
+    ["a when that is not an expression", `  - {id: r, when: true, add: []}`, ["rules", 0, "when"]],
+    ["an add that is not a list", `  - {id: r, when: '=true', add: {level: lv}}`, ["rules", 0]],
+    ["an addition of spaces", `  - {id: r, when: '=true', add: [{level: lv, spaces: []}]}`, ["rules", 0, "add", 0]],
+    ["an addition without level", `  - {id: r, when: '=true', add: [{equipment: []}]}`, ["rules", 0, "add", 0]],
+    ["an addition whose list is not a list", `  - {id: r, when: '=true', add: [{level: lv, equipment: {id: x}}]}`, ["rules", 0, "add", 0, "equipment"]],
+  ])("rejects %s (EVL-12)", (_name, rules, path) => {
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path });
+  });
+
+  it("rejects rules that are not a list (EVL-12)", () => {
+    expect(fail(MANSION, mansion("  r: {id: r}"))).toEqual({ code: "EVL-12", path: ["rules"] });
+  });
+
+  it("rejects a fact that does not exist (EVL-02)", () => {
+    expect(fail(MANSION, mansion(light("r", "=unit.balcony")))).toEqual({ code: "EVL-02", path: ["rules", 0, "when"] });
+  });
+
+  it("rejects a condition that is not a boolean (EVL-03)", () => {
+    expect(fail(MANSION, mansion(light("r", "=unit.floor")))).toEqual({ code: "EVL-03", path: ["rules", 0, "when"] });
+  });
+});

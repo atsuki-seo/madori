@@ -68,7 +68,7 @@ describe("README command examples (G-MD-README)", () => {
     expect(has(/^npx madori validate \S+/)).toBe(true);
     expect(has(/^npx madori build \S+/)).toBe(true);
     expect(has(/^npx tsx example\.ts$/)).toBe(true);
-    expect(has(/^npm run conformance -- --json --require all$/)).toBe(true);
+    expect(has(/^npm run conformance -- --json --require$/)).toBe(true);
   });
 
   it("every code block succeeds, in README order, from the repository root", { timeout: 300_000 }, () => {

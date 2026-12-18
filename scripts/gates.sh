@@ -1,18 +1,119 @@
 #!/usr/bin/env bash
+# Usage: bash scripts/gates.sh [<gate ID> ...]   (no ID runs every gate; an unknown or repeated ID exits 2
+# before any gate runs). scripts/test-gates.sh sources this file, so sourcing must not run the gates.
 set -uo pipefail
 
-cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python3}
 
-# git grep exits 1 on no match, so these gates pass on empty stdout instead of exit status.
-# stderr passes through because npx prints notices there.
-expect_empty() {
-  local out
+# For git grep: exit 1 (no match) passes; exit 0 prints the matches and fails; any other status means
+# the search did not run, so it fails too. stderr passes through.
+expect_no_match() {
+  local out rc
   out=$("$@")
-  if [ -n "$out" ]; then
-    printf '%s\n' "$out"
-    return 1
-  fi
+  rc=$?
+  case $rc in
+    1) return 0 ;;
+    0) printf '%s\n' "$out" ;;
+    *) [ -n "$out" ] && printf '%s\n' "$out"; echo "$1 $2 exited with status $rc" ;;
+  esac
+  return 1
+}
+
+# Fails when a path a grep gate searches holds no file, so a moved or deleted path cannot pass as clean.
+expect_files() {
+  local path count status=0
+  for path in "$@"; do
+    count=$(git ls-files --cached --others --exclude-standard -- "$path" | wc -l) || {
+      echo "git ls-files failed for $path"
+      status=1
+      continue
+    }
+    [ "$count" -gt 0 ] || { echo "no files under $path"; status=1; }
+  done
+  return "$status"
+}
+
+expect_unchanged() {
+  local out rc
+  out=$(git status --porcelain --untracked-files=all -- "$1")
+  rc=$?
+  [ "$rc" -eq 0 ] || { echo "git status exited with status $rc"; return 1; }
+  [ -z "$out" ] || { printf '%s\n' "$out"; return 1; }
+}
+
+# vitest counts a file that fails to load in numFailedTestSuites only, not in any test count.
+vitest_report_ok() {
+  node - "$@" <<'EOF'
+const { readFileSync } = require("node:fs");
+const { relative } = require("node:path");
+const [report, ...files] = process.argv.slice(2);
+const r = JSON.parse(readFileSync(report, "utf8"));
+const problems = [];
+for (const key of ["numFailedTests", "numPendingTests", "numTodoTests", "numFailedTestSuites"]) {
+  if (r[key] !== 0) problems.push(`${key}=${r[key]}`);
+}
+if (!(r.numTotalTests > 0 && r.numPassedTests === r.numTotalTests)) {
+  problems.push(`numPassedTests=${r.numPassedTests} numTotalTests=${r.numTotalTests}`);
+}
+const got = new Set(r.testResults.map((t) => relative(process.cwd(), t.name)));
+const want = new Set(files);
+const missing = [...want].filter((f) => !got.has(f));
+const extra = [...got].filter((f) => !want.has(f));
+if (missing.length > 0) problems.push(`not in the report: ${missing.join(", ")}`);
+if (extra.length > 0) problems.push(`not asked for: ${extra.join(", ")}`);
+for (const t of r.testResults) {
+  if (t.status === "failed" && t.message) problems.push(`${relative(process.cwd(), t.name)}: ${t.message}`);
+  for (const a of t.assertionResults) if (a.status === "failed") problems.push(`failed: ${a.fullName}`);
+}
+console.log(`tests: ${r.numPassedTests} of ${r.numTotalTests} passed in ${got.size} files`);
+for (const p of problems) console.log(p);
+process.exit(problems.length === 0 ? 0 : 1);
+EOF
+}
+
+vitest_gate() {
+  local report=$1 rc
+  shift
+  # A report left by an earlier run must not be judged.
+  mkdir -p "$(dirname "$report")" && rm -f "$report" || return 1
+  npx vitest run --reporter=json --outputFile="$report" "$@"
+  rc=$?
+  vitest_report_ok "$report" "$@" && [ "$rc" -eq 0 ]
+}
+
+# Compares each kind's checked count with its tracked fixtures, so a deleted fixture of one kind cannot be
+# hidden by an untracked one of another.
+conformance_report_ok() {
+  node --import tsx --input-type=module - "$1" <<'EOF'
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+const { KINDS } = await import("./scripts/lib/fixtures.ts");
+const r = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const keys = ["checked", "passed", "failed", "unimplemented", "divergences", "stale", "incomplete"];
+console.log(keys.map((k) => `${k}=${r[k]}`).join(" "));
+let listed;
+try {
+  listed = execFileSync("git", ["ls-files", "-z", "--", "conformance/fixtures/*/*.json"], { encoding: "utf8" });
+} catch {
+  console.log("git ls-files failed");
+  process.exit(1);
+}
+const tracked = new Map();
+for (const f of listed.split("\0").filter(Boolean)) {
+  const kind = f.split("/")[2];
+  tracked.set(kind, (tracked.get(kind) ?? 0) + 1);
+}
+const problems = [];
+for (const kind of new Set([...KINDS, ...tracked.keys(), ...Object.keys(r.byKind ?? {})])) {
+  const checked = r.byKind?.[kind]?.checked ?? 0;
+  const want = tracked.get(kind) ?? 0;
+  if (checked !== want) problems.push(`${kind}: checked=${checked} but git lists ${want} fixtures`);
+}
+const unchecked = KINDS.filter((k) => !(r.byKind?.[k]?.checked > 0));
+if (unchecked.length > 0) problems.push(`no fixture checked for ${unchecked.join(", ")}`);
+for (const p of problems) console.log(p);
+process.exit(problems.length === 0 ? 0 : 1);
+EOF
 }
 
 gate_types() {
@@ -24,68 +125,68 @@ gate_types() {
 }
 
 gate_test() {
-  mkdir -p .cache &&
-    npx vitest run --reporter=json --outputFile=.cache/vitest.json &&
-    node -e 'const r=require("./.cache/vitest.json");process.exit(r.numFailedTests===0&&r.numTotalTests>0?0:1)'
+  local list
+  list=$(git ls-files --cached --others --exclude-standard -- 'test/*.test.ts') || { echo "git ls-files failed"; return 1; }
+  [ -n "$list" ] || { echo "no test files"; return 1; }
+  local files
+  mapfile -t files <<<"$list"
+  vitest_gate .cache/vitest.json "${files[@]}"
+}
+
+gate_readme() {
+  vitest_gate .cache/vitest-readme.json test/readme.test.ts
 }
 
 gate_spec_unchanged() {
-  git diff --exit-code b6ef7b1 HEAD -- spec/ &&
-    test -z "$(git status --porcelain --untracked-files=all -- spec/)"
-}
-
-layer_hits() {
-  git grep --untracked -nE "(from|import\\(|require\\()\\s*['\"](node:|fs|path|crypto|process|os|url|module)" -- src/core
-  git grep --untracked -nE '\b(process|Buffer|__dirname|require)\b' -- src/core
+  git diff --exit-code b6ef7b1 HEAD -- spec/ && expect_unchanged spec/
 }
 
 gate_layer() {
-  expect_empty layer_hits
+  local status=0
+  expect_files src/core || return 1
+  expect_no_match git grep --untracked -nE "(from|import\\(|require\\()\\s*['\"](node:|fs|path|crypto|process|os|url|module)" -- src/core || status=1
+  expect_no_match git grep --untracked -nE '\b(process|Buffer|__dirname|require)\b' -- src/core || status=1
+  return "$status"
 }
 
-english_hits() {
-  git grep -nP '[\p{Han}\p{Hiragana}\p{Katakana}]' -- . ':!spec' ':!conformance/fixtures' ':!conformance/cases' ':!src/core/generated'
-  git grep -nE '/hom[e]/|Documents/mador[i]' -- . ':!spec'
+gate_exact() {
+  local paths=(src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/box.ts src/core/geom/surd.ts src/core/geom/cover.ts)
+  expect_files "${paths[@]}" || return 1
+  expect_no_match git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- "${paths[@]}"
 }
 
+# Japanese text is expected only in spec/, conformance/fixtures/, and the JSON generated from spec/.
 gate_english() {
-  expect_empty english_hits
+  local status=0
+  expect_no_match git grep --untracked -nP '[\p{Han}\p{Hiragana}\p{Katakana}]' -- . ':!spec' ':!conformance/fixtures' \
+    ':!src/core/generated/model.json' ':!src/core/generated/rules.json' \
+    ':!src/core/generated/ruleset-jp-fair-display.json' ':!src/core/generated/schemas.json' || status=1
+  expect_no_match git grep --untracked -nE '/hom[e]/|Documents/mador[i]' -- . ':!spec' || status=1
+  return "$status"
 }
 
 gate_fixtures_fresh() {
-  "$PY" conformance/export.py &&
-    expect_empty git status --porcelain -- conformance/fixtures
+  "$PY" conformance/export.py && expect_unchanged conformance/fixtures
 }
 
 gate_model_fresh() {
-  "$PY" conformance/export_model.py &&
-    expect_empty git status --porcelain -- src/core/generated
+  "$PY" conformance/export_model.py && expect_unchanged src/core/generated
 }
 
 gate_runner_selftest() {
   bash scripts/test-conformance-runner.sh
 }
 
-# Report only until the adapters exist: it fails only when the runner cannot produce a report.
-# Fixture kinds whose implementation is finished; the conformance gate fails on any failure in them.
-# Extended at each phase gate until it becomes "all" (P5-G).
-REQUIRED_KINDS="all"
-
-gate_conformance_report() {
-  mkdir -p .cache
-  local status=0
-  npx tsx scripts/conformance.ts --json --require "$REQUIRED_KINDS" > .cache/conformance.json || status=$?
-  node -e '
-      const r = require("./.cache/conformance.json");
-      const keys = ["checked", "passed", "failed", "unimplemented", "divergences", "stale", "incomplete"];
-      console.log(keys.map((k) => k + "=" + r[k]).join(" ") + " (required: '"$REQUIRED_KINDS"')");' || return 1
-  return "$status"
+gate_gates_selftest() {
+  bash scripts/test-gates.sh
 }
 
-gate_exact() {
-  local hits
-  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/box.ts src/core/geom/surd.ts src/core/geom/cover.ts || true)
-  [ -z "$hits" ] || { echo "$hits"; return 1; }
+gate_conformance_report() {
+  local status=0
+  mkdir -p .cache && rm -f .cache/conformance.json || return 1
+  npx tsx scripts/conformance.ts --json --require > .cache/conformance.json || status=$?
+  conformance_report_ok .cache/conformance.json || return 1
+  return "$status"
 }
 
 gate_codes() {
@@ -100,18 +201,15 @@ gate_determinism() {
   bash scripts/determinism.sh
 }
 
-gate_readme() {
-  npx vitest run test/readme.test.ts
-}
-
 gate_pyyaml() {
   bash scripts/check-pyyaml-roundtrip.sh
 }
 
-gates=(
+GATES=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
   "G-MD-RUNNER-SELFTEST gate_runner_selftest"
+  "G-MD-GATES-SELFTEST gate_gates_selftest"
   "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-CODES gate_codes"
   "G-MD-EXAMPLES gate_examples"
@@ -122,25 +220,51 @@ gates=(
   "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
   "G-MD-README gate_readme"
+  "G-MD-FIXTURES-FRESH gate_fixtures_fresh"
+  "G-MD-MODEL-FRESH gate_model_fresh"
 )
-[ -f conformance/export.py ] && gates+=("G-MD-FIXTURES-FRESH gate_fixtures_fresh")
-[ -f conformance/export_model.py ] && gates+=("G-MD-MODEL-FRESH gate_model_fresh")
 
-failed=()
-for entry in "${gates[@]}"; do
-  name=${entry%% *}
-  fn=${entry#* }
-  echo "== $name"
-  if "$fn"; then
-    echo "PASS $name"
-  else
-    echo "FAIL $name"
-    failed+=("$name")
+select_gates() {
+  local id entry found seen=" "
+  if [ $# -eq 0 ]; then
+    printf '%s\n' "${GATES[@]}"
+    return 0
   fi
-done
+  for id in "$@"; do
+    case $seen in *" $id "*) echo "gate named twice: $id" >&2; return 2 ;; esac
+    seen+="$id "
+    found=
+    for entry in "${GATES[@]}"; do
+      [ "${entry%% *}" = "$id" ] && found=$entry
+    done
+    [ -n "$found" ] || { echo "unknown gate: $id (known: ${GATES[*]%% *})" >&2; return 2; }
+    printf '%s\n' "$found"
+  done
+}
 
-if [ ${#failed[@]} -gt 0 ]; then
-  echo "Failed gates: ${failed[*]}"
-  exit 1
+main() {
+  cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+  local list selected entry name fn failed=()
+  list=$(select_gates "$@") || exit 2
+  mapfile -t selected <<<"$list"
+  for entry in "${selected[@]}"; do
+    name=${entry%% *}
+    fn=${entry#* }
+    echo "== $name"
+    if "$fn"; then
+      echo "PASS $name"
+    else
+      echo "FAIL $name"
+      failed+=("$name")
+    fi
+  done
+  if [ ${#failed[@]} -gt 0 ]; then
+    echo "Failed gates: ${failed[*]}"
+    exit 1
+  fi
+  echo "All gates passed."
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
 fi
-echo "All gates passed."

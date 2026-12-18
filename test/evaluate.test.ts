@@ -50,29 +50,45 @@ function fail(src: string, params?: Record<string, string>): { code: string; pat
 
 const doc = (body: string) => `madori: "1.0"\n${body}`;
 
+function fixtureSource(id: string): string {
+  const { input } = JSON.parse(readFileSync(join("conformance/fixtures", `${id}.json`), "utf8")) as {
+    input: { entry: string; files: Record<string, string>; params: Record<string, string> };
+  };
+  if (Object.keys(input.files).length !== 1 || Object.keys(input.params).length !== 0) {
+    throw new Error(`${id} is not one file without --param values`);
+  }
+  return input.files[input.entry]!;
+}
+
 describe("YAML 1.2 (S1)", () => {
   it("reads yes, no, on, off, y, n as strings", () => {
     const out = ok(doc("params: {p: yes}\nsite: {v: =p, a: on, b: off, c: no, d: y, e: n}"));
     expect(out.site).toEqual({ v: "yes", a: "on", b: "off", c: "no", d: "y", e: "n" });
     expect((out.provenance as { params: Plain }).params).toEqual({ p: "yes" });
+    const yes = ok(fixtureSource("evaluate/case-evaluate-yaml11_yes"));
+    expect(yes.site).toEqual({ v: "yes" });
+    expect((yes.provenance as { params: Plain }).params).toEqual({ p: "yes" });
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_on")).site).toEqual({ v: "on", w: "off", x: "y" });
   });
 
   it("reads 1e3 as the number 1000", () => {
     const out = ok(doc("params: {p: 1e3}\nsite: {v: 1e3, w: =p, x: =p + 1}"));
     expect(out.site).toEqual({ v: 1000n, w: 1000n, x: 1001n });
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_exponent")).site).toEqual({ v: 1000n, w: 1000n });
   });
 
   it("reads 010 as 10 and 0o10 as 8", () => {
-    expect(site("site: {v: 010, w: 0o10}")).toEqual({ v: 10n, w: 8n });
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_octal")).site).toEqual({ v: 10n, w: 8n });
   });
 
   it("reads an unquoted date as a string", () => {
-    expect(site("site: {v: 2026-12-14}")).toEqual({ v: "2026-12-14" });
-    expect(site('params: {as_of: 2026-12-14}\nsite: {v: \'=years_since("2019-12")\'}')).toEqual({ v: 7n });
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_date_value")).site).toEqual({ v: "2026-12-14" });
+    // as_of is the string "2026-12-14", seven years after 2019-12.
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_date_param")).site).toEqual({ v: 7n });
   });
 
   it("reads an unquoted yes key as a string key", () => {
-    expect(site("site: {yes: 1}")).toEqual({ yes: 1n });
+    expect(ok(fixtureSource("evaluate/case-evaluate-yaml11_key_yes")).site).toEqual({ yes: 1n });
   });
 
   it("reads decimals exactly and integers above 2^53 without rounding", () => {
@@ -100,18 +116,19 @@ describe("keys that are not strings (S3)", () => {
 
 describe("no anchors, aliases, or tags (SPEC 3.1)", () => {
   it.each([
-    ["an anchor with its alias", "site: {a: &x 1, b: *x}"],
-    ["an anchor without an alias", "site: {a: &x 1}"],
-    ["an anchor on a table", "site: &s {a: 1}"],
-    ["an anchor on a key", "site: {&k a: 1}"],
-    ["an unknown tag", "site: {a: !foo 1}"],
-    ["a core tag", "site: {a: !!str 1}"],
-    ["the non-specific tag", "site: {a: ! 1}"],
-    ["a set", "site: {a: !!set {x}}"],
-    ["binary data", "site: {a: !!binary aGk=}"],
+    ["an anchor with its alias", fixtureSource("evaluate/case-evaluate-yaml_anchor_alias")],
+    ["an anchor on a scalar with its alias", doc("site: {a: &x 1, b: *x}")],
+    ["an anchor without an alias", doc("site: {a: &x 1}")],
+    ["an anchor on a table", doc("site: &s {a: 1}")],
+    ["an anchor on a key", doc("site: {&k a: 1}")],
+    ["an unknown tag", doc("site: {a: !foo 1}")],
+    ["a core tag", fixtureSource("evaluate/case-evaluate-yaml_core_tag")],
+    ["the non-specific tag", doc("site: {a: ! 1}")],
+    ["a set", doc("site: {a: !!set {x}}")],
+    ["binary data", doc("site: {a: !!binary aGk=}")],
     ["a tag on the document", '--- !foo\nmadori: "1.0"'],
-  ])("rejects %s with EVL-12", (_name, body) => {
-    expect(fail(body.startsWith("---") ? body : doc(body))).toEqual({ code: "EVL-12", path: [] });
+  ])("rejects %s with EVL-12", (_name, src) => {
+    expect(fail(src)).toEqual({ code: "EVL-12", path: [] });
   });
 
   it("rejects them in a --param value", () => {
@@ -124,8 +141,12 @@ describe("no anchors, aliases, or tags (SPEC 3.1)", () => {
 });
 
 describe("the document version (SPEC 11)", () => {
-  it.each(["2.0", "10.1", "0.9"])('rejects madori: "%s", a major version it does not know (EVL-12)', (v) => {
-    expect(fail(`madori: "${v}"\nsite: {}`)).toEqual({ code: "EVL-12", path: ["madori"] });
+  it.each([
+    ["2.0", fixtureSource("evaluate/case-evaluate-version_major_2")],
+    ["10.1", 'madori: "10.1"\nsite: {}'],
+    ["0.9", 'madori: "0.9"\nsite: {}'],
+  ])('rejects madori: "%s", a major version it does not know (EVL-12)', (_v, src) => {
+    expect(fail(src)).toEqual({ code: "EVL-12", path: ["madori"] });
   });
 
   it.each(["1.0", "1.1", "1"])('reads madori: "%s"', (v) => {
@@ -371,14 +392,21 @@ describe("the expansion limit (S26)", () => {
   });
 
   it("counts elements after when", () => {
-    expect(site("site: {xs: [{repeat: {i: '1..100001'}, when: '=i == 1', v: =i}]}")).toEqual({ xs: [{ v: 1n }] });
-    expect(site("site: {xs: [{repeat: [{i: '1..400'}, {j: '1..251'}], when: '=i == 1 and j == 1'}]}")).toEqual({ xs: [{}] });
+    // 100,001 values of i, of which when keeps one.
+    expect(ok(fixtureSource("evaluate/case-evaluate-repeat_limit_over_filtered")).site).toEqual({ xs: [{ v: 1n }] });
+    // 400 x 251 combinations of i and j, of which when keeps one.
+    expect(ok(fixtureSource("evaluate/case-evaluate-repeat_limit_nested_over")).site).toEqual({ xs: [{}] });
   });
 
   it("evaluates when before the count passes the limit", () => {
     expect(fail(doc("site: {xs: [{repeat: {i: '1..200000'}, when: '=i + j != 4'}]}"))).toEqual({
       code: "EVL-02",
       path: ["site", "xs", 0, "when"],
+    });
+    // The seventh equipment item repeats i over 1..200000 with when: =i + j != 4, and j is undefined.
+    expect(fail(fixtureSource("evaluate/test_eval-0011"))).toEqual({
+      code: "EVL-02",
+      path: ["buildings", 0, "unit_types", 0, "levels", 0, "equipment", 6, "when"],
     });
   });
 

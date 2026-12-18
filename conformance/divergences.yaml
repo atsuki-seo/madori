@@ -127,3 +127,9 @@
   reference: "crashes with an uncaught IndexError on include at: [0] (it checks only that the items are integers, then reads at[1])"
   ts: "at is not a point of two integer coordinates: EVL-03 at the include entry"
   test: "test/evaluate.components.test.ts > the at: [0] divergence (S88, plan section 8) > is EVL-03 at the include entry where the reference crashes"
+- case: validate/case-validate-fixture_out_by_half.json
+  type: spec-governs
+  spec: "8.2"
+  reference: "no FIX-01 (the space is grown by buffer(0.5) before the containment test, so a footprint 0.5 mm outside fits)"
+  ts: "FIX-01 (containment is tested exactly on the integer polygons; SPEC 8.2 sets no tolerance for straight edges)"
+  test: "test/validate.units.test.ts > containment without tolerance (SPEC 8.2) > reports FIX-01 for a footprint 0.5 mm outside its space"

@@ -764,8 +764,9 @@ Write only these four kinds of entries. Facts learned during implementation go d
   - P3-G — push `15d3372`, CI run `50193449544` (success). Divergences: 19 entries from 5 causes
   - P4-G — push `e06d1ad`, CI run `50198343375` (success). Divergences: 20 entries from 5 causes
   - P5-G — push `12ca5e7`, CI run `50203896124` (success). Fixtures 1388/1388, rule codes 98/98, examples 9/9. Divergences: 20 entries from 5 causes
+  - P6 — push `218b5ff`, CI run `50209165160` (success)
 - Changed outputs: none (`spec/` is not changed)
-- End: (written in P6-4)
+- End: `218b5ff` — all 17 goals pass locally and in CI: fixtures 1395/1395, rule codes 98/98, examples 9/9, 2013 tests; 25 divergences from 9 causes, all listed in `conformance/divergences.yaml` for the spec author (§10)
 
 ---
 

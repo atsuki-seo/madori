@@ -104,6 +104,9 @@ for dir in "$TMP"/oracle/*/; do
 done
 
 CASES=$(find "$TMP/fixtures" -name '*.json' | wc -l)
+mkdir -p "$TMP/expr-only"
+cp -r "$TMP/oracle/expr" "$TMP/expr-only/expr"
+EXPR_CASES=$(find "$TMP/expr-only" -name '*.json' | wc -l)
 failures=0
 
 run() {
@@ -150,35 +153,51 @@ restore() {
 }
 
 restore
-run "1 unchanged fixtures pass --require all" 0 \
-  "r.checked === $CASES && r.passed === $CASES && r.failed === 0 && r.floatLastUnit === 0" --require all
+run "1 unchanged fixtures pass --require" 0 \
+  "r.checked === $CASES && r.passed === $CASES && r.failed === 0 && r.floatLastUnit === 0" --require
 
 change_expect
-run "2a one changed expected value fails" 1 "r.failed === 1" --require all
+run "2a one changed expected value fails" 1 "r.failed === 1" --require
 restore
-run "2b restoring it passes" 0 "r.failed === 0" --require all
+run "2b restoring it passes" 0 "r.failed === 0" --require
 
 divergence "$EXPR_OK" full
-run "3a divergence listing a matching case is stale" 1 "r.stale === 1 && r.failed === 0 && r.incomplete === 0" --require all
+run "3a divergence listing a matching case is stale" 1 "r.stale === 1 && r.failed === 0 && r.incomplete === 0" --require
 restore
-run "3b removing it passes" 0 "r.stale === 0" --require all
+run "3b removing it passes" 0 "r.stale === 0" --require
 
 change_expect
 divergence "$EXPR_OK" partial
-run "4a divergence missing a field is incomplete" 1 "r.incomplete === 1 && r.stale === 0 && r.failed === 0" --require all
+run "4a divergence missing a field is incomplete" 1 "r.incomplete === 1 && r.stale === 0 && r.failed === 0" --require
 divergence "$EXPR_OK" full
-run "4b completing it accepts the changed case" 0 "r.incomplete === 0 && r.failed === 0 && r.divergences === 1" --require all
+run "4b completing it accepts the changed case" 0 "r.incomplete === 0 && r.failed === 0 && r.divergences === 1" --require
 restore
 
-run "5a kind with no adapter is unimplemented" 1 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters" --require expr
+run "5a kind with no adapter is unimplemented" 1 "r.checked === $EXPR_CASES && r.unimplemented === $EXPR_CASES" \
+  --fixtures "$TMP/expr-only" --adapters "$TMP/no-adapters" --require
 run "5b without --require it only reports" 0 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters"
 
 export FAKE_CR=rounded
-run "6a correctly rounded values pass as float-last-unit" 0 "r.failed === 0 && r.floatLastUnit === 1" --require all
+run "6a correctly rounded values pass as float-last-unit" 0 "r.failed === 0 && r.floatLastUnit === 1" --require
 export FAKE_CR=other
 run "6b a value equal to neither the reference nor the correctly rounded one fails" 1 \
-  "r.failed === 1 && r.floatLastUnit === 0" --require all
+  "r.failed === 1 && r.floatLastUnit === 0" --require
 unset FAKE_CR
+
+# --require is a flag; the old value form is a usage error.
+for arg in "--require all" "--require expr" "--require=all"; do
+  # shellcheck disable=SC2086
+  npx --no tsx scripts/conformance.ts --json --fixtures "$TMP/fixtures" --adapters "$TMP/adapters" \
+    --divergences "$TMP/divergences.yaml" $arg > "$TMP/stdout" 2>"$TMP/stderr"
+  rc=$?
+  if [ "$rc" -eq 2 ] && [ ! -s "$TMP/stdout" ]; then
+    echo "PASS 7 $arg is a usage error (exit 2)"
+  else
+    echo "FAIL 7 $arg is a usage error (exit $rc, wanted 2)"
+    grep -v '^npm notice' "$TMP/stderr"
+    failures=$((failures + 1))
+  fi
+done
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures runner self-test check(s) failed"

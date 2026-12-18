@@ -2,6 +2,7 @@
 # Usage: bash scripts/gates.sh [<gate ID> ...]   (no ID runs every gate; an unknown or repeated ID exits 2
 # before any gate runs). scripts/test-gates.sh sources this file, so sourcing must not run the gates.
 set -uo pipefail
+export LC_ALL=C.UTF-8
 
 PY=${PY:-.venv/bin/python3}
 

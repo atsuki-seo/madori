@@ -636,3 +636,44 @@ describe("as_of and the date functions (evaluate-fixes S1-S3)", () => {
     expect(site(src)).toEqual({ xs: [{ v: 10n }], y: 6n });
   });
 });
+
+describe("ids a template makes equal (evaluate-fixes S4, S5)", () => {
+  const level = (body: string) => doc(`params: {k: 1}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, ${body}}]}]}]`);
+  const levelPath = ["buildings", 0, "unit_types", 0, "levels", 0];
+  const nodesPath = [...levelPath, "nodes"];
+  const heightsPath = [...levelPath, "spaces", 0, "ceiling", "heights"];
+  const levelOf = (body: string) =>
+    (ok(level(body)) as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+
+  it("rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)", () => {
+    expect(fail(level("nodes: {p1: [0, 0], 'p{k}': [5, 5]}"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect(fail(level("nodes: {'p{k}': [0, 0], 'p{k * 1}': [5, 5]}"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-node_key_template_clash"))).toEqual({ code: "EVL-17", path: nodesPath });
+  });
+
+  it("rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)", () => {
+    expect(fail(level("spaces: [{id: s, ceiling: {heights: {p1: 2400, 'p{k}': 2600}}}]"))).toEqual({ code: "EVL-17", path: heightsPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-heights_key_template_clash"))).toEqual({ code: "EVL-17", path: heightsPath });
+  });
+
+  it("keeps distinct ids (S4)", () => {
+    expect(levelOf("nodes: {p1: [0, 0], 'p{k + 1}': [5, 5]}, spaces: [{id: s, ceiling: {heights: {p1: 2400, 'p{k + 1}': 2600}}}]")).toEqual({
+      id: "lv",
+      nodes: { p1: [0n, 0n], p2: [5n, 5n] },
+      spaces: [{ id: "s", ceiling: { heights: { p1: 2400n, p2: 2600n } } }],
+    });
+  });
+
+  it("rejects an id a repeat in the array form makes twice with EVL-17 (S5)", () => {
+    expect(fail(level("nodes: [{id: p2, at: [0, 0]}, {repeat: {i: '1..3'}, id: 'p{i}', at: [=i, 0]}]"))).toEqual({
+      code: "EVL-17",
+      path: nodesPath,
+    });
+    expect(fail(level("nodes: [{repeat: {i: '1..2'}, id: 'p{k}', at: [=i, 0]}]"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect((levelOf("nodes: [{id: p0, at: [0, 0]}, {repeat: {i: '1..2'}, id: 'p{i}', at: [=i, 0]}]") as { nodes: Plain }).nodes).toEqual({
+      p0: [0n, 0n],
+      p1: [1n, 0n],
+      p2: [2n, 0n],
+    });
+  });
+});

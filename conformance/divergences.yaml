@@ -169,3 +169,15 @@
   reference: "evaluates parameters in name order with only the names they write as dependencies, so age, sorting before as_of, calls years_since without it: EVL-11 at params.age"
   ts: "an expression that calls a date function depends on as_of, which the function reads (5.3, 5.5): age is 7"
   test: "test/evaluate.test.ts > as_of and the date functions (evaluate-fixes S1-S3) > evaluates age after as_of where the reference reports EVL-11 (S1)"
+- case: evaluate/case-evaluate-node_key_template_clash.json
+  type: spec-governs
+  spec: "5.4, 5.8"
+  reference: "the key p{k} with k = 1 overwrites p1: one node p1 at [5, 5]"
+  ts: "node ids made by expansion are distinct (EVL-17): EVL-17 at the node table"
+  test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)"
+- case: evaluate/case-evaluate-heights_key_template_clash.json
+  type: spec-governs
+  spec: "5.4, 3.5"
+  reference: "the key p{k} with k = 1 overwrites p1: the height of p1 is 2600"
+  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table"
+  test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)"

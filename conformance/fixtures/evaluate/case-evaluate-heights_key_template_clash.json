@@ -1,0 +1,55 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "the height table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)",
+ "claims": [
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {k: 1}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {p1: 2400, \"p{k}\": 2600}}}]}]}]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "spaces": [
+          {
+           "id": "s",
+           "ceiling": {
+            "heights": {
+             "p1": 2600
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "1995f68b7adef7947522a4c5895880b920ef08eef8adf7a8165b17ef9d527794",
+    "params": {
+     "k": 1
+    }
+   }
+  }
+ }
+}

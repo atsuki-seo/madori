@@ -560,3 +560,21 @@ cases:
           madori: "1.0"
           params: {age: '=years_since("2019-12")', as_of: "2026-12-14"}
           site: {v: =age}
+  - name: node_key_template_clash
+    claims: [S19, S29]
+    title: the node table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: 1}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {p1: [0, 0], "p{k}": [5, 5]}}]}]}]
+  - name: heights_key_template_clash
+    claims: [S19]
+    title: the height table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: 1}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {p1: 2400, "p{k}": 2600}}}]}]}]}]

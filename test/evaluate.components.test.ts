@@ -417,3 +417,30 @@ describe("the at: [0] divergence (S88, plan section 8)", () => {
     expect(fail(files)).toEqual({ code: "EVL-03", path: INCLUDE });
   });
 });
+
+describe("node ids from inclusion (evaluate-fixes S5)", () => {
+  const C = "params: {s: p}\ncomponents:\n  pt: {nodes: {p: [0, 0]}}";
+
+  it("rejects an included node id the level already uses with EVL-17", () => {
+    expect(fail({ "doc.yaml": src(C, "nodes: {c_p: [5, 5]}\ninclude: [{component: pt, as: c}]") })).toEqual({ code: "EVL-17", path: INCLUDE });
+    expect(fail({ "doc.yaml": src(C, "nodes: {'c_{s}': [5, 5]}\ninclude: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-17",
+      path: INCLUDE,
+    });
+  });
+
+  it("rejects two inclusions under one as with EVL-17", () => {
+    expect(fail({ "doc.yaml": src(C, "include: [{component: pt, as: c}, {component: pt, as: c}]") })).toEqual({
+      code: "EVL-17",
+      path: [...LEVEL, "include", 1],
+    });
+  });
+
+  it("keeps distinct ids", () => {
+    expect(levelOf(C, "nodes: {'{s}': [5, 5]}\ninclude: [{component: pt, as: c}, {component: pt, as: d}]").nodes).toEqual({
+      p: [5n, 5n],
+      c_p: [0n, 0n],
+      d_p: [0n, 0n],
+    });
+  });
+});

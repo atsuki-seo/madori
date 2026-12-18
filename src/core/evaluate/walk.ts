@@ -105,6 +105,8 @@ export class Expander implements Expansion {
         throw new EvalError("EVL-12", [...path, k], `${k} is allowed only at the top of the document`);
       }
     }
+    // The keys of node and height tables are node ids, so a template can make two of them equal (EVL-17).
+    const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
       if (typeof k !== "string") throw new EvalError("EVL-12", path, `key ${String(k)} is not a string`);
@@ -112,16 +114,21 @@ export class Expander implements Expansion {
         put(out, k, sourceToData(v, [...path, k]));
         continue;
       }
-      const name = key !== undefined && KEY_TEMPLATE_FIELDS.has(key) ? render(k, env, [...path, k]) : k;
+      if (idTable) {
+        const id = render(k, env, [...path, k]);
+        if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${key}`);
+        put(out, id, this.walk(v, env, [...path, k], k));
+        continue;
+      }
       if ((k === "levels" || k === "floors") && Array.isArray(v)) {
         const planes: Data[] = [];
         for (const [x, e, p] of this.items(v, env, [...path, k])) {
           planes.push(x instanceof Map ? this.walkPlane(x, e, p, []) : this.walk(x, e, p, k));
         }
-        put(out, name, planes);
+        put(out, k, planes);
         continue;
       }
-      put(out, name, this.walk(v, env, [...path, k], k));
+      put(out, k, this.walk(v, env, [...path, k], k));
     }
     return out;
   }

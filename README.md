@@ -173,6 +173,8 @@ npm run gates
 
 `npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
 It needs the Python virtual environment described below at `.venv/`.
+To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
+`G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks each goal's input in a throwaway copy of the repository and checks that the goal fails.
 To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python3 npm run gates`.
 
 ### Regenerate the fixtures

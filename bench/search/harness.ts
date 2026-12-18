@@ -10,9 +10,10 @@ import { runQuery } from "./columnar.ts";
 import { BudgetExceeded, type Corpus, type Query, type QueryResult, type UnitRecord } from "./model.ts";
 import { runOracle } from "./oracle.ts";
 import { measurement, type Measurement } from "./report.ts";
-import { type OracleMode, SCENARIOS, type Scenario, type SynthKnobs } from "./scenarios.ts";
+import { CALIBRATION_IDS, type Calibration, calibrate, type OracleMode, SCENARIOS, type Scenario, type SynthKnobs } from "./scenarios.ts";
 import { buildCorpusParallel, synthesize, type BuiltCorpus, WORKER_EXEC_ARGV } from "./synth.ts";
 import type { ConcurrencyDone, ConcurrencyTask } from "./harness-worker.ts";
+import { runUpdateScenario } from "./updates.ts";
 
 type QueryScenario = Extract<Scenario, { kind: "query" }>;
 type ConcurrencyScenario = Extract<Scenario, { kind: "concurrency" }>;
@@ -147,7 +148,16 @@ async function profileRun(corpus: Corpus, q: Query, budgetMs: number, file: stri
     .map(([key, us]) => `${(us / 1000).toFixed(1)} ms (${((100 * us) / (total || 1)).toFixed(1)}%) ${key}`);
 }
 
+function calibrationOf(sc: QueryScenario | ConcurrencyScenario, opts: HarnessOptions): Calibration {
+  const cal = calibrate(synthesize({ ...sc.data, n: Math.max(sc.data.n, CALIBRATION_IDS) }, { first: 0, count: CALIBRATION_IDS }));
+  opts.log(
+    `[${sc.id}] calibration over ids 0..${CALIBRATION_IDS - 1}: rent p05/p50/p71 ${cal.rentYen(0.05)}/${cal.rentYen(0.5)}/${cal.rentYen(0.714)} yen, area p50/p90 ${cal.floorAreaMm2(0.5)}/${cal.floorAreaMm2(0.9)} mm2, layouts ${cal.layouts.slice(0, 6).join(" ")}`,
+  );
+  return cal;
+}
+
 async function runQueryScenario(sc: QueryScenario, opts: HarnessOptions, tmp: string, emit: (m: Measurement[], extra?: Extra) => void): Promise<void> {
+  const cal = calibrationOf(sc, opts);
   const ns = opts.ns ?? sc.doubling;
   const mode = opts.oracle ?? sc.oracle;
   const largest = Math.max(...ns);
@@ -174,7 +184,7 @@ async function runQueryScenario(sc: QueryScenario, opts: HarnessOptions, tmp: st
     ]);
     opts.log(`[${sc.id}] n=${n}: built in ${(buildMs / 1000).toFixed(1)} s, ${buildRate} records/s, ${((built.columnBytes + built.shapeBytes) / MB).toFixed(0)} MB`);
 
-    const queries = sc.queries(n);
+    const queries = sc.queries(n, cal);
     const mismatchesOf = new Map<string, number>();
     const results = new Map<string, QueryResult | null>();
     const rows = new Map<string, Measurement>();
@@ -219,7 +229,7 @@ async function runQueryScenario(sc: QueryScenario, opts: HarnessOptions, tmp: st
     } else if (mode === "sample") {
       const m = Math.min(n, SAMPLE_MAX);
       const sk: SynthKnobs = { ...k, n: m };
-      const sampleQueries = sc.queries(m);
+      const sampleQueries = sc.queries(m, cal);
       opts.log(`[${sc.id}] n=${n}: oracle over the first ${m} records`);
       let sample: BuiltCorpus | null = null;
       try {
@@ -264,13 +274,14 @@ async function runQueryScenario(sc: QueryScenario, opts: HarnessOptions, tmp: st
 }
 
 async function runConcurrencyScenario(sc: ConcurrencyScenario, opts: HarnessOptions, emit: (m: Measurement[], extra?: Extra) => void): Promise<void> {
+  const cal = calibrationOf(sc, opts);
   const n = opts.ns?.[0] ?? sc.data.n;
   const k: SynthKnobs = { ...sc.data, n };
   opts.log(`[${sc.id}] n=${n}: building a shared corpus`);
   const built = await buildCorpusParallel(k, { threads: opts.threads, shared: true });
   const { shapes, ...fields } = built.corpus;
   const chunks = [...shapes.chunks()];
-  const queries = sc.queries(n);
+  const queries = sc.queries(n, cal);
   const expected = queries.map((q) => timed(sc.budgetMs, (deadline) => runQuery(built.corpus, q, { deadline })).value);
   for (const threads of sc.threads) {
     opts.log(`[${sc.id}] ${threads} threads for ${sc.durationMs} ms`);
@@ -466,7 +477,7 @@ export async function runScenario(sc: Scenario, opts: HarnessOptions): Promise<H
   try {
     if (sc.kind === "query") await runQueryScenario(sc, opts, tmp, emit);
     else if (sc.kind === "concurrency") await runConcurrencyScenario(sc, opts, emit);
-    else opts.log(`[${sc.id}] not wired here`);
+    else emit(await runUpdateScenario(sc, { runs: opts.runs }));
   } finally {
     if (opts.keep) opts.log(`kept ${tmp}`);
     else fs.rmSync(tmp, { recursive: true, force: true });

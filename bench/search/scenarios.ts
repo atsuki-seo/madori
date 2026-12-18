@@ -1,4 +1,4 @@
-import { SPACE_GROUP, type Pred, type Query, type ShapePattern } from "./model.ts";
+import { SPACE_GROUP, type Pred, type Query, type ShapePattern, type UnitRecord } from "./model.ts";
 
 export type Tier = "smoke" | "realistic" | "adversarial";
 
@@ -21,6 +21,30 @@ export interface Target {
 
 export type OracleMode = "full" | "sample" | "off";
 
+export interface Calibration {
+  readonly rentYen: (q: number) => number;
+  readonly floorAreaMm2: (q: number) => number;
+  readonly layouts: readonly string[];
+}
+
+export const CALIBRATION_IDS = 20_000;
+
+export function calibrate(records: Iterable<UnitRecord>): Calibration {
+  const rents: number[] = [];
+  const areas: number[] = [];
+  const layoutCount = new Map<string, number>();
+  for (const r of records) {
+    if (r.rentYen !== null) rents.push(r.rentYen);
+    areas.push(r.floorAreaMm2);
+    if (r.layout !== null) layoutCount.set(r.layout, (layoutCount.get(r.layout) ?? 0) + 1);
+  }
+  rents.sort((a, b) => a - b);
+  areas.sort((a, b) => a - b);
+  const quantile = (xs: readonly number[]) => (q: number) => xs[Math.min(xs.length - 1, Math.floor(q * xs.length))] ?? 0;
+  const layouts = [...layoutCount].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([code]) => code);
+  return { rentYen: quantile(rents), floorAreaMm2: quantile(areas), layouts: layouts.length > 0 ? layouts : ["1K"] };
+}
+
 export type Scenario =
   | {
       readonly kind: "query";
@@ -29,7 +53,7 @@ export type Scenario =
       readonly data: SynthKnobs;
       readonly shapeStore: "memory" | "file";
       readonly doubling: readonly number[];
-      readonly queries: (n: number) => readonly Query[];
+      readonly queries: (n: number, cal: Calibration) => readonly Query[];
       readonly budgetMs: number;
       readonly oracle: OracleMode;
       readonly targets: Readonly<Record<string, Target>>;
@@ -40,7 +64,7 @@ export type Scenario =
       readonly tier: Tier;
       readonly data: SynthKnobs;
       readonly threads: readonly number[];
-      readonly queries: (n: number) => readonly Query[];
+      readonly queries: (n: number, cal: Calibration) => readonly Query[];
       readonly durationMs: number;
       readonly budgetMs: number;
     }
@@ -52,7 +76,6 @@ export type Scenario =
 const kindsOf = (group: string): string[] => Object.keys(SPACE_GROUP).filter((k) => SPACE_GROUP[k] === group);
 const HABITABLE = kindsOf("habitable");
 const KITCHEN = kindsOf("kitchen");
-const RENT_MEDIAN = 100_000;
 
 const and = (...of: Pred[]): Pred => ({ op: "and", of });
 const or = (...of: Pred[]): Pred => ({ op: "or", of });
@@ -67,35 +90,36 @@ const page = (id: string, where: Pred, extra: Partial<Pick<Query, "orderBy" | "o
   ...extra,
 });
 
-const BROAD = and(
-  { op: "in", field: "layout", values: ["1K", "1DK", "1LDK"] },
-  { op: "range", field: "floorAreaMm2", min: 25_000_000 },
-  { op: "in", field: "dir8", values: ["SE", "S", "SW"] },
-  { op: "hasAll", values: ["independent_vanity", "separate_bath_toilet"] },
-  { op: "range", field: "rentYen", max: 90_000 },
-  { op: "range", field: "walkMin", max: 10 },
-);
+const broad = (cal: Calibration): Pred =>
+  and(
+    { op: "in", field: "layout", values: cal.layouts.slice(0, 3) },
+    { op: "range", field: "floorAreaMm2", min: cal.floorAreaMm2(0.5) },
+    { op: "in", field: "dir8", values: ["SE", "S", "SW"] },
+    { op: "hasAll", values: ["independent_vanity", "separate_bath_toilet"] },
+    { op: "range", field: "rentYen", max: cal.rentYen(0.5) },
+    { op: "range", field: "walkMin", max: 10 },
+  );
 const TOILET_OFF_LIVING = shape({ kind: "noLink", from: ["toilet"], to: [...HABITABLE, ...KITCHEN] });
 
-export const attributeQueries = (n: number): Query[] => [
-  page("A1-broad", BROAD),
+export const attributeQueries = (n: number, cal: Calibration): Query[] => [
+  page("A1-broad", broad(cal)),
   page(
     "A2-selective",
     and(
-      { op: "in", field: "layout", values: ["2LDK"] },
-      { op: "range", field: "rentYen", max: 40_000 },
+      { op: "in", field: "layout", values: [cal.layouts[Math.min(cal.layouts.length - 1, 5)]!] },
+      { op: "range", field: "rentYen", max: cal.rentYen(0.05) },
       { op: "range", field: "walkMin", max: 3 },
     ),
   ),
   page("A3-all-match", and()),
   page("A4-no-match", { op: "range", field: "rentYen", max: -1 }),
-  page("A5-half", and({ op: "range", field: "rentYen", max: RENT_MEDIAN }, not({ op: "is", field: "corner", value: true }))),
+  page("A5-half", { op: "range", field: "rentYen", max: cal.rentYen(0.714) }),
   page(
     "A6-or-heavy",
     or(
-      and({ op: "in", field: "layout", values: ["3LDK", "4LDK"] }, { op: "range", field: "walkMin", max: 5 }),
+      and({ op: "in", field: "layout", values: cal.layouts.slice(1, 3) }, { op: "range", field: "walkMin", max: 5 }),
       and({ op: "hasAny", values: ["floor_heating", "dishwasher"] }, { op: "in", field: "dir8", values: ["S"] }),
-      and({ op: "is", field: "topFloor", value: true }, { op: "range", field: "floorAreaMm2", min: 70_000_000 }),
+      and({ op: "is", field: "topFloor", value: true }, { op: "range", field: "floorAreaMm2", min: cal.floorAreaMm2(0.9) }),
       not({ op: "known", field: "walkMin" }),
     ),
   ),
@@ -104,11 +128,11 @@ export const attributeQueries = (n: number): Query[] => [
   page("A8-deep-page", and(), { orderBy: { field: "floorAreaMm2", dir: "desc" }, offset: Math.floor(n / 2) }),
 ];
 
-export const shapeQueries = (): Query[] => [
+export const shapeQueries = (cal: Calibration): Query[] => [
   page("S1-toilet-off-living", TOILET_OFF_LIVING),
   page("S2-rooms-without-kitchen", shape({ kind: "reachAvoiding", targets: HABITABLE, avoid: KITCHEN })),
   page("S3-loop", shape({ kind: "cycle" })),
-  page("C1-broad-and-shape", and(BROAD, TOILET_OFF_LIVING)),
+  page("C1-broad-and-shape", and(broad(cal), TOILET_OFF_LIVING)),
 ];
 
 export const adversarialShapeQueries = (): Query[] => [
@@ -137,7 +161,7 @@ export const SCENARIOS: readonly Scenario[] = [
     data: { ...REALISTIC, n: 200_000, spacesMean: 10 },
     shapeStore: "memory",
     doubling: [50_000, 100_000, 200_000],
-    queries: (n) => [...attributeQueries(n), ...shapeQueries(), ...adversarialShapeQueries()],
+    queries: (n, cal) => [...attributeQueries(n, cal), ...shapeQueries(cal), ...adversarialShapeQueries()],
     budgetMs: 10_000,
     oracle: "full",
     targets: {},
@@ -149,7 +173,7 @@ export const SCENARIOS: readonly Scenario[] = [
     data: REALISTIC,
     shapeStore: "file",
     doubling: [4_000_000, 8_000_000, 16_000_000, 32_000_000, 65_000_000],
-    queries: (n) => [...attributeQueries(n), ...shapeQueries()],
+    queries: (n, cal) => [...attributeQueries(n, cal), ...shapeQueries(cal)],
     budgetMs: 30_000,
     oracle: "sample",
     targets: {
@@ -177,9 +201,9 @@ export const SCENARIOS: readonly Scenario[] = [
     },
     shapeStore: "file",
     doubling: [1_000_000, 2_000_000, 4_000_000, 8_000_000],
-    queries: (n) => [
-      ...attributeQueries(n).filter((q) => q.id === "A5-half" || q.id === "A6-or-heavy"),
-      ...shapeQueries(),
+    queries: (n, cal) => [
+      ...attributeQueries(n, cal).filter((q) => q.id === "A5-half" || q.id === "A6-or-heavy"),
+      ...shapeQueries(cal),
       ...adversarialShapeQueries(),
     ],
     budgetMs: 10_000,
@@ -192,7 +216,7 @@ export const SCENARIOS: readonly Scenario[] = [
     tier: "realistic",
     data: { ...REALISTIC, n: 16_000_000 },
     threads: [1, 16, 100],
-    queries: (n) => [...attributeQueries(n).filter((q) => q.id === "A1-broad" || q.id === "A2-selective"), ...shapeQueries().slice(0, 1)],
+    queries: (n, cal) => [...attributeQueries(n, cal).filter((q) => q.id === "A1-broad" || q.id === "A2-selective"), ...shapeQueries(cal).slice(0, 1)],
     durationMs: 20_000,
     budgetMs: 30_000,
   },

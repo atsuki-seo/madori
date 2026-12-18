@@ -5,12 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runQuery } from "./columnar.ts";
 import { runScenario, type HarnessOptions } from "./harness.ts";
 import { FEATURES, type Corpus, type Query, type QueryResult } from "./model.ts";
-import { attributeQueries, SCENARIOS, shapeQueries, type Scenario, type SynthKnobs } from "./scenarios.ts";
+import { attributeQueries, CALIBRATION_IDS, calibrate, SCENARIOS, shapeQueries, type Scenario, type SynthKnobs } from "./scenarios.ts";
 import { BLOCK_IDS, buildCorpusParallel, buildCorpusSerial, FEATURE_RATE, synthesize } from "./synth.ts";
 
 const FOREVER = { deadline: Infinity };
 const KNOBS: SynthKnobs = { n: 70_000, seed: 7, spacesMean: 8, spacesMax: 30, uniqueShapes: true, poolSize: 0, unknownRate: 0.3, extraDoorRate: 0.15 };
-const queriesFor = (n: number): Query[] => [...attributeQueries(n), ...shapeQueries()];
+const CAL = calibrate(synthesize({ ...KNOBS, n: CALIBRATION_IDS }, { first: 0, count: CALIBRATION_IDS }));
+const queriesFor = (n: number): Query[] => [...attributeQueries(n, CAL), ...shapeQueries(CAL)];
 
 let tmp: string;
 beforeAll(() => {
@@ -125,7 +126,7 @@ describe("scenarios", () => {
       tier: "smoke",
       data: { ...smoke.data, n: 20_000 },
       threads: [1, 2],
-      queries: (n) => attributeQueries(n).slice(0, 3),
+      queries: (n, cal) => attributeQueries(n, cal).slice(0, 3),
       durationMs: 1_000,
       budgetMs: 10_000,
     };
@@ -139,8 +140,11 @@ describe("scenarios", () => {
     }
   }, 60_000);
 
-  it("skips scenario kinds it does not run", async () => {
-    const result = await runScenario(SCENARIOS.find((s) => s.kind === "ingest-docs")!, options("skipped"));
-    expect(result.measurements).toEqual([]);
+  it("runs update scenarios through the same report", async () => {
+    const scenario: Scenario = { kind: "ingest-docs", id: "ingest-docs-test", tier: "smoke", spaces: [8], docs: 3 };
+    const result = await runScenario(scenario, options("updates"));
+    expect(result.measurements.length).toBeGreaterThan(0);
+    for (const m of result.measurements) expect(Number.isFinite(m.p50Ms)).toBe(true);
+    expect(fs.readFileSync(result.summaryPath, "utf8")).toContain("ingest-docs-test");
   });
 });

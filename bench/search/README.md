@@ -8,14 +8,37 @@ It is a prototype for a madori-specific store. It is not part of the conformant 
 | File | Owns |
 | --- | --- |
 | `model.ts` | The shared types and vocabularies. No state. |
-| `gen-doc.ts` | A generator of resolved madori documents that pass `validate` with no error. |
-| `ingest.ts` | Turning a resolved document into `UnitRecord`s through the core `validate` and `build`. |
+| `gen-layout.ts` | `generateLayout`: a planar partition of a unit into rectangles, with doors and windows, and its `Shape`. |
+| `gen-doc.ts` | `generateDocument`: a resolved madori document built from one layout. It passes `validate` with no error. |
+| `ingest.ts` | Turning a resolved document into `UnitRecord`s through the core `build`. |
 | `columnar.ts` | `CorpusBuilder`, `decode`, and the columnar query engine. |
 | `shape.ts` | The shape-pattern engine over `ShapeChunk`s. |
-| `oracle.ts` | A naive query engine over `UnitRecord`s, written independently of the columnar engine. |
-| `synth.ts` | Large synthetic `UnitRecord` streams, from knobs and a seed. |
-| `scenarios.ts` | The table of scenarios: dataset knobs, queries, and targets. |
-| `harness.ts` | The command line that runs scenarios and reports. |
+| `shape-file.ts` | A shape store on disk that streams chunk by chunk. |
+| `oracle.ts` | A naive query engine over `UnitRecord`s. It imports only `model.ts`. |
+| `synth.ts` | Large synthetic `UnitRecord` streams from knobs and a seed, built in worker threads. |
+| `scenarios.ts` | The table of scenarios: dataset knobs, queries, provisional targets, and the calibration of query thresholds. |
+| `updates.ts` | The write-side scenarios: ingest, ruleset bump, and change ripple. |
+| `report.ts` | The `Measurement` record that every runner emits. |
+| `harness.ts` | The command line that runs scenarios and writes the report. |
+
+## Running
+
+```sh
+npm run bench:search -- --scenario smoke
+npm run bench:search -- --scenario realistic-query --n 2000000 --oracle sample
+```
+
+`--scenario` takes an id from `SCENARIOS`.
+`--n` replaces the scenario's sizes with a comma-separated list.
+The other options are `--runs`, `--warmup`, `--oracle full|sample|off`, `--threads`, `--out`, `--keep`, and `--profile <queryId>`.
+Each run writes `summary.md` and one JSONL file to `bench/search/results/<timestamp>/`, which git ignores.
+The exit code is 1 when any query result differs from the oracle.
+
+The script runs under plain `node --experimental-transform-types`, not tsx.
+tsx keeps function names by wrapping closures, and the wrapper took about 13% of the self time in a profile.
+
+Query thresholds for rent, floor area, and layout come from the first `CALIBRATION_IDS` records of the scenario's data, so every size in a doubling series runs the same queries.
+The run log prints the thresholds it chose.
 
 ## Data shapes
 

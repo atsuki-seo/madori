@@ -142,6 +142,12 @@ describe("README contents", () => {
     expect(README).toContain(`The version is ${version}.`);
   });
 
+  it("documents that CI runs on main and pull requests in two jobs", () => {
+    expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
+    expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");
+    expect(README).toContain("`gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`");
+  });
+
   it("leaves no tracked file outside plans/ naming the removed README gate", () => {
     const r = spawnSync("git", ["grep", "-n", "--untracked", "G-MD-" + "README", "--", ":!plans"], {
       cwd: ROOT,

@@ -187,6 +187,11 @@ The pre-commit hook, and the pre-merge-commit hook for merges, run `G-MD-SPEC-UN
 They need `node_modules/` and the `.venv/` described below, and they run npm offline.
 The commit-msg hook runs `scripts/check-commit-msg.sh`: a commit message must contain no Han, Hiragana, or Katakana, except in comment lines and below the scissors line of `git commit -v`.
 
+### CI
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests, in two jobs that run in parallel: `fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`, the slowest goal, and `gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`.
+It pins Node 24.22.3 and Python 3.14.10, the versions the fixtures were generated and tested with; `test/ci.test.ts` fails when the local tools differ.
+
 ### Regenerate the fixtures
 
 The fixtures and the definition data in `src/core/generated/` are generated, and committed.

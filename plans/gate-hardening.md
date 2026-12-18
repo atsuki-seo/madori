@@ -52,7 +52,7 @@
 
 ### D4. What the test gates require [Decided]
 
-- **Decision:** a vitest JSON report passes only when `numFailedTests == 0`, `numPendingTests == 0`, `numTodoTests == 0`, `numPassedTests == numTotalTests > 0`, and the set of test files in the report equals the set of files the run was asked for (all tracked `test/*.test.ts` for `G-MD-TEST`; `test/readme.test.ts` for `G-MD-README`). (2026-12-19, decided on the recommendation.)
+- **Decision:** a vitest JSON report passes only when `numFailedTests == 0`, `numPendingTests == 0`, `numTodoTests == 0`, `numPassedTests == numTotalTests > 0`, the report was written by this run (the file is removed first), and the set of test files in the report equals the set of files the run was asked for (for `G-MD-TEST`, `git ls-files --cached --others --exclude-standard 'test/*.test.ts'`, so an untracked but not ignored test file counts, as for ENGLISH; `test/readme.test.ts` for `G-MD-README`). (2026-12-19, decided on the recommendation.)
 - Recommendation: a fixed lower bound on the test count breaks on every test change; comparing with the tracked files catches a deleted or unloaded file without a number to maintain, and the pending/todo counts catch `skip`.
 - Alternative: a minimum count; rejected for the reason above.
 
@@ -75,12 +75,14 @@
 - `scripts/check-codes.ts` iterates `src/core/generated/rules.json`; an empty array passes as "0 of 0".
 - ENGLISH excludes `spec`, `conformance/fixtures`, `conformance/cases`, and `src/core/generated`. Japanese text exists today only in `spec/`, `conformance/fixtures/`, and the four generated JSON files `src/core/generated/{model,rules,ruleset-jp-fair-display,schemas}.json`; `conformance/cases` and `src/core/generated/README.md` have none. The first `git grep` has no `--untracked`.
 - Fixture files: 1,395 tracked JSON files under `conformance/fixtures/`, 13 kinds (`build` 64, `changes` 19, `evaluate` 146, `expr` 469, `geom_area` 208, `geom_edge_points` 66, `geom_offset` 85, `geom_overlap` 106, `rename` 1, `render` 25, `to_json` 97, `transform` 1, `validate` 108).
-- `conformance/divergences.yaml` has 25 entries. The entries for `geom_overlap/random-{0013,0029,0044,0063}` name `test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap`, which reads only `random-0006` (`test/geom.test.ts:121-128`). The entry for `evaluate/case-evaluate-yaml_anchor_alias` has an anchor on a table (`site: {a: &x {v: 1}, b: *x}`); the named test puts it on a scalar (`site: {a: &x 1, b: *x}`, `test/evaluate.test.ts:101`). `test/divergences.test.ts` checks only that a test of that name exists.
+- `conformance/divergences.yaml` has 25 entries. The entries for `geom_overlap/random-{0013,0029,0044,0063}` name `test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap`, which reads only `random-0006` (`test/geom.test.ts:121-128`). The entry for `evaluate/case-evaluate-yaml_anchor_alias` has an anchor on a table (`site: {a: &x {v: 1}, b: *x}`); the named test puts it on a scalar (`site: {a: &x 1, b: *x}`, `test/evaluate.test.ts:101`). `test/divergences.test.ts` checks only that a test of that name exists. Only 2 of the 25 entries name a test file that contains the entry's fixture path (`geom_overlap/random-0006` and `evaluate/case-components-at_one_coordinate`); the other 23 fail S21 until their tests read the fixture. The named files also include `test/expr.test.ts`, `test/validate.units.test.ts`, and `test/evaluate.rules.test.ts`.
+- `test/readme.test.ts:71` requires a README line with `--require all`, and `test/readme.test.ts:76-91` runs README's sh blocks; `conformance/FORMAT.md:309-312` documents `--require <kind,...>|all`. Changing `--require` therefore changes README, FORMAT.md, and the README test in the same task.
+- Further holes found by the plan audit: `G-MD-SPEC-UNCHANGED` passes when `git status` fails (`gates.sh:34`); `layer_hits` and `english_hits` run two `git grep` each and return only the last status; the second ENGLISH grep (paths) has no `--untracked`; a grep gate whose paths no longer exist passes (git grep exits 1); `G-MD-EXAMPLES` passes on 0 files (`compare-examples.ts:23,49`); `scripts/test-conformance-runner.sh` ignores a failure of its node set-up step (`:10-30`).
 - Stale text: the comments at `gates.sh:69-72` ("Report only until the adapters exist", "Extended at each phase gate"), `REQUIRED_KINDS="all"`, and the `[ -f ... ]` branches.
 
 ### 3.2 Assumptions to check when starting
 
-- vitest 5's JSON reporter has `numPendingTests`, `numTodoTests`, and `testResults[].name` (absolute file path). If not, use the fields it has for skipped tests and files, and fix §4.2.
+- Confirmed by the plan audit: vitest 5.1.2's JSON report has `numPendingTests`, `numTodoTests`, and `testResults[].name` (absolute file path).
 
 ---
 
@@ -88,11 +90,14 @@
 
 ### 4.1 Grep and status gates
 
-- **S1** A gate built on `git grep` fails when `git grep` exits with a status other than 0 or 1, whatever it prints.
+- **S1** A gate built on `git grep` fails when any of its `git grep` commands exits with a status other than 0 or 1, whatever it prints.
 - **S2** A gate built on `git grep` fails when `git grep` finds a match (exit 0) and prints the matches.
 - **S3** `G-MD-EXACT` fails on a banned token in its paths (no `|| true`).
 - **S4** `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` fail when `git status` fails.
 - **S5** `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` are always in the gate list; a missing export script makes the gate fail.
+- **S25** `G-MD-SPEC-UNCHANGED` fails when `git status` fails.
+- **S26** A grep gate fails when one of the paths it searches matches no file in `git ls-files`.
+- **S27** `G-MD-EXAMPLES` fails when it compares 0 files.
 
 ### 4.2 Test gates
 
@@ -105,12 +110,14 @@
 
 - **S10** `G-MD-CONFORMANCE` fails when the report's `checked` differs from the number of `*.json` files `git ls-files` lists under `conformance/fixtures/`.
 - **S11** `G-MD-CONFORMANCE` fails when any kind in `KINDS` has `checked == 0`.
-- **S12** `scripts/conformance.ts --require` takes no value and blocks on failures, stale, or incomplete entries of every kind; `--require all` or `--require expr` is a usage error (exit 2).
+- **S12** `scripts/conformance.ts --require` takes no value and blocks on failures, stale, or incomplete entries of every kind; `--require all`, `--require=all`, or `--require expr` is a usage error (exit 2).
+- **S24** `README.md` and `conformance/FORMAT.md` show `--require` without a value, and `test/readme.test.ts` requires that form.
+- **S28** `scripts/test-conformance-runner.sh` fails when its set-up step fails.
 - **S13** `G-MD-CODES` fails when the set of codes in `src/core/generated/rules.json` differs from the set in `spec/definitions/rules.yaml`, or either is empty.
 
 ### 4.4 ENGLISH
 
-- **S14** `G-MD-ENGLISH` checks untracked files that are not ignored.
+- **S14** Both `G-MD-ENGLISH` searches (text and home paths) check untracked files that are not ignored.
 - **S15** `G-MD-ENGLISH` checks `conformance/cases/` and `src/core/generated/README.md`.
 - **S16** `G-MD-ENGLISH` still passes on the current tree (the generated JSON files and `spec/`, `conformance/fixtures/` stay excluded).
 
@@ -120,6 +127,9 @@
 - **S18** `scripts/gates.sh` contains no `REQUIRED_KINDS`, no `[ -f conformance/export`, and none of the stale comments of §3.1.
 - **S19** `scripts/test-gates.sh` reproduces each defect of §3.1 in a throwaway copy of the repository and expects the gate to fail; it also expects each gate to pass on the unbroken copy. It never touches the working tree.
 - **S20** `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh` as part of `bash scripts/gates.sh`.
+- **S29** `scripts/test-gates.sh` tests the working tree's `scripts/gates.sh`, committed or not.
+- **S30** `scripts/test-gates.sh` runs offline and without a git identity.
+- **S31** `scripts/test-gates.sh` never starts `G-MD-GATES-SELFTEST` inside its copy.
 
 ### 4.6 Divergence tests
 
@@ -129,7 +139,7 @@
 
 ### 4.7 What is added or changed
 
-| Kind | ID・path |
+| Kind | ID / path |
 | --- | --- |
 | Gate | `G-MD-GATES-SELFTEST` (new) |
 | Script | `scripts/test-gates.sh` (new); `scripts/gates.sh`, `scripts/conformance.ts`, `scripts/check-codes.ts`, `scripts/test-conformance-runner.sh` (changed) |
@@ -148,9 +158,15 @@ Prerequisite goals: every `G-MD-*` gate run by `bash scripts/gates.sh`. `BASE` i
 | ID | Command | Pass condition |
 | --- | --- | --- |
 | `G-GH-ALL` | `bash scripts/gates.sh` | exit 0, last line `All gates passed.`, and the output has a `PASS` line for each of the 16 gate IDs |
-| `G-GH-SELFTEST` | `bash scripts/test-gates.sh` | exit 0; every case prints `ok`; at least one case per S1–S15 |
-| `G-GH-NO-SRC` | `git diff --exit-code $BASE -- src spec conformance/fixtures` | no diff |
-| `G-GH-STALE` | `grep -nE 'REQUIRED_KINDS\|\[ -f conformance/export\|Report only until\|Extended at each phase' scripts/gates.sh` | no output |
+| `G-GH-SELFTEST` | `bash scripts/test-gates.sh` | exit 0; no `FAIL` line; `grep -oE '^ok S[0-9]+' \| sort -u` lists every S item that §5.3 assigns to `test-gates.sh` |
+| `G-GH-NO-SRC` | `git diff --exit-code $BASE -- src spec conformance/fixtures` and `git status --porcelain -- src spec conformance/fixtures` | no diff, empty status |
+| `G-GH-STALE` | the command below | no output |
+
+```bash
+grep -nE 'REQUIRED_KINDS|\[ -f conformance/export|Report only until|Extended at each phase' scripts/gates.sh
+```
+
+The CI run of a push is read with `gh run list --commit "$(git rev-parse HEAD)" --workflow ci.yml --json databaseId,conclusion` and `gh run watch <id> --exit-status`.
 
 ### 5.2 Tests
 
@@ -186,10 +202,18 @@ Machine coverage: everything in §4. §8 has nothing that a command cannot decid
 | S14 | boundary | `test-gates.sh` untracked file with Japanese | drop `--untracked` | P1-1 |
 | S15 | normal | `test-gates.sh` Japanese in `conformance/cases/` and `src/core/generated/README.md` | put back the directory exclusions | P1-1 |
 | S16 | normal | `G-GH-ALL` | exclude nothing | P1-1 |
-| S17 | normal | `test-gates.sh` runs `gates.sh G-MD-LAYER` and an unknown ID | ignore arguments | P1-1 |
+| S17 | normal | `test-gates.sh` runs two IDs in a given order, an unknown ID alone, and a known with an unknown ID (exit 2, no `== ` line) | ignore arguments; validate IDs while running | P1-1 |
 | S18 | normal | `G-GH-STALE` | leave a stale comment | P1-1 |
-| S19 | side effects | `test-gates.sh` checks `git status --porcelain` of the working tree before and after is unchanged | write into the working tree | P1-1 |
+| S19 | side effects | `test-gates.sh` compares `git status --porcelain --ignored` and a hash of `git diff` of the working tree before and after | write `.cache/vitest.json` of the working tree | P1-1 |
 | S20 | real path | `G-GH-ALL` lists `PASS G-MD-GATES-SELFTEST` | drop it from the list | P1-1 |
+| S24 | document | `test/readme.test.ts` requires the flag form | put `--require all` back into README | P1-1 |
+| S25 | boundary | `test-gates.sh` broken `GIT_INDEX_FILE` | drop the status check | P1-1 |
+| S26 | boundary | `test-gates.sh` renames `src/core/geom/surd.ts` in the copy | drop the path check | P1-1 |
+| S27 | boundary | `test-gates.sh` empties `spec/examples/build` in the copy | drop the 0-file check | P1-1 |
+| S28 | boundary | `test-gates.sh` removes a fixture kind and runs the runner self-test | ignore the set-up status | P1-1 |
+| S29 | real path | `test-gates.sh` copies the working tree's `gates.sh` | test the committed `gates.sh` | P1-1 |
+| S30 | real path | `G-GH-SELFTEST` run with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm_config_offline=true` | commit inside the copy | P1-1 |
+| S31 | order | `test-gates.sh` runs single gates in the copy | run `gates.sh` with no arguments in the copy (it then never ends) | P1-1 |
 | S21 | normal | `test/divergences.test.ts` | stop comparing the fixture path | P1-2 |
 | S22 | normal | `test/geom.test.ts` overlap `it.each` | remove `random-0013` from the list (then S21 fails) and change the expected area (then S22 fails) | P1-2 |
 | S23 | normal | `test/evaluate.test.ts` anchor test | read an inline scalar anchor instead (then S21 fails) | P1-2 |
@@ -202,7 +226,13 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/gate-hardening.md | grep -oE '\*\*S[0
 sed -n '/^## 8\./,/^## 9\./p' plans/gate-hardening.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (17): taken into §3.1, §4 (S24–S31), D4, §5.1, and this table: the `--require` ordering with the README test, the 23 entries that fail S21, the Japanese middle dot in this plan that ENGLISH caught, the `\|` in the STALE command, SPEC-UNCHANGED, each grep's status, the second ENGLISH grep, vanished paths, EXAMPLES at 0, the runner set-up, how the copy is made, recursion, ignored writes, more single-gate cases, a stale report, untracked test files, `--require=all`, the `ok S<n>` output form, and reading CI by SHA. Not taken:
+
+- S21 is a whole-file text match, so a comment with the path passes it — accepted: the check catches the observed defect cheaply, and the tests changed in P1-2 read the fixtures; a stronger check would need a value per entry (D5).
+- `conformance/export_model.py` does not remove a generated file it stopped writing (`export_model.py:58-61`) — out of scope (no gate passes wrongly today); recorded for a later candidate.
+- `ci.yml`'s `if [ -f conformance/requirements.txt ]` — candidate C4.
+- Breakages of the implementation are checked by hand and noted in commit messages rather than scripted — the maintainer's planning rules keep them there; broken inputs are scripted cases.
+- TYPES, DETERMINISM, and PYYAML get no S item: TYPES fails on any output or status, and the other two already fail on 0 files (`determinism.sh:31`, `check-pyyaml-roundtrip.sh:51`).
 
 ---
 
@@ -221,7 +251,7 @@ Status reports name each gate. Commits are per task or smaller. The phase gate r
 
 | ID | Task | Done condition |
 | --- | --- | --- |
-| P1-1 | §4.1–§4.5: `gates.sh`, `conformance.ts`, `check-codes.ts`, `test-conformance-runner.sh`, new `test-gates.sh` | `G-GH-SELFTEST`, `G-GH-STALE`, `G-GH-NO-SRC`, `bash scripts/test-conformance-runner.sh`; the breakages of §5.3 for S1–S20 each make `test-gates.sh` fail (broken inputs are the self-test's cases; breakages of the implementation are noted in the commit message) |
+| P1-1 | §4.1–§4.5: `gates.sh`, `conformance.ts`, `check-codes.ts`, `compare-examples.ts`, `test-conformance-runner.sh`, new `test-gates.sh`, and the `--require` docs (S24) | `G-GH-SELFTEST`, `G-GH-STALE`, `G-GH-NO-SRC`, `bash scripts/test-conformance-runner.sh`; the breakages of §5.3 for S1–S20 and S24–S31 each make `test-gates.sh` fail (broken inputs are the self-test's cases; breakages of the implementation are noted in the commit message) |
 | P1-2 | §4.6: divergence test and the geom and anchor tests | `npx vitest run test/divergences.test.ts test/geom.test.ts test/evaluate.test.ts` passes with 0 skipped; the §5.3 breakages for S21–S23 fail it |
 | P1-G | Phase gate | `G-GH-ALL` locally; push `gate-hardening`; the CI run of that push succeeds |
 
@@ -229,7 +259,7 @@ Status reports name each gate. Commits are per task or smaller. The phase gate r
 
 | ID | Task | Done condition |
 | --- | --- | --- |
-| P2-1 | README: mention `G-MD-GATES-SELFTEST`, single-gate runs, and `--require` if documented | `G-MD-README` |
+| P2-1 | README: mention `G-MD-GATES-SELFTEST` and single-gate runs | `G-MD-README`; `grep -c 'G-MD-GATES-SELFTEST' README.md` is at least 1 |
 | P2-2 | Coverage audit by an independent subagent (§1, §4, §8, the coverage table, the test sources) | the coverage check prints nothing and 0; the findings and their handling are at the end of §5.3 |
 | P2-3 | Final gate, merge into `main` with `--no-ff`, push `main` | `G-GH-ALL` on `main`; the CI run of the push succeeds |
 
@@ -239,8 +269,8 @@ Status reports name each gate. Commits are per task or smaller. The phase gate r
 
 | ID | Depends on | Files |
 | --- | --- | --- |
-| P1-1 | P0-2 | `scripts/gates.sh`, `scripts/test-gates.sh`, `scripts/conformance.ts`, `scripts/check-codes.ts`, `scripts/test-conformance-runner.sh` |
-| P1-2 | P0-2 | `test/divergences.test.ts`, `test/geom.test.ts`, `test/evaluate.test.ts` |
+| P1-1 | P0-2 | `scripts/gates.sh`, `scripts/test-gates.sh`, `scripts/conformance.ts`, `scripts/check-codes.ts`, `scripts/compare-examples.ts`, `scripts/test-conformance-runner.sh`, `README.md`, `conformance/FORMAT.md`, `test/readme.test.ts` |
+| P1-2 | P0-2 | `test/divergences.test.ts` and the test files the 25 entries name (`test/geom.test.ts`, `test/evaluate.test.ts`, `test/expr.test.ts`, `test/validate.units.test.ts`, `test/evaluate.rules.test.ts`) |
 | P2-1 | P1-G | `README.md` |
 | P2-2 | P2-1 | `plans/gate-hardening.md` |
 | P2-3 | P2-2 | — |

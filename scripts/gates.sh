@@ -104,6 +104,10 @@ gate_readme() {
   npx vitest run test/readme.test.ts
 }
 
+gate_pyyaml() {
+  bash scripts/check-pyyaml-roundtrip.sh
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
@@ -112,6 +116,7 @@ gates=(
   "G-MD-CODES gate_codes"
   "G-MD-EXAMPLES gate_examples"
   "G-MD-DETERMINISM gate_determinism"
+  "G-MD-PYYAML gate_pyyaml"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"

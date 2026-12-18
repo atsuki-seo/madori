@@ -267,7 +267,7 @@ describe("pre-commit", () => {
     addFloat();
     gitOk(["add", AREA]);
     commitWithoutHooks("Use a float");
-    gitOk(["switch", "-q", "-"]);
+    gitOk(["checkout", "-q", "-"]);
     const r = git(["merge", "--no-ff", "--no-edit", "side"]);
     expect(r.status, r.out).not.toBe(0);
     expect(r.out).toContain("FAIL G-MD-EXACT");

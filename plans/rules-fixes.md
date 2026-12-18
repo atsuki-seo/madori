@@ -172,6 +172,9 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `685fb8c` on `main`; 16 gates pass, 2,369 tests
+- Phase gates:
+  - P1-G — pull request #4, run `50408614446` on `860036f` (success, both jobs)
+- Changed outputs: none
 
 ---
 

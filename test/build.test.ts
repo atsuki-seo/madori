@@ -190,6 +190,54 @@ describe("beyond walls, corner units, top floors (S64, S65, S96, S97)", () => {
     expect(units.every((u) => u.floors.top_floor === (floor(u) === 10))).toBe(true);
   });
 
+  it("finds common_area only in the common spaces of the building floor (SPEC 9.6)", () => {
+    // A terrace (an outdoor space) on bf2 along the west walls of u201 (x = 0, y 0..7280).
+    const d = doc("example-apartment");
+    const bf2 = at(d, "buildings", 0, "floors", 0);
+    Object.assign(bf2.nodes as Obj, { t1: [-1000n, 0n], t2: [0n, 0n], t4: [-1000n, 7280n] });
+    const railing = (id: string, from: string, to: string) => ({ id, from, to, kind: "railing" });
+    (bf2.edges as Obj[]).push(railing("t12", "t1", "t2"), railing("t2c1", "t2", "c1"), railing("c1t4", "c1", "t4"), railing("t41", "t4", "t1"));
+    (bf2.spaces as Obj[]).push({ id: "terrace", kind: "terrace", boundary: ["t1", "t2", "c1", "t4"] });
+    const west = run(d).units[0]!.beyond.filter((b) => ["e_ea", "e_ef", "e_fh", "e_hl"].includes(b.edge));
+    expect(west.map((b) => [b.edge, b.value])).toEqual([
+      ["e_ea", "outdoor"],
+      ["e_ef", "outdoor"],
+      ["e_fh", "outdoor"],
+      ["e_hl", "outdoor"],
+    ]);
+  });
+
+  it("tests other units' spaces with their holes (SPEC 9.6)", () => {
+    // Unit ring's room (0..3000 square) has a hole (1000..2000 square); unit box (a 500 mm square)
+    // stands in the middle of the hole, so 2 mm beyond each of its walls is in the hole, not in ring.
+    const d = doc("example-apartment");
+    const b = at(d, "buildings", 0);
+    const square = (id: string, n: number, holeFrom?: number, holeTo?: number): Obj => {
+      const nodes: Obj = { a: [0n, 0n], b: [BigInt(n), 0n], c: [BigInt(n), BigInt(n)], d: [0n, BigInt(n)] };
+      const wall = (from: string, to: string) => ({ id: `w_${from}${to}`, from, to, kind: "wall", wall: { thickness_mm: 100n } });
+      const edges = [wall("a", "b"), wall("b", "c"), wall("c", "d"), wall("d", "a")];
+      const room: Obj = { id: "room", kind: "western", boundary: ["a", "b", "c", "d"] };
+      if (holeFrom !== undefined && holeTo !== undefined) {
+        const [lo, hi] = [BigInt(holeFrom), BigInt(holeTo)];
+        Object.assign(nodes, { p: [lo, lo], q: [hi, lo], r: [hi, hi], s: [lo, hi] });
+        edges.push(wall("p", "q"), wall("q", "r"), wall("r", "s"), wall("s", "p"));
+        room.holes = [["p", "q", "r", "s"]];
+      }
+      return { id, levels: [{ id: "lv", name: "1F", kind: "storey", order: 0n, default_ceiling_height_mm: 2400n, nodes, edges, spaces: [room] }] };
+    };
+    (b.unit_types as Obj[]).push(square("type_ring", 3000, 1000, 2000), square("type_box", 500));
+    const place = (id: string, type: string, x: number, y: number) => ({
+      id,
+      type,
+      mirror: false,
+      placement: { floor: "bf2", origin: [BigInt(x), BigInt(y)], rotation_deg: 0n },
+    });
+    (b.units as Obj[]).push(place("ring", "type_ring", 0, 10000), place("box", "type_box", 1250, 11250));
+    const out = run(d);
+    const box = out.units[out.units.length - 1]!;
+    expect(box.beyond.map((x) => x.value)).toEqual(["outdoor", "outdoor", "outdoor", "outdoor"]);
+  });
+
   it("takes corner and beyond from the input without building floors", () => {
     const out = built("case-build-corner_input_kept");
     expect(out.units.map((u) => u.corner)).toEqual([

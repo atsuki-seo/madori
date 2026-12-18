@@ -24,31 +24,31 @@
   spec: "8.2"
   reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
   ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap (geom_overlap/random-0006)
 - case: geom_overlap/random-0013.json
   type: spec-governs
   spec: "8.2"
   reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
   ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap (geom_overlap/random-0013)
 - case: geom_overlap/random-0029.json
   type: spec-governs
   spec: "8.2"
   reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
   ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap (geom_overlap/random-0029)
 - case: geom_overlap/random-0044.json
   type: spec-governs
   spec: "8.2"
   reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
   ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap (geom_overlap/random-0044)
 - case: geom_overlap/random-0063.json
   type: spec-governs
   spec: "8.2"
   reference: overlap false (shapely's intersection area 0.999000999000998 is not above 1 mm2)
   ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
-  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap (geom_overlap/random-0063)
 - case: to_json/random-0050.json
   type: spec-governs
   spec: "5.3, 3.6"

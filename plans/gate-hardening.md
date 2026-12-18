@@ -108,7 +108,7 @@
 
 ### 4.3 Conformance and codes
 
-- **S10** `G-MD-CONFORMANCE` fails when the report's `checked` differs from the number of `*.json` files `git ls-files` lists under `conformance/fixtures/`.
+- **S10** `G-MD-CONFORMANCE` fails when the report's `checked` for a kind differs from the number of `*.json` files `git ls-files` lists under `conformance/fixtures/<kind>/`.
 - **S11** `G-MD-CONFORMANCE` fails when any kind in `KINDS` has `checked == 0`.
 - **S12** `scripts/conformance.ts --require` takes no value and blocks on failures, stale, or incomplete entries of every kind; `--require all`, `--require=all`, or `--require expr` is a usage error (exit 2).
 - **S24** `README.md` and `conformance/FORMAT.md` show `--require` without a value, and `test/readme.test.ts` requires that form.
@@ -130,6 +130,12 @@
 - **S29** `scripts/test-gates.sh` tests the working tree's `scripts/gates.sh`, committed or not.
 - **S30** `scripts/test-gates.sh` runs offline and without a git identity.
 - **S31** `scripts/test-gates.sh` never starts `G-MD-GATES-SELFTEST` inside its copy.
+- **S32** `G-MD-CONFORMANCE` fails when `scripts/conformance.ts --require` exits 1 (a fixture that no longer matches).
+- **S33** `G-MD-CODES` fails when `rules.json` has a code that `spec/definitions/rules.yaml` lacks, and when a code is never emitted by the fixtures.
+- **S34** `G-MD-SPEC-UNCHANGED` fails on a committed change under `spec/`.
+- **S35** `scripts/test-gates.sh` fails when the set of S items it printed `ok` for differs from the list written in it, so a removed case or an early exit fails the gate.
+- **S36** The vitest report check fails on a file the run was not asked for, on `numFailedTestSuites > 0` with no failing test, and on a non-zero vitest status; a report left from an earlier run is never judged.
+- **S37** `bash scripts/gates.sh` exits 2 when an ID is given twice.
 
 ### 4.6 Divergence tests
 
@@ -186,8 +192,8 @@ Machine coverage: everything in §4. §8 has nothing that a command cannot decid
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | boundary | `test-gates.sh` case `GIT_DIR=/nonexistent` for EXACT, LAYER, ENGLISH | restore stdout-only `expect_empty` | P1-1 |
-| S2 | normal | `test-gates.sh` banned word in a tracked file for each grep gate | invert the status test | P1-1 |
+| S1 | boundary | `test-gates.sh` git shim that fails `-P` and plain greps, for EXACT, LAYER, ENGLISH | restore stdout-only `expect_empty` | P1-1 |
+| S2 | normal | `test-gates.sh` a hit for each `git grep` of each grep gate (LAYER's import and `process.` patterns) | invert the status test | P1-1 |
 | S3 | normal | `test-gates.sh` `Math.` in `src/core/num` | put back `\|\| true` | P1-1 |
 | S4 | boundary | `test-gates.sh` `GIT_DIR=/nonexistent` for MODEL-FRESH | drop the status check | P1-1 |
 | S5 | boundary | `test-gates.sh` export script removed | put back the `[ -f ]` branch | P1-1 |
@@ -204,7 +210,7 @@ Machine coverage: everything in §4. §8 has nothing that a command cannot decid
 | S16 | normal | `G-GH-ALL` | exclude nothing | P1-1 |
 | S17 | normal | `test-gates.sh` runs two IDs in a given order, an unknown ID alone, and a known with an unknown ID (exit 2, no `== ` line) | ignore arguments; validate IDs while running | P1-1 |
 | S18 | normal | `G-GH-STALE` | leave a stale comment | P1-1 |
-| S19 | side effects | `test-gates.sh` compares `git status --porcelain --ignored` and a hash of `git diff` of the working tree before and after | write `.cache/vitest.json` of the working tree | P1-1 |
+| S19 | side effects | `test-gates.sh` compares `git status --porcelain --ignored` and a hash of `git diff` of the working tree before and after, and `find` lists no file of the working tree newer than its start marker (the copy's `node_modules` is a real directory of links, so vitest's cache stays in the copy) | write `.cache/vitest.json` or `node_modules/.vite` of the working tree | P1-1 |
 | S20 | real path | `G-GH-ALL` lists `PASS G-MD-GATES-SELFTEST` | drop it from the list | P1-1 |
 | S24 | document | `test/readme.test.ts` requires the flag form | put `--require all` back into README | P1-1 |
 | S25 | boundary | `test-gates.sh` broken `GIT_INDEX_FILE` | drop the status check | P1-1 |
@@ -213,6 +219,12 @@ Machine coverage: everything in §4. §8 has nothing that a command cannot decid
 | S28 | boundary | `test-gates.sh` removes a fixture kind and runs the runner self-test | ignore the set-up status | P1-1 |
 | S29 | real path | `test-gates.sh` copies the working tree's `gates.sh` | test the committed `gates.sh` | P1-1 |
 | S30 | real path | `G-GH-SELFTEST` run with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm_config_offline=true` | commit inside the copy | P1-1 |
+| S32 | normal | `test-gates.sh` changes one fixture's `expect` in the small copy | let the gate ignore the runner's status | P2-2 |
+| S33 | boundary | `test-gates.sh` adds an unknown code to `rules.json`; runs CODES on the small copy (codes never emitted) | drop the extra-code check; always return 0 | P2-2 |
+| S34 | normal | `test-gates.sh` commits a change under `spec/` in the copy | drop `git diff b6ef7b1 HEAD` | P2-2 |
+| S35 | boundary | `test-gates.sh` run with one case removed fails | compare only the failure count | P2-2 |
+| S36 | boundary | `test-gates.sh` report cases: an extra file, a failed suite with no failed test, vitest status 1, a stale passing report with an `npx` that writes nothing | drop each check | P2-2 |
+| S37 | boundary | `test-gates.sh` passes one ID twice | accept duplicates | P2-2 |
 | S31 | order | `test-gates.sh` runs single gates in the copy | run `gates.sh` with no arguments in the copy (it then never ends) | P1-1 |
 | S21 | normal | `test/divergences.test.ts` | stop comparing the fixture path | P1-2 |
 | S22 | normal | `test/geom.test.ts` overlap `it.each` | remove `random-0013` from the list (then S21 fails) and change the expected area (then S22 fails) | P1-2 |
@@ -225,6 +237,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/gate-hardening.md | grep -oE '\*\*S[0
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/gate-hardening.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/gate-hardening.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P2-2 (12): nine breakages of the implementation that the self-test missed (the runner's status, the extra-code and never-emitted checks of CODES, SPEC-UNCHANGED's diff, LAYER's second grep, and four parts of the report check) became S32–S37 and cases; writes into the working tree's ignored `node_modules/.vite` tightened S19; S1 and S2 now name the cases that reach them; S30's case was renamed; S10 compares per kind; README says which goals the self-test covers. None was left out.
 
 Findings of the independent plan audit (17): taken into §3.1, §4 (S24–S31), D4, §5.1, and this table: the `--require` ordering with the README test, the 23 entries that fail S21, the Japanese middle dot in this plan that ENGLISH caught, the `\|` in the STALE command, SPEC-UNCHANGED, each grep's status, the second ENGLISH grep, vanished paths, EXAMPLES at 0, the runner set-up, how the copy is made, recursion, ignored writes, more single-gate cases, a stale report, untracked test files, `--require=all`, the `ok S<n>` output form, and reading CI by SHA. Not taken:
 
@@ -260,7 +274,7 @@ Status reports name each gate. Commits are per task or smaller. The phase gate r
 | ID | Task | Done condition |
 | --- | --- | --- |
 | P2-1 | README: mention `G-MD-GATES-SELFTEST` and single-gate runs | `G-MD-README`; `grep -c 'G-MD-GATES-SELFTEST' README.md` is at least 1 |
-| P2-2 | Coverage audit by an independent subagent (§1, §4, §8, the coverage table, the test sources) | the coverage check prints nothing and 0; the findings and their handling are at the end of §5.3 |
+| P2-2 | Coverage audit by an independent subagent, and the cases it shows missing (S32–S37) (§1, §4, §8, the coverage table, the test sources) | the coverage check prints nothing and 0; the findings and their handling are at the end of §5.3 |
 | P2-3 | Final gate, merge into `main` with `--no-ff`, push `main` | `G-GH-ALL` on `main`; the CI run of the push succeeds |
 
 ---

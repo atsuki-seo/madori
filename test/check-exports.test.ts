@@ -16,18 +16,22 @@ afterEach(() => {
 
 type Tree = Record<string, string[]>;
 
-function check(tree: Tree) {
+function check(tree: Tree, untracked: Tree = {}) {
   dir = mkdtempSync(join(tmpdir(), "madori-exports-"));
   const git = (...args: string[]) => {
     const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed:\n${r.stderr}`);
   };
+  const write = (files: Tree) => {
+    for (const [path, lines] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir!, path)), { recursive: true });
+      writeFileSync(join(dir!, path), `${lines.join("\n")}\n`);
+    }
+  };
   git("init", "-q");
-  for (const [path, lines] of Object.entries(tree)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), `${lines.join("\n")}\n`);
-  }
+  write(tree);
   git("add", "-A");
+  write(untracked);
   const r = spawnSync(TSX, [SCRIPT], { cwd: dir, encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
@@ -101,6 +105,21 @@ describe("check-exports", () => {
     const r = check({ ...CLEAN, "src/f.ts": ["export type T = number;"], [path]: lines });
     const total = path === "src/core/index.ts" ? 5 : 4;
     expect(r).toEqual({ status: 0, stdout: `${total} exports checked, none needless or dead\n`, stderr: "" });
+  });
+
+  it("reads an untracked file that is not ignored (S16)", () => {
+    const r = check(CLEAN, { "src/u.ts": ["export const untracked = 1;"] });
+    expect(r).toEqual({ status: 1, stdout: "needless src/u.ts untracked\n", stderr: "" });
+  });
+
+  it("exits 2 on a src/ file of another extension (S17)", () => {
+    const r = check({ ...CLEAN, "src/x.js": ["export const x = 1;"] });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/x.js: not a .ts, .mjs, .json, or .md file\n" });
+  });
+
+  it("allows .json and .md files under src/ (S17)", () => {
+    const r = check({ ...CLEAN, "src/data.json": ["{}"], "src/core/generated/README.md": ["# Generated"] });
+    expect(r).toEqual({ status: 0, stdout: "3 exports checked, none needless or dead\n", stderr: "" });
   });
 
   it("exits 2 when no file is under src/ (S6)", () => {

@@ -16,7 +16,11 @@ interface Export {
 class Unsupported extends Error {}
 
 function gitFiles(...paths: string[]): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--", ...paths], { encoding: "utf8" }).split("\0").filter(Boolean);
+  return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths], {
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter(Boolean);
 }
 
 function braceItems(list: string): [string, string][] {
@@ -49,17 +53,22 @@ function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
 }
 
 function main(): number {
-  const tracked = new Set(gitFiles());
-  const files = gitFiles("src", "scripts", "test").filter((f) => /\.(ts|mjs)$/.test(f));
+  const listed = new Set(gitFiles());
+  const scanned = gitFiles("src", "scripts", "test");
+  const files = scanned.filter((f) => /\.(ts|mjs)$/.test(f));
   const sources = new Map(files.map((f) => [f, readFileSync(f, "utf8")]));
   const exportsOf = new Map<string, Export[]>();
   const importers = new Map<string, Set<string>>();
   const errors: string[] = [];
 
+  for (const f of scanned) {
+    if (f.startsWith("src/") && !/\.(ts|mjs|json|md)$/.test(f)) errors.push(`${f}: not a .ts, .mjs, .json, or .md file`);
+  }
+
   const resolve = (from: string, spec: string): string | undefined => {
     if (!spec.startsWith(".")) return undefined;
     const target = posix.normalize(posix.join(posix.dirname(from), spec));
-    if (!tracked.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
+    if (!listed.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
     return target;
   };
   const use = (from: string, spec: string, names: string[]) => {

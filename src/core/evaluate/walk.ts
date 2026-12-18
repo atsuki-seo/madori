@@ -1,4 +1,5 @@
 import { evalExpr, toJson } from "../expr/eval.ts";
+import { LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import model from "../generated/model.json" with { type: "json" };
@@ -9,7 +10,6 @@ import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
-const MAX_ITEMS = 100_000;
 const TEXT_FIELDS = new Set(model.text_fields);
 const KEY_TEMPLATE_FIELDS = new Set(["nodes", "heights"]);
 const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
@@ -25,6 +25,7 @@ type Item = readonly [node: Source, env: Env, path: Path];
 
 export class Expander implements Expansion {
   private count = 0;
+  private readonly included = new WeakSet<readonly Source[] | SourceMap>();
 
   constructor(
     readonly params: Env,
@@ -50,6 +51,10 @@ export class Expander implements Expansion {
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap {
     const includes = node.get("include") ?? [];
     const body = new Map([...node].filter(([k]) => k !== "include"));
+    if (stack.length > 0) {
+      this.markIncluded(includes);
+      for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
+    }
     const walked = this.walkMap(body, env, path, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
     const out = walked as MutableDataMap;
@@ -62,11 +67,33 @@ export class Expander implements Expansion {
     return out;
   }
 
+  // SPEC 5.6 limits the elements a document expands to, and each include makes its component's elements
+  // anew. Each element counts once, where it is made: one made by repeat or when in items, as before; one
+  // written in an included body's collections or its include list in items too, or here for a node of
+  // the table form. Include entries count so that doubling includes of empty bodies stop too.
+  private markIncluded(v: Source | undefined): void {
+    if (Array.isArray(v)) this.included.add(v);
+    else if (v instanceof Map && !v.has("cases")) this.included.add(v);
+    else if (v instanceof Map && Array.isArray(v.get("cases"))) {
+      for (const c of v.get("cases") as Source[]) {
+        if (c instanceof Map) for (const branch of ["then", "else"]) this.markIncluded(c.get(branch));
+      }
+    }
+  }
+
+  private countElements(n: number, path: Path): void {
+    this.count += n;
+    if (this.count > LIMITS.elements) {
+      throw new EvalError("EVL-06", path, `the document expands to more than ${LIMITS.elements} elements`);
+    }
+  }
+
   private walkMap(node: SourceMap, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
     if (node.has("cases")) {
       if (node.size !== 1) throw new EvalError("EVL-12", path, "cases stands alone in its table");
       return this.cases(node.get("cases")!, env, path, key);
     }
+    if (this.included.has(node)) this.countElements(node.size, path);
     for (const k of node.keys()) {
       if (k === "repeat" || k === "when") {
         throw new EvalError("EVL-12", [...path, k], `${k} is allowed only on an array element`);
@@ -122,12 +149,13 @@ export class Expander implements Expansion {
     for (let i = 0; i < list.length; i++) {
       const item = list[i]!;
       if (!(item instanceof Map) || !(item.has("repeat") || item.has("when"))) {
+        if (this.included.has(list)) this.countElements(1, path);
         yield [item, env, [...path, i]];
         continue;
       }
       const body = new Map([...item].filter(([k]) => k !== "repeat" && k !== "when"));
       const repeatPath = [...path, i, "repeat"];
-      const envs = item.has("repeat") ? this.combinations(repeatVars(item.get("repeat")!, repeatPath), 0, env, repeatPath) : [env];
+      const envs = item.has("repeat") ? this.combinations(repeatVars(item.get("repeat")!, repeatPath), env, repeatPath) : [env];
       let produced = 0;
       for (const e of envs) {
         if (item.has("when")) {
@@ -136,27 +164,50 @@ export class Expander implements Expansion {
           if (!c) continue;
         }
         produced++;
-        this.count++;
         // Elements are counted after `when` (SPEC 5.6). Where one repeat alone passes the limit, the
         // reference reports it at that repeat, so the error carries that path (S92).
-        if (produced > MAX_ITEMS) {
-          throw new EvalError("EVL-06", repeatPath, `the repeat expands to more than ${MAX_ITEMS} elements`);
+        if (produced > LIMITS.elements) {
+          throw new EvalError("EVL-06", repeatPath, `the repeat expands to more than ${LIMITS.elements} elements`);
         }
-        if (this.count > MAX_ITEMS) {
-          throw new EvalError("EVL-06", path, `the document expands to more than ${MAX_ITEMS} elements`);
-        }
+        this.countElements(1, path);
         yield [body, e, [...path, i]];
       }
     }
   }
 
-  private *combinations(vars: readonly RepeatVar[], i: number, env: Env, path: Path): Generator<Env> {
-    const v = vars[i];
-    if (v === undefined) {
+  // The first variable is the outer loop (SPEC 5.6). The loops are an explicit stack over one
+  // environment that each loop binds and unbinds, so a repeat with thousands of variables neither
+  // overflows the call stack nor holds an environment per variable. A range is evaluated when its loop
+  // starts, under the variables outside it.
+  private *combinations(vars: readonly RepeatVar[], env: Env, path: Path): Generator<Env> {
+    if (vars.length === 0) {
       yield env;
       return;
     }
-    for (const x of this.rangeValues(v, env, path)) yield* this.combinations(vars, i + 1, { ...env, [v.name]: x }, path);
+    const cur: { [key: string]: Value } = { ...env };
+    const outer: (readonly [Value] | undefined)[] = [];
+    const loops: Iterator<Value>[] = [];
+    const start = (i: number) => {
+      const name = vars[i]!.name;
+      outer[i] = Object.hasOwn(cur, name) ? [cur[name]!] : undefined;
+      loops.push(this.rangeValues(vars[i]!, cur, path));
+    };
+    start(0);
+    while (loops.length > 0) {
+      const i = loops.length - 1;
+      const name = vars[i]!.name;
+      const x = loops[i]!.next();
+      if (x.done) {
+        loops.pop();
+        const before = outer[i];
+        if (before === undefined) delete cur[name];
+        else put(cur, name, before[0]);
+        continue;
+      }
+      put(cur, name, x.value);
+      if (i === vars.length - 1) yield { ...cur };
+      else start(i + 1);
+    }
   }
 
   private *rangeValues({ name, range }: RepeatVar, env: Env, path: Path): Generator<Value> {

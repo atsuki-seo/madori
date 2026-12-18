@@ -1,5 +1,6 @@
 import { decimalString } from "../num/decimal.ts";
 import { Rational } from "../num/rational.ts";
+import { BEYOND_SPEC, LIMITS } from "./limits.ts";
 import { type Ast, type BinaryOp, type CompareOp, parseExpr } from "./parser.ts";
 import { type Env, EvalError, isMap, kindOf, type Path, show, type Value, valuesEqual } from "./value.ts";
 
@@ -25,6 +26,15 @@ function lookup(parts: string[], env: Env, path: Path): Value {
     v = v[p]!;
   }
   return v;
+}
+
+const NUMBER_BOUND = 1n << BigInt(LIMITS.numberBits);
+
+function sized(r: Rational, path: Path): Rational {
+  if (r.num >= NUMBER_BOUND || r.num <= -NUMBER_BOUND || r.den >= NUMBER_BOUND) {
+    throw new EvalError("EVL-03", path, `a result needs more than ${LIMITS.numberBits} bits in its numerator or denominator (${BEYOND_SPEC})`);
+  }
+  return r;
 }
 
 function binary(op: BinaryOp, a: Rational, b: Rational, path: Path): Rational {
@@ -133,7 +143,7 @@ export function ev(ast: Ast, env: Env, path: Path): Value {
     case "bin": {
       const a = needNum(ev(ast.left, env, path), path, `left side of ${ast.op}`);
       const b = needNum(ev(ast.right, env, path), path, `right side of ${ast.op}`);
-      return binary(ast.op, a, b, path);
+      return sized(binary(ast.op, a, b, path), path);
     }
     case "cmp":
       return compare(ast.op, ev(ast.left, env, path), ev(ast.right, env, path), path);

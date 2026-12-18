@@ -24,7 +24,7 @@ export interface BuildRuleset {
   readonly cornerMinAngleDeg: number;
 }
 
-class RulesetError extends Error {}
+export class RulesetError extends Error {}
 
 function integer(v: unknown, what: string): bigint {
   if (typeof v === "bigint") return v;

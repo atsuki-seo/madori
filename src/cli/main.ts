@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { isDataMap } from "../core/evaluate/data.ts";
-import { parseSource, sourceToData } from "../core/evaluate/load.ts";
+import { parseSource, readSource, sourceToData } from "../core/evaluate/load.ts";
+import { BEYOND_SPEC } from "../core/expr/limits.ts";
 import {
   applyChanges,
   build,
@@ -39,17 +40,26 @@ function stem(path: string, strip: string): string {
 }
 
 function writeYaml(path: string, header: string, data: unknown, flow: Flow): void {
-  const text = `# ${header} Do not edit by hand.\n${dumpYaml(data, flow)}`;
+  let text: string;
+  try {
+    text = `# ${header} Do not edit by hand.\n${dumpYaml(data, flow)}`;
+  } catch (err) {
+    // A document within every limit of the core can still write more characters than a JavaScript
+    // string holds, and `yaml` then throws RangeError. The documents it writes are at most 256 deep,
+    // so no other RangeError comes from here.
+    if (err instanceof RangeError) {
+      throw new EvalError("EVL-06", [], `the output is larger than this implementation can write (${BEYOND_SPEC})`);
+    }
+    throw err;
+  }
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
   console.log(`-> ${path}`);
 }
 
 function readDocument(path: string): DataMap {
-  const bytes = readFile(path);
-  if (bytes === undefined) throw new Error(`cannot read ${path}`);
-  const doc = sourceToData(parseSource(bytes, []), []);
-  if (!isDataMap(doc)) throw new Error(`${path} is not a YAML mapping`);
+  const doc = sourceToData(parseSource(readSource(readFile, path, "EVL-09", [], "the document"), []), []);
+  if (!isDataMap(doc)) throw new EvalError("SCH-01", [], `${path} is not a YAML mapping`);
   return doc;
 }
 

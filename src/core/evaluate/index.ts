@@ -1,10 +1,11 @@
 import { toJson } from "../expr/eval.ts";
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, kindOf } from "../expr/value.ts";
 import pkg from "../../../package.json" with { type: "json" };
 import { buildComponentTable } from "./components.ts";
-import { type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
+import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
 import { loadImports, sha256Hex } from "./imports.ts";
-import { parseSource, parseSourceText, type ReadFile, type Source } from "./load.ts";
+import { parseSource, parseSourceText, type ReadFile, readSource, type Source } from "./load.ts";
 import { evalParams } from "./params.ts";
 import { applyRules } from "./rules.ts";
 import { Expander } from "./walk.ts";
@@ -21,8 +22,7 @@ export interface EvaluateOptions {
 }
 
 export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap {
-  const raw = opts.readFile(entryPath);
-  if (raw === undefined) throw new Error(`cannot read ${entryPath}`);
+  const raw = readSource(opts.readFile, entryPath, "EVL-09", [], "the entry");
   const doc = parseSource(raw, []);
   if (!(doc instanceof Map)) throw new EvalError("EVL-12", [], "the document is not a table");
   for (const k of doc.keys()) {
@@ -38,7 +38,10 @@ export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap 
   }
 
   const overrides = new Map<string, Source>();
-  for (const [k, v] of Object.entries(opts.params ?? {})) overrides.set(k, parseSourceText(v, ["params", k]));
+  for (const [k, v] of Object.entries(opts.params ?? {})) {
+    if (typeof v !== "string") throw new EvalError("EVL-03", ["params", k], `the value given for parameter "${k}" is not a string`);
+    overrides.set(k, parseSourceText(v, ["params", k]));
+  }
   const params = evalParams(doc.get("params"), overrides);
   const libraries = loadImports(doc.get("imports"), entryPath, opts.readFile);
   const expander = new Expander(params, buildComponentTable(doc.get("components"), libraries));
@@ -60,6 +63,11 @@ export function evaluateFile(entryPath: string, opts: EvaluateOptions): DataMap 
   }
   const result: MutableDataMap = { ...out };
   put(result, "provenance", provenance);
+  // A document may read within the YAML limit and still resolve deeper, as when a deep parameter is
+  // recorded under provenance; written out, it could not be read back.
+  if (dataDepth(result) > LIMITS.yamlDepth) {
+    throw new EvalError("EVL-12", [], `the resolved document nests more than ${LIMITS.yamlDepth} deep (${BEYOND_SPEC})`);
+  }
   return result;
 }
 

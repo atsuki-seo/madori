@@ -83,16 +83,7 @@ export function evalParams(params: Source | undefined, overrides: ReadonlyMap<st
   }
 
   const env: { [key: string]: Value } = {};
-  const done = new Set<string>();
-  const visiting: string[] = [];
-  const visit = (k: string): void => {
-    if (done.has(k)) return;
-    if (visiting.includes(k)) {
-      throw new EvalError("EVL-04", ["params", k], `parameters refer to each other in a cycle: ${[...visiting, k].join(" -> ")}`);
-    }
-    visiting.push(k);
-    for (const d of deps.get(k)!) visit(d);
-    visiting.pop();
+  const evaluate = (k: string): void => {
     const { value, choices, ast } = specs.get(k)!;
     const path = ["params", k];
     const val = ast !== undefined ? ev(ast, env, path) : sourceToValue(value, path);
@@ -100,8 +91,34 @@ export function evalParams(params: Source | undefined, overrides: ReadonlyMap<st
       throw new EvalError("EVL-14", path, `value of "${k}" is not one of its choices`);
     }
     put(env, k, val);
-    done.add(k);
   };
-  for (const k of [...specs.keys()].sort()) visit(k);
+  // A depth-first walk with its own stack, so a long chain of references cannot overflow the call stack.
+  const done = new Set<string>();
+  const visiting = new Set<string>();
+  const stack: { k: string; next: number }[] = [];
+  const enter = (k: string): void => {
+    if (visiting.has(k)) {
+      const cycle = [...stack.map((f) => f.k), k].join(" -> ");
+      throw new EvalError("EVL-04", ["params", k], `parameters refer to each other in a cycle: ${cycle}`);
+    }
+    visiting.add(k);
+    stack.push({ k, next: 0 });
+  };
+  for (const root of [...specs.keys()].sort()) {
+    if (done.has(root)) continue;
+    enter(root);
+    while (stack.length > 0) {
+      const top = stack.at(-1)!;
+      const d = deps.get(top.k)![top.next++];
+      if (d !== undefined) {
+        if (!done.has(d)) enter(d);
+        continue;
+      }
+      stack.pop();
+      visiting.delete(top.k);
+      evaluate(top.k);
+      done.add(top.k);
+    }
+  }
   return env;
 }

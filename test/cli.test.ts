@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -198,6 +199,103 @@ describe("failed commands write no output (S78, S82)", () => {
   });
 });
 
+describe("inputs that cannot be read print a rule code (S12)", () => {
+  const code = (r: { stdout: string; stderr: string }, c: string) => expect(`${r.stdout}${r.stderr}`).toMatch(new RegExp(`\\b${c}\\b`));
+
+  it("evaluate prints EVL-09 for a missing entry, an entry that is a directory, and an import that is one", () => {
+    mkdirSync(join(dir, "adir"));
+    put("imp.yaml", 'madori: "1.0"\nimports:\n  mx: {path: adir, sha256: "00"}\n');
+    for (const src of ["none.yaml", "adir", "imp.yaml"]) {
+      const r = madori("evaluate", src, "out.yaml");
+      expect(r.status, src).toBe(1);
+      code(r, "EVL-09");
+    }
+    expect(files()).toEqual(["imp.yaml"]);
+  });
+
+  it("evaluate --changes prints CHG-01 for a missing change document and CHG-02 for a missing base", () => {
+    let r = madori("evaluate", "--changes", "none.yaml", "out.yaml");
+    expect(r.status).toBe(1);
+    code(r, "CHG-01");
+    put("c.yaml", 'madori_changes: "1.0"\nbase: {path: adir, sha256: "00"}\nchanges: []\n');
+    mkdirSync(join(dir, "adir"));
+    r = madori("evaluate", "--changes", "c.yaml", "out.yaml");
+    expect(r.status).toBe(1);
+    code(r, "CHG-02");
+  });
+
+  it("validate and build print EVL-09 for a file they cannot read and SCH-01 for YAML that is not a table", () => {
+    mkdirSync(join(dir, "adir"));
+    put("list.yaml", "- 1\n- 2\n");
+    for (const [doc, c] of [["none.yaml", "EVL-09"], ["adir", "EVL-09"], ["list.yaml", "SCH-01"]] as const) {
+      for (const command of ["validate", "build"]) {
+        const r = madori(command, doc);
+        expect(r.status, `${command} ${doc}`).toBe(1);
+        code(r, c);
+      }
+    }
+  });
+});
+
+describe("output the reader takes back (S23, S26)", () => {
+  // 600 fields of 1,000,000 characters each pass V8's string limit of about 2^29 characters; every
+  // limit of the core holds.
+  it("exits 1 with EVL-06 when the output is longer than a JavaScript string, and writes nothing", () => {
+    const fields = Array.from({ length: 600 }, (_, i) => `a${i}: "{v}"`).join(", ");
+    put("big.yaml", `madori: "1.0"\nsite: {x: [{repeat: {v: ["${"{1:1000}".repeat(1000)}"]}, ${fields}}]}\n`);
+    const r = madori("evaluate", "big.yaml", "out.yaml");
+    expect([r.status, r.stderr]).toEqual([1, `error: EVL-06 the output is larger than this implementation can write (a limit of this implementation, not of SPEC)\n`]);
+    expect(files()).toEqual(["big.yaml"]);
+  }, 60_000);
+
+  const lists = (n: number) => `${"[".repeat(n)}1${"]".repeat(n)}`;
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  // Each input reads within 256 levels, and the deepest output is 256. The parameter's lists sit inside 3
+  // collections (the document, provenance, params), and the lists under ext inside 10 (the document,
+  // buildings, the building, unit_types, the type, levels, the level, the fixtures or spaces, the
+  // element, ext).
+  const cases: [string, (n: number) => string[], number, string][] = [
+    ["a parameter", (n) => (put("p.yaml", `madori: "1.0"\nparams: {a: ${lists(n)}}\n`), ["evaluate", "p.yaml", "out.yaml"]), 253, "EVL-12"],
+    [
+      "a fixture's ext in a component",
+      (n) => (
+        put(
+          "c.yaml",
+          `madori: "1.0"\ncomponents:\n  c:\n    fixtures: [{id: f, ext: {com.example: ${lists(n)}}}]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: l\n            include:\n              - {component: c, as: a}\n`,
+        ),
+        ["evaluate", "c.yaml", "out.yaml"]
+      ),
+      246,
+      "EVL-12",
+    ],
+    [
+      "a set change",
+      (n) => {
+        put("b.yaml", MINIMAL);
+        put("ch.yaml", `madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "${sha(MINIMAL)}"}\nchanges:\n  - {op: set, target: type_1k/room, path: ext, value: {com.example: ${lists(n)}}}\n`);
+        return ["evaluate", "--changes", "ch.yaml", "out.yaml"];
+      },
+      246,
+      "CHG-04",
+    ],
+  ];
+
+  it.each(cases)("writes %s as deep as validate and build read, and rejects one level more", (_name, command, deepest, c) => {
+    expect(madori(...command(deepest)).status).toBe(0);
+    for (const reader of ["validate", "build"]) {
+      const r = madori(reader, "out.yaml");
+      expect(`${r.stdout}${r.stderr}`, reader).toMatch(/out\.yaml: (cannot build a document with validation errors|\d+ errors)|-> /);
+      expect(`${r.stdout}${r.stderr}`, reader).not.toMatch(/EVL-12|nests more/);
+    }
+    rmSync(join(dir, "out.yaml"));
+    const r = madori(...command(deepest + 1));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${c} at []`);
+    expect(r.stderr).toContain("nests more than 256 deep");
+    expect(existsSync(join(dir, "out.yaml"))).toBe(false);
+  });
+});
+
 describe("madori validate (S53)", () => {
   it("prints the issues and exits 0 when no document has an error", () => {
     put("1r.yaml", inputFiles(fixture("evaluate/example-1r.json"))["1r.yaml"]!);
@@ -224,7 +322,7 @@ describe("madori validate (S53)", () => {
     put("good.yaml", MINIMAL);
     const r = madori("validate", "none.yaml", "good.yaml");
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain("none.yaml: cannot read");
+    expect(r.stdout).toContain("none.yaml: EVL-09 the document none.yaml does not exist");
     expect(r.stdout).toContain("good.yaml: 0 errors, 0 warnings, 0 info");
   });
 
@@ -232,7 +330,7 @@ describe("madori validate (S53)", () => {
     put("good.yaml", MINIMAL);
     const r = madori("validate", "good.yaml", "none.yaml");
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain("none.yaml: cannot read");
+    expect(r.stdout).toContain("none.yaml: EVL-09 the document none.yaml does not exist");
   });
 });
 

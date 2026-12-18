@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { LIMITS } from "../src/core/expr/limits.ts";
 
 const ROOT = resolve(".");
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
@@ -104,6 +105,54 @@ describe("README command examples", () => {
 describe("README contents", () => {
   it.each(["evaluate", "applyChanges", "validate", "build"])("documents the API function %s", (name) => {
     expect(README).toContain(`\`${name}(`);
+  });
+
+  it("lists every value src/core/index.ts exports (S15)", () => {
+    const index = readFileSync(join(ROOT, "src/core/index.ts"), "utf8");
+    const values = [
+      ...[...index.matchAll(/^export (?:function|class|const) (\w+)/gm)].map((m) => m[1]!),
+      ...[...index.matchAll(/^export \{([^}]*)\} from/gm)].flatMap((m) =>
+        m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
+      ),
+    ];
+    expect(values.sort()).toEqual(["EvalError", "RulesetError", "applyChanges", "build", "evaluate", "validate"]);
+    const api = README.slice(README.indexOf("## Library API"), README.indexOf("## Limits of this implementation"));
+    for (const v of values) expect(api).toContain(`\`${v}`);
+  });
+
+  it("says that build throws RulesetError for a malformed ruleset (S14)", () => {
+    expect(README).toContain("A `ruleset` that is malformed makes `build` throw a `RulesetError`");
+  });
+
+  // The codes are the plan's decisions (D3, D4) and the audit's; the values come from the code.
+  it("lists each limit with the value in src/core/expr/limits.ts and its code (S6)", () => {
+    const codes: Record<keyof typeof LIMITS, string> = {
+      elements: "`EVL-06`",
+      expressionDepth: "`EVL-01`",
+      numberBits: "`EVL-03`",
+      templateWidth: "`EVL-07`",
+      templateLength: "`EVL-07`",
+      includeDepth: "`EVL-12`",
+      yamlDepth: "`EVL-12`",
+      changePathKeys: "`CHG-01`",
+      numberMagnitude: "`SCH-01`",
+      arcPoints: "none",
+    };
+    const rows = README.split("\n").filter((l) => /^\| .*\(`\w+`/.test(l));
+    expect(rows).toHaveLength(Object.keys(LIMITS).length);
+    for (const [key, value] of Object.entries(LIMITS)) {
+      const row = rows.find((l) => l.includes(`(\`${key}\``));
+      expect(row, key).toBeDefined();
+      const [, , shown, code] = row!.split("|").map((c) => c.trim());
+      expect([Number(shown!.replaceAll(",", "")), code], key).toEqual([value, codes[key as keyof typeof LIMITS]]);
+    }
+  });
+
+  it("says that flat chains count toward the expression depth, and how the magnitude limit shows (S27)", () => {
+    expect(README).toContain("a chain such as `a + b + c` counting one per operator (`expressionDepth`)");
+    expect(README).toContain("Through rules it shows as `EVL-16`, and through a change document as `CHG-04`");
+    expect(README).toContain("each entry of its body's `include`");
+    expect(README).toContain("so that `validate` and `build` can read back what they write");
   });
 
   it("documents readFile and the browser", () => {

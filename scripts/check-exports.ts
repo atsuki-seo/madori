@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 
 const ROOT_FILE = "src/core/index.ts";
+const ENTRIES = new Set([ROOT_FILE, "src/cli/madori.mjs"]);
 const ID = "[A-Za-z_$][\\w$]*";
 
 interface Export {
@@ -142,6 +143,7 @@ function main(): number {
   const exportsOf = new Map<string, Export[]>();
   const importers = new Map<string, Set<string>>();
   const forwarders = new Map<string, string[]>();
+  const importedBySrc = new Set<string>();
   const errors: string[] = [];
 
   for (const f of scanned) {
@@ -152,6 +154,7 @@ function main(): number {
     if (!spec.startsWith(".")) return undefined;
     const target = posix.normalize(posix.join(posix.dirname(from), spec));
     if (!listed.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
+    if (from.startsWith("src/") && target !== from) importedBySrc.add(target);
     return target;
   };
   const use = (from: string, spec: string, names: string[]) => {
@@ -237,6 +240,7 @@ function main(): number {
   ];
   const findings: string[] = [];
   for (const [file, list] of exportsOf) {
+    if (!ENTRIES.has(file) && !importedBySrc.has(file)) findings.push(`orphan ${file}`);
     if (file === ROOT_FILE) continue;
     for (const { name, value } of list) {
       const key = `${file}\0${name}`;

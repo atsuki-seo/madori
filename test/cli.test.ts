@@ -198,6 +198,44 @@ describe("failed commands write no output (S78, S82)", () => {
   });
 });
 
+describe("inputs that cannot be read print a rule code (S12)", () => {
+  const code = (r: { stdout: string; stderr: string }, c: string) => expect(`${r.stdout}${r.stderr}`).toMatch(new RegExp(`\\b${c}\\b`));
+
+  it("evaluate prints EVL-09 for a missing entry, an entry that is a directory, and an import that is one", () => {
+    mkdirSync(join(dir, "adir"));
+    put("imp.yaml", 'madori: "1.0"\nimports:\n  mx: {path: adir, sha256: "00"}\n');
+    for (const src of ["none.yaml", "adir", "imp.yaml"]) {
+      const r = madori("evaluate", src, "out.yaml");
+      expect(r.status, src).toBe(1);
+      code(r, "EVL-09");
+    }
+    expect(files()).toEqual(["imp.yaml"]);
+  });
+
+  it("evaluate --changes prints CHG-01 for a missing change document and CHG-02 for a missing base", () => {
+    let r = madori("evaluate", "--changes", "none.yaml", "out.yaml");
+    expect(r.status).toBe(1);
+    code(r, "CHG-01");
+    put("c.yaml", 'madori_changes: "1.0"\nbase: {path: adir, sha256: "00"}\nchanges: []\n');
+    mkdirSync(join(dir, "adir"));
+    r = madori("evaluate", "--changes", "c.yaml", "out.yaml");
+    expect(r.status).toBe(1);
+    code(r, "CHG-02");
+  });
+
+  it("validate and build print EVL-09 for a file they cannot read and SCH-01 for YAML that is not a table", () => {
+    mkdirSync(join(dir, "adir"));
+    put("list.yaml", "- 1\n- 2\n");
+    for (const [doc, c] of [["none.yaml", "EVL-09"], ["adir", "EVL-09"], ["list.yaml", "SCH-01"]] as const) {
+      for (const command of ["validate", "build"]) {
+        const r = madori(command, doc);
+        expect(r.status, `${command} ${doc}`).toBe(1);
+        code(r, c);
+      }
+    }
+  });
+});
+
 describe("madori validate (S53)", () => {
   it("prints the issues and exits 0 when no document has an error", () => {
     put("1r.yaml", inputFiles(fixture("evaluate/example-1r.json"))["1r.yaml"]!);
@@ -224,7 +262,7 @@ describe("madori validate (S53)", () => {
     put("good.yaml", MINIMAL);
     const r = madori("validate", "none.yaml", "good.yaml");
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain("none.yaml: cannot read");
+    expect(r.stdout).toContain("none.yaml: EVL-09 the document none.yaml does not exist");
     expect(r.stdout).toContain("good.yaml: 0 errors, 0 warnings, 0 info");
   });
 
@@ -232,7 +270,7 @@ describe("madori validate (S53)", () => {
     put("good.yaml", MINIMAL);
     const r = madori("validate", "good.yaml", "none.yaml");
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain("none.yaml: cannot read");
+    expect(r.stdout).toContain("none.yaml: EVL-09 the document none.yaml does not exist");
   });
 });
 

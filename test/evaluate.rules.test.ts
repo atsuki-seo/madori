@@ -332,3 +332,29 @@ describe("malformed rules (S89)", () => {
     expect(fail(MANSION, mansion(light("r", "=unit.floor")))).toEqual({ code: "EVL-03", path: ["rules", 0, "when"] });
   });
 });
+
+// The equipment the one rule of `rules` added last, in the type it creates for the mansion's corner units.
+const lastAdded = (rules: string) => {
+  const types = buildingsOf(ok(MANSION, mansion(rules)))[0]!.unit_types as readonly DataMap[];
+  return ((types[1]!.levels as readonly DataMap[])[0]!.equipment as readonly DataMap[]).at(-1)!;
+};
+
+describe("keys in added content (rules-fixes S1-S3)", () => {
+  it("keeps a key outside nodes and heights as written, so it may name unit.… (S1)", () => {
+    expect(lastAdded(light("f", "=unit.corner", ", spec: {'note{unit.floor}': 1}")).spec).toEqual({ "note{unit.floor}": 1n });
+  });
+
+  it.each(["nodes", "heights"])("rejects unit.… in a %s key, a template by SPEC 5.4 (EVL-13, S2)", (field) => {
+    const rules = light("f", "=unit.corner", `, spec: {${field}: {'n{unit.floor}': 1}}`);
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("reads the keys of a cases branch under nodes, which stands for the nodes table (EVL-13, S2)", () => {
+    const rules = light("f", "=unit.corner", ", spec: {nodes: {cases: [{when: '=true', then: {'n{unit.floor}': 1}}, {else: {}}]}}");
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it.each(["nodes", "heights"])("expands a %s key that reads parameters (S3)", (field) => {
+    expect(lastAdded(light("f", "=unit.corner", `, spec: {${field}: {'n{top}': 1}}`)).spec).toEqual({ [field]: { n10: 1n } });
+  });
+});

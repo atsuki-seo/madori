@@ -8,6 +8,7 @@ import { Rational } from "../num/rational.ts";
 import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Source, SourceMap } from "./load.ts";
 import type { Expansion } from "./seam.ts";
+import { KEY_TEMPLATE_FIELDS } from "./walk.ts";
 
 // SPEC 5.11: each fact a condition may read, and the kinds of elements its computation uses.
 const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -155,13 +156,15 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
 }
 
 // Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
-// fields, the `{...}` parts of templates, and both ends of repeat ranges. `ext` is not evaluated (5.1).
+// fields, the `{...}` parts of templates, keys only under the fields whose keys the walk expands, and
+// both ends of repeat ranges. `ext` is not evaluated (5.1).
 function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
     for (const [k, v] of node) {
       if (k === "ext") continue;
-      if (typeof k === "string") yield* templateParts(k);
+      if (typeof k === "string" && key !== undefined && KEY_TEMPLATE_FIELDS.has(key)) yield* templateParts(k);
       if (k === "repeat") yield* rangeExpressions(v);
+      else if (k === "cases") yield* casesExpressions(v, key);
       else yield* expressionsIn(v, typeof k === "string" ? k : undefined);
     }
   } else if (Array.isArray(node)) {
@@ -169,6 +172,14 @@ function* expressionsIn(node: Source, key: string | undefined): Generator<string
   } else if (typeof node === "string") {
     if (node.startsWith("=") && !(key !== undefined && TEXT_FIELDS.has(key))) yield node.slice(1);
     else yield* templateParts(node);
+  }
+}
+
+// SPEC 5.7: the chosen branch stands in place of the table, so the walk reads it under the same field.
+function* casesExpressions(list: Source, key: string | undefined): Generator<string> {
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!(c instanceof Map)) continue;
+    for (const [k, v] of c) yield* expressionsIn(v, k === "then" || k === "else" ? key : typeof k === "string" ? k : undefined);
   }
 }
 

@@ -11,7 +11,7 @@ import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
 const TEXT_FIELDS = new Set(model.text_fields);
-const KEY_TEMPLATE_FIELDS = new Set(["nodes", "heights"]);
+export const KEY_TEMPLATE_FIELDS: ReadonlySet<string> = new Set(["nodes", "heights"]);
 const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
 const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
 const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;

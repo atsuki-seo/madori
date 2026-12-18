@@ -339,9 +339,17 @@ const lastAdded = (rules: string) => {
   return ((types[1]!.levels as readonly DataMap[])[0]!.equipment as readonly DataMap[]).at(-1)!;
 };
 
-describe("keys in added content (rules-fixes S1-S3)", () => {
+describe("keys in added content (rules-fixes S1-S3, S10)", () => {
   it("keeps a key outside nodes and heights as written, so it may name unit.… (S1)", () => {
     expect(lastAdded(light("f", "=unit.corner", ", spec: {'note{unit.floor}': 1}")).spec).toEqual({ "note{unit.floor}": 1n });
+  });
+
+  it("keeps such a key in mount, where validation then finds an unknown field (SCH-01, S1)", () => {
+    const rules = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{id: l_f, type: light, mount: {kind: space, space: room, 'n{unit.floor}': 1}}]}]}`;
+    const out = ok(MANSION, mansion(rules));
+    const lv = ((buildingsOf(out)[0]!.unit_types as readonly DataMap[])[1]!.levels as readonly DataMap[])[0]!;
+    expect((lv.equipment as readonly DataMap[]).at(-1)!.mount).toEqual({ kind: "space", space: "room", "n{unit.floor}": 1n });
+    expect(validate(out).items.filter((i) => i.severity === "error").map((i) => i.code)).toContain("SCH-01");
   });
 
   it.each(["nodes", "heights"])("rejects unit.… in a %s key, a template by SPEC 5.4 (EVL-13, S2)", (field) => {
@@ -349,9 +357,14 @@ describe("keys in added content (rules-fixes S1-S3)", () => {
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
   });
 
-  it("reads the keys of a cases branch under nodes, which stands for the nodes table (EVL-13, S2)", () => {
+  it("reads the keys of a cases branch under nodes, which stands for the nodes table (EVL-13, S2, S10)", () => {
     const rules = light("f", "=unit.corner", ", spec: {nodes: {cases: [{when: '=true', then: {'n{unit.floor}': 1}}, {else: {}}]}}");
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("reads a cases branch under a text field as text, as the walk does (S10)", () => {
+    const name = lastAdded(light("f", "=unit.corner", ", name: {cases: [{when: '=true', then: '=unit.floor'}, {else: x}]}")).name;
+    expect(name).toBe("=unit.floor");
   });
 
   it.each(["nodes", "heights"])("expands a %s key that reads parameters (S3)", (field) => {

@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseDivergences } from "../scripts/lib/fixtures.ts";
-import type { DataMap } from "../src/core/evaluate/data.ts";
+import { toData } from "../scripts/adapters/validate.ts";
+import { parseDivergences, type ValueObject } from "../scripts/lib/fixtures.ts";
+import type { Data, DataMap } from "../src/core/evaluate/data.ts";
+import { validate } from "../src/core/index.ts";
 import { compareToLength, exceedsCeiling } from "../src/core/validate/heights.ts";
 import { Plane } from "../src/core/validate/model.ts";
-import { actualCodes, codeDifference, onlyPrefixes, validateFixtures } from "./support/validate.ts";
+import { actualCodes, codeDifference, loadValidateFixture, onlyPrefixes, validateFixtures } from "./support/validate.ts";
 
 const PREFIXES = ["OPN", "FIX", "EQP", "ELE", "H3D", "MEZ", "STR", "UNT", "LAY"];
 const keep = onlyPrefixes(PREFIXES);
@@ -105,5 +107,134 @@ describe("containment without tolerance (SPEC 8.2)", () => {
     const fixture = byName("case-validate-fixture_out_by_half");
     expect(divergent).toContain(fixture.id);
     expect(codeDifference(fixture, keep)).toEqual({ missing: [], extra: ["error FIX-01"] });
+  });
+});
+
+// Rules no fixture decides; the expected codes come from SPEC. A fixture's document as the validator
+// receives it (integers are bigint), free to modify.
+type Obj = { [key: string]: Data };
+
+const doc = (name: string): Obj => toData((loadValidateFixture(`${name}.json`).input as ValueObject).doc!) as Obj;
+const at = (d: Obj, ...path: (string | number)[]): Obj =>
+  path.reduce<Obj>((x, k) => (x as unknown as Record<string | number, Obj>)[k]!, d);
+const pt = (x: number, y: number) => [BigInt(x), BigInt(y)];
+const report = (d: Obj) => validate(d).items.map((i) => `${i.severity} ${i.code}`);
+
+// example-minimal_1k: one level lv1, room (0..2730, 0..3640) and kitchen (2730..4550, 0..3640).
+const minimal = () => doc("example-minimal_1k");
+const lv1 = (d: Obj) => at(d, "buildings", 0, "unit_types", 0, "levels", 0);
+const equipment = (d: Obj) => lv1(d).equipment as Obj[];
+// example-apartment: building floor bf2 with corridor2 (c1..c4) and stairs_c, whose wall bf2_s12 runs
+// 1820 mm from (10920, -1000) to (12740, -1000).
+const apartment = () => doc("example-apartment");
+const bf2 = (d: Obj) => at(d, "buildings", 0, "floors", 0);
+const floorSpace = (d: Obj, id: string) => (bf2(d).spaces as Obj[]).find((s) => s.id === id)!;
+
+describe("EQP-04 on positioned equipment (SPEC 4.5, 4.12)", () => {
+  it.each(["outlet_w1", "light1"])("rejects quantity 1 on %s", (id) => {
+    const d = minimal();
+    equipment(d).find((q) => q.id === id)!.quantity = 1n;
+    expect(report(d)).toEqual(["error EQP-04"]);
+  });
+
+  it("rejects quantity 1 on floor equipment", () => {
+    const d = minimal();
+    equipment(d).push({ id: "od", type: "outdoor_unit", quantity: 1n, mount: { kind: "floor", space: "kitchen", at: pt(3000, 1000) } });
+    expect(report(d)).toEqual(["error EQP-04"]);
+  });
+
+  it("accepts quantity 1 on equipment without a position", () => {
+    const d = minimal();
+    equipment(d).push({ id: "fh", type: "floor_heating", quantity: 1n, mount: { kind: "space", space: "room" } });
+    expect(report(d)).toEqual([]);
+  });
+});
+
+describe("ceilings and opening tops on building floors (H3D-01, H3D-02, H3D-03, OPN-06, SPEC 4.4)", () => {
+  it("accepts the building floor as written", () => expect(report(apartment())).toEqual([]));
+
+  it("reports a sloped ceiling without the height of every ring node (H3D-01)", () => {
+    const d = apartment();
+    floorSpace(d, "corridor2").ceiling = { heights: { c1: 2400n, c2: 2400n, c3: 2400n } };
+    expect(report(d)).toEqual(["error H3D-01"]);
+  });
+
+  it("reports sloped ceiling heights off one plane (H3D-02)", () => {
+    const d = apartment();
+    floorSpace(d, "corridor2").ceiling = { heights: { c1: 2400n, c2: 2400n, c3: 2400n, c4: 2401n } };
+    expect(report(d)).toEqual(["error H3D-02"]);
+  });
+
+  it("reports a ceiling not above the floor (H3D-03)", () => {
+    const d = apartment();
+    Object.assign(floorSpace(d, "corridor2"), { floor_offset_mm: 2400n, ceiling: { height_mm: 2400n } });
+    expect(report(d)).toEqual(["error H3D-03"]);
+  });
+
+  it("reports an opening whose top is above the ceiling, and not one that reaches it (OPN-06)", () => {
+    const d = apartment();
+    floorSpace(d, "stairs_c").ceiling = { height_mm: 2000n };
+    const window = { style: "fixed", sill_mm: 0n };
+    bf2(d).openings = [{ id: "w1", edge: "bf2_s12", kind: "window", offset_mm: 100n, width_mm: 600n, height_mm: 2000n, window }];
+    expect(report(d)).toEqual([]);
+    at(bf2(d), "openings", 0).height_mm = 2001n;
+    expect(report(d)).toEqual(["error OPN-06"]);
+  });
+});
+
+describe("stairs whose outline does not close (STR-01, SPEC 4.4)", () => {
+  // The kitchen becomes stairs that go up to their own level.
+  const stairs = () => {
+    const d = minimal();
+    const kitchen = (lv1(d).spaces as Obj[]).find((s) => s.id === "kitchen")!;
+    Object.assign(kitchen, { kind: "stairs", spec: { to_level: "lv1", run: { from: pt(3000, 500), to: pt(3000, 3000) } } });
+    return d;
+  };
+
+  it("reports to_level on a closed outline", () => expect(report(stairs())).toContain("error STR-01"));
+
+  it("still reports to_level when the outline loses an edge", () => {
+    const d = stairs();
+    lv1(d).edges = (lv1(d).edges as Obj[]).filter((e) => e.id !== "w_bc");
+    expect(report(d)).toContain("error STR-01");
+  });
+});
+
+describe("switch group ids (ELE-04, ELE-05, SPEC 3.2, 4.5, 5.9 item 3)", () => {
+  // A group id names a set of switches, not an element: 3.2 lists no group among the scoped ids, and
+  // 5.9 item 3 names switch groups apart from equipment. So a group may share its id with a switch.
+  const switches = (groupTarget: string) => {
+    const d = minimal();
+    const wall = (offset: bigint) => ({ kind: "wall", edge: "w_fa", face: "room", offset_mm: offset, height_mm: 1200n });
+    equipment(d).push(
+      { id: "light2", type: "light", mount: { kind: "ceiling", space: "kitchen", at: pt(3600, 1800) } },
+      { id: "sw", type: "switch", controls: ["light1"], mount: wall(2000n), spec: { ways: 1n } },
+      { id: "sw3a", type: "switch", controls: [groupTarget], group: "sw", mount: wall(2400n), spec: { ways: 3n } },
+      { id: "sw3b", type: "switch", controls: [groupTarget], group: "sw", mount: wall(2800n), spec: { ways: 3n } },
+    );
+    return d;
+  };
+
+  it("keeps a one-way switch out of the group with its id", () => expect(report(switches("light2"))).toEqual([]));
+
+  it("counts that switch and that group as two controllers of one light", () => {
+    expect(report(switches("light1"))).toEqual(["error ELE-05"]);
+  });
+});
+
+describe("a non-window opening with no space on either side (SPEC 4.4, 8.3)", () => {
+  // A free-standing wall x -> y north of the unit, with a door, and a light on the wall at door height.
+  const loose = () => {
+    const d = minimal();
+    Object.assign(lv1(d).nodes as Obj, { x: pt(0, 5000), y: pt(2000, 5000) });
+    (lv1(d).edges as Obj[]).push({ id: "w_xy", from: "x", to: "y", kind: "wall", wall: { thickness_mm: 100n } });
+    const door = { leaf: "single", into: "exterior", hinge: "from", role: "interior" };
+    (lv1(d).openings as Obj[]).push({ id: "dx", edge: "w_xy", kind: "door", offset_mm: 500n, width_mm: 800n, height_mm: 2000n, door });
+    equipment(d).push({ id: "lamp", type: "light", mount: { kind: "wall", edge: "w_xy", face: "exterior", offset_mm: 900n, height_mm: 1000n } });
+    return d;
+  };
+
+  it("has an unknown bottom, so wall equipment along it is only a warning", () => {
+    expect(report(loose()).filter((c) => c.endsWith("EQP-02"))).toEqual(["warning EQP-02"]);
   });
 });

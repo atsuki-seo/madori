@@ -85,7 +85,7 @@
 - **S14** Imports are matched by resolved file and name, so a name exported by two files counts only for the file it was imported from.
 - **S15** A value whose name appears in its own file only in comments is unused there (dead when only tests import it).
 - **S16** It reads untracked files that are not ignored, as the other gates do.
-- **S17** It exits 2 on a `src/` file whose extension is not `.ts`, `.mjs`, or `.json`.
+- **S17** It exits 2 on a `src/` file whose extension is not `.ts`, `.mjs`, `.json`, or `.md` (`.md` because of `src/core/generated/README.md`; a Markdown file is never imported).
 - **S18** `tsconfig.json` sets `noUnusedLocals`, so `G-MD-TYPES` fails on an unused import or local; the unused import in `src/core/build/facing.ts:1` is removed.
 
 ### 4.2 The code

@@ -368,7 +368,7 @@ Claims in SPEC that affect conformance, and claims SPEC leaves open that the ref
 - **S92** An evaluation failure returns a rule code and a path, and the path matches the reference implementation (6.1, D14).
 - **S93** For the window deciding a unit's orientation, when widths are equal, choose the opening whose id comes first in lexicographic order (9.5).
 - **S94** If the space in the kitchen category has no window, choose from the windows of the largest habitable room (lexicographic id order on ties) (9.5).
-- **S95** Windows that face only outdoor or common areas are not counted for orientation (9.5).
+- **S95** A window of a habitable room that opens onto an outdoor space (such as a balcony) still counts for facing; the 9.5 exclusion applies only to windows of outdoor or common spaces, which the facing search never visits (decided by the reference; `case-build-facing_room_to_balcony_window`).
 - **S96** A unit is a corner unit when at least two directions have an exterior-exposed length of 1,820 mm or more, and two of them differ by 60° or more. The difference is measured across 0° (350° and 10° differ by 20°) (9.6).
 - **S97** Exterior-exposed lengths are summed per direction after rounding the outward true azimuth half up to 1° (9.6).
 - **S98** `--param` values are parsed as YAML (`per_floor=8` is a number).
@@ -377,6 +377,8 @@ Claims in SPEC that affect conformance, and claims SPEC leaves open that the ref
 - **S101** Each of the 11 condition facts for rules (the 5.11 table) is built as the build results dictate.
 - **S102** A level that receives a rule's additions holds all three lists (`openings`, `fixtures`, `equipment`), with an empty list for kinds the rule does not add (decided by the reference).
 - **S103** `provenance.rules_applied` lists every rule, with an empty list for a rule that matches no unit (decided by the reference; `case-rules-rule_no_units_hit`).
+- **S104** A source document, library, change document, or `--param` value that uses a YAML anchor, alias, or tag (standard tags such as `!!str` included) is rejected with EVL-12 at the path of the file being read (3.1; the reference expands aliases and applies tags, see `divergences.yaml`).
+- **S105** A document whose `madori` major version (before the first `.`) is not `1` is rejected with EVL-12 at `["madori"]`; minor versions `1.x` are read, and a missing or non-string `madori` is left to the validator (SCH-01) (11; the reference accepts any version). Libraries still require `madori_library: "1.0"` exactly (EVL-09), as the reference does.
 
 ### 4.14 What is added or changed
 
@@ -432,9 +434,10 @@ On failure, report which goal, which test, and which case failed.
 | `G-MD-MODEL-FRESH` | `$PY conformance/export_model.py && git status --porcelain -- src/core/generated` | Empty output |
 | `G-MD-SPEC-UNCHANGED` | `git diff --exit-code b6ef7b1 HEAD -- spec/ && test -z "$(git status --porcelain --untracked-files=all -- spec/)"` | No committed diff, no working-tree changes, and no untracked files. Keeps the spec bundle unchanged. The base is pinned to the import commit `b6ef7b1` (each phase merges into main, so a merge-base would hide past changes) |
 | `G-MD-LAYER` | `git grep --untracked -nE "(from|import\\(|require\\()\\s*['\"](node:|fs|path|crypto|process|os|url|module)" -- src/core; git grep --untracked -nE '\\b(process|Buffer|__dirname|require)\\b' -- src/core` | 0 hits. So the core runs in a browser (S70). The run-time check is `test/layer.test.ts` |
-| `G-MD-EXACT` | `git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts` | 0 hits. Keeps floating point out of exact computation (S2, S54) |
+| `G-MD-EXACT` | `git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/surd.ts src/core/geom/cover.ts` | 0 hits. Keeps floating point out of exact computation (S2, S54) |
 | `G-MD-DETERMINISM` | `scripts/determinism.sh` (in a temp directory, evaluates and builds every example with the CLI under both `TZ=UTC LANG=C` and `TZ=Asia/Tokyo LANG=ja_JP.UTF-8`, and compares with `cmp`) | All identical (S45) |
 | `G-MD-ENGLISH` | `git grep -nP '[\p{Han}\p{Hiragana}\p{Katakana}]' -- . ':!spec' ':!conformance/fixtures' ':!conformance/cases' ':!src/core/generated'; git grep -nE '/hom[e]/|Documents/mador[i]' -- . ':!spec'` | 0 hits. Documents, code, and comments committed to the Public repository are in English, and no local paths appear (D3, D17). Excludes the third-party `spec/` and data exported from it. The brackets in `/hom[e]/` and `mador[i]` keep the pattern from matching this line itself |
+| `G-MD-PYYAML` | `bash scripts/check-pyyaml-roundtrip.sh` (added after the P6-3 audit) | Every example output written by the TS CLI reads back with PyYAML `safe_load` as the same data, with the same number types, as the TS YAML 1.2 reader gives; 0 files differ |
 | `G-MD-README` | `npx vitest run test/readme.test.ts` | The README's command examples run successfully in a temp directory, and the README mentions all of: the 4 public API functions, the 4 CLI usages, `--param`, `--changes`, default output paths, and how to regenerate the fixtures |
 | `G-MD-RUNNER-SELFTEST` | `scripts/test-conformance-runner.sh` | `conformance.ts` fails on each of: fixtures with one expected value changed, an exception listing a case that matches, and an exception missing required fields; and passes once restored (S77) |
 | `G-MD-CI` | `gh run view <run-id> --json conclusion -q .conclusion` | `success` (only if D3 creates CI) |
@@ -567,7 +570,7 @@ Covered mechanically: all 98 codes, every output of every example, every input t
 | S92 | Normal | `test/evaluate.test.ts` (compare paths for every evaluation error case) | Leave the path empty | P3-1 |
 | S93 | Boundary | `test/build.test.ts` (extra case: two windows of equal width) | Choose the later id in lexicographic order | P5-1 |
 | S94 | Negative | `test/build.test.ts` (extra case: a unit whose kitchen has no window) | Look only at kitchen windows | P5-1 |
-| S95 | Negative | `test/build.test.ts` (extra case: the widest window faces only a balcony) | Exclude windows whose other side is an outdoor space (the window search covers only kitchen-group and habitable spaces, which are never outdoor or common, so excluding windows of outdoor or common spaces cannot change the output) | P5-1 |
+| S95 | Negative | `test/build.test.ts` (`case-build-facing_room_to_balcony_window` and `case-build-facing_balcony_only_window`) | Exclude windows whose other side is an outdoor space | P5-1 |
 | S96 | Boundary | `test/build.test.ts` (extra cases: lengths 1,820 and 1,819, differences 60° and 59°, 350° and 10°) | Make the comparison `>`; measure the difference without crossing 0° | P5-1 |
 | S97 | Boundary | `test/build.test.ts` (extra case: two walls whose outward directions are off by 0.4° and 0.6°) | Sum in 0.1° units | P5-1 |
 | S98 | Real path | `test/cli.test.ts` (`--param per_floor=8` changes the number of units; `--param kitchen=gas` is a string) | Pass values as raw strings | P5-3 |
@@ -576,6 +579,8 @@ Covered mechanically: all 98 codes, every output of every example, every input t
 | S101 | Normal | `test/evaluate.rules.test.ts` (extra case: `mansion` with one rule for each of the 11 facts as its condition) | Shift `unit.floor` by 1 | P5-2 |
 | S102 | Normal | `test/evaluate.rules.test.ts` (`mansion.resolved.yaml` and the rule fixtures compare the added levels exactly) | Omit empty lists for kinds a rule does not add | P5-2 |
 | S103 | Normal | `test/evaluate.rules.test.ts` (`case-rules-rule_no_units_hit`) | Leave out rules that match no unit | P5-2 |
+| S104 | Negative | `test/evaluate.test.ts` ("no anchors, aliases, or tags (SPEC 3.1)"; `case-evaluate-yaml_anchor_alias`, `case-evaluate-yaml_core_tag`) | Accept anchors, aliases, and tags | P6-3 |
+| S105 | Negative | `test/evaluate.test.ts` ("the document version (SPEC 11)"; `case-evaluate-version_major_2`) | Ignore the version | P6-3 |
 
 Coverage check (run after P0 and in P6-3; the output must be empty and 0):
 
@@ -586,6 +591,10 @@ sed -n '/^## 10\./,/^## 11\./p' plans/ts-conformant-impl.md | grep '^- ' | grep 
 ```
 
 An independent audit (subagent, 2026-12-18) raised 20 findings, all incorporated. Where they went: pinning the base of the spec-unchanged goal and covering untracked files (G-MD-SPEC-UNCHANGED); running the CLI in a temp directory (§5.2, S78); EDG-02 and EQP-02 warnings (S52, S79, S80); YAML 1.1 vs 1.2 differences (D13, S1, §8); entry points to record and per-entry-point minimums (D6, S76); units of comparison (D14); `build.source` and `provenance.evaluator` (D14, S71); ruleset values (S81); the builder rejecting non-conformant documents (S82); claims from SPEC 5.6, 5.10, and 3.2 (S25, S26, S83–S85); details decided by the reference implementation (S13, S86–S92); rows that did not fail when broken (the breaking methods and cases for S44, S65, S13); the 11 rule facts (S101); build boundaries (S62, S93–S97); running in a browser (G-MD-LAYER, `test/layer.test.ts`, D15); fixture contamination (D6); stale exceptions (D9, G-MD-CONFORMANCE); the machine-checkable parts of §10 (double precision in D9, G-MD-README); inconsistencies between lists (§4.14, D12); the `--param` and change document paths (S98–S100).
+
+Not incorporated: none.
+
+The post-implementation audit (P6-3, subagent, 2026-12-18) raised 18 findings; 10 of the 12 mutations it tried survived every test. All 18 were handled: tests that now kill each surviving mutation for the rule facts (S101, new fixture `case-rules-facts_across_buildings`), the empty lists (S102, `case-rules-add_to_bare_level`), EVL-13 in repeat ranges and document-scope type ids (two new divergences), component inputs the reference crashes on, the P4-3/P4-1/P4-4/P5-1/P3-3 details recorded in §3.4, inputs left unmodified (`test/immutability.test.ts`), the `test` names in `divergences.yaml` (`test/divergences.test.ts`), the §8 expression rows, the CLI's own choices, and the browser-run core on the library, rule, and change paths (`test/layer.test.ts`); a new goal `G-MD-PYYAML` checks that PyYAML reads the TS output back as the same data; `surd.ts` and `cover.ts` joined G-MD-EXACT; S95 was restated so that it can fail; YAML anchors, aliases, and tags and unknown major versions are now rejected (S104, S105); and the endless huge-range repeat is recorded as R6 instead of changing the behavior the spec defines. §10 was re-examined: both items still need a person (the audit's point that the `test` names must exist is now `test/divergences.test.ts`; `vitest list` reports `it.each` tests by their template, so for those the template is checked but not the expanded argument).
 
 Not incorporated: none.
 
@@ -755,8 +764,9 @@ Write only these four kinds of entries. Facts learned during implementation go d
   - P3-G — push `15d3372`, CI run `50193449544` (success). Divergences: 19 entries from 5 causes
   - P4-G — push `e06d1ad`, CI run `50198343375` (success). Divergences: 20 entries from 5 causes
   - P5-G — push `12ca5e7`, CI run `50203896124` (success). Fixtures 1388/1388, rule codes 98/98, examples 9/9. Divergences: 20 entries from 5 causes
+  - P6 — push `218b5ff`, CI run `50209165160` (success)
 - Changed outputs: none (`spec/` is not changed)
-- End: (written in P6-4)
+- End: `218b5ff` — all 17 goals pass locally and in CI: fixtures 1395/1395, rule codes 98/98, examples 9/9, 2013 tests; 25 divergences from 9 causes, all listed in `conformance/divergences.yaml` for the spec author (§10)
 
 ---
 
@@ -767,3 +777,4 @@ Write only these four kinds of entries. Facts learned during implementation go d
 - **R3. Fluctuation in double-precision values**: the last digits of trigonometric functions in Python and JavaScript may differ for arc areas and azimuths. Handled since P2-2: the TS core uses correctly rounded trigonometry, and the fixtures carry the correctly rounded value wherever glibc is not correctly rounded, so these differences are accepted automatically (D9) and never listed by hand.
 - **R4. Large fixtures**: the `mansion` build output is about 19,000 lines. Store fixtures as JSON, one file per case, to keep diffs easy to follow. If the total exceeds 20 MB, switch to reading the example outputs directly from `spec/examples/build/`.
 - **R5. Recording by swapping functions depends on how the reference tests are written**: if the reference implementation changes, recording may stop working. The S76 count check detects this.
+- **R6. A huge repeat range filtered almost entirely by `when` does not finish**: the spec counts the 100,000-element limit after `when` (5.6), so `1..1000000000000` with a false `when` runs for days (about 0.5 µs per combination). Kept as the spec says (counting combinations before `when` would disagree with 5.6, as the reference does); callers that evaluate untrusted documents should run the evaluator with a time limit. Found by the P6-3 audit.

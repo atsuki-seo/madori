@@ -62,7 +62,7 @@ const ruleFixtures = readdirSync(fixtureDir)
 const diverged = new Set(parseDivergences(readFileSync("conformance/divergences.yaml", "utf8")).map((d) => d.case));
 
 describe("evaluate fixtures with rules (S36-S42, S85, S89, S101)", () => {
-  it("are the 23 recorded cases", () => expect(ruleFixtures).toHaveLength(23));
+  it("are the 27 recorded cases", () => expect(ruleFixtures).toHaveLength(27));
   it.each(ruleFixtures)("%s", (file) => {
     const id = `evaluate/${file}`;
     const fixture = parseFixture(id, readFileSync(join(fixtureDir, file), "utf8"));
@@ -157,6 +157,17 @@ describe("added content reads parameters only (S38)", () => {
     expect(fail(MANSION, mansion(template))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
     const when = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{when: '=building.kind == "mansion"', id: l, type: light, mount: {kind: space, space: room}}]}]}`;
     expect(fail(MANSION, mansion(when))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("rejects unit.… in a repeat range, an expression by SPEC 5.6 (EVL-13)", () => {
+    const rules = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{repeat: {i: "1..unit.floor"}, id: 'l{i}', type: light, mount: {kind: space, space: room}}]}]}`;
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("accepts a repeat range that reads parameters", () => {
+    const rules = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{repeat: {i: "1..top - 8"}, id: 'l{i}', type: light, mount: {kind: space, space: room}}]}]}`;
+    const lv = ((buildingsOf(ok(MANSION, mansion(rules)))[0]!.unit_types as readonly DataMap[])[1]!.levels as readonly DataMap[])[0]!;
+    expect((lv.equipment as readonly DataMap[]).slice(-2).map((e) => e.id)).toEqual(["l1", "l2"]);
   });
 
   it("does not read text fields or ext as expressions", () => {
@@ -270,6 +281,23 @@ describe("ids rules create (S85)", () => {
   it("accepts the same written id when the rules create no such type", () => {
     const r = runClash(files[clash.input.entry]!.replaceAll("when: =unit.corner", "when: =false"));
     expect(r.ok && typeIds(r.doc).includes("type_1k__corner_outlet")).toBe(true);
+  });
+
+  // Building bldg_b writes type_1k__r201; the rule creates the same id in building bldg.
+  const other = JSON.parse(readFileSync(join(fixtureDir, "case-rules-rule_type_id_clash_other_building.json"), "utf8")) as {
+    input: { entry: string; files: Record<string, string> };
+  };
+  const runOther = (text: string) =>
+    evaluate(other.input.entry, { readFile: (p) => (p === other.input.entry ? encoder.encode(text) : fromDisk(`spec/examples/${p}`)) });
+
+  it("checks a created id against the type ids of every building, the document scope (EVL-12)", () => {
+    const r = runOther(other.input.files[other.input.entry]!);
+    expect(r.ok ? null : { code: r.error.code, path: r.error.path }).toEqual({ code: "EVL-12", path: ["rules"] });
+  });
+
+  it("accepts the other building's id when the rule creates another one", () => {
+    const r = runOther(other.input.files[other.input.entry]!.replace("id: r201", "id: r2"));
+    expect(r.ok && typeIds(r.doc)).toEqual(["type_1k", "type_1k__r2", "type_1k__r201"]);
   });
 });
 

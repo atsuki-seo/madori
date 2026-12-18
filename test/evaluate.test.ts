@@ -98,6 +98,46 @@ describe("keys that are not strings (S3)", () => {
   });
 });
 
+describe("no anchors, aliases, or tags (SPEC 3.1)", () => {
+  it.each([
+    ["an anchor with its alias", "site: {a: &x 1, b: *x}"],
+    ["an anchor without an alias", "site: {a: &x 1}"],
+    ["an anchor on a table", "site: &s {a: 1}"],
+    ["an anchor on a key", "site: {&k a: 1}"],
+    ["an unknown tag", "site: {a: !foo 1}"],
+    ["a core tag", "site: {a: !!str 1}"],
+    ["the non-specific tag", "site: {a: ! 1}"],
+    ["a set", "site: {a: !!set {x}}"],
+    ["binary data", "site: {a: !!binary aGk=}"],
+    ["a tag on the document", '--- !foo\nmadori: "1.0"'],
+  ])("rejects %s with EVL-12", (_name, body) => {
+    expect(fail(body.startsWith("---") ? body : doc(body))).toEqual({ code: "EVL-12", path: [] });
+  });
+
+  it("rejects them in a --param value", () => {
+    expect(fail(doc("params: {p: 1}"), { p: "!foo 2" })).toEqual({ code: "EVL-12", path: ["params", "p"] });
+  });
+
+  it("reads &, *, and ! inside quoted strings as text", () => {
+    expect(site("site: {a: '&x', b: \"*x\", c: '!foo 1'}")).toEqual({ a: "&x", b: "*x", c: "!foo 1" });
+  });
+});
+
+describe("the document version (SPEC 11)", () => {
+  it.each(["2.0", "10.1", "0.9"])('rejects madori: "%s", a major version it does not know (EVL-12)', (v) => {
+    expect(fail(`madori: "${v}"\nsite: {}`)).toEqual({ code: "EVL-12", path: ["madori"] });
+  });
+
+  it.each(["1.0", "1.1", "1"])('reads madori: "%s"', (v) => {
+    expect(ok(`madori: "${v}"\nsite: {}`).madori).toBe(v);
+  });
+
+  it("leaves a missing or non-string version to validation", () => {
+    expect(ok("site: {}").madori).toBeUndefined();
+    expect(ok("madori: 2.0\nsite: {}").madori).toBe(2n);
+  });
+});
+
 describe("top-level keys (S4)", () => {
   it("accepts the nine keys", () => {
     const out = ok(

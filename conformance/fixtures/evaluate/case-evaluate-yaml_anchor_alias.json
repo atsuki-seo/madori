@@ -1,0 +1,36 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "an anchor and its alias (SPEC 3.1 documents use none)",
+ "claims": [
+  "S104"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {a: &x {v: 1}, b: *x}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "a": {
+     "v": 1
+    },
+    "b": {
+     "v": 1
+    }
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "0ca6c063e4eccd34bb2213494edd41c85d79fe30947d8cbe7e1d4070be312a0e",
+    "params": {}
+   }
+  }
+ }
+}

@@ -84,7 +84,7 @@ gate_conformance_report() {
 
 gate_exact() {
   local hits
-  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts || true)
+  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/surd.ts src/core/geom/cover.ts || true)
   [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
 
@@ -100,6 +100,14 @@ gate_determinism() {
   bash scripts/determinism.sh
 }
 
+gate_readme() {
+  npx vitest run test/readme.test.ts
+}
+
+gate_pyyaml() {
+  bash scripts/check-pyyaml-roundtrip.sh
+}
+
 gates=(
   "G-MD-TYPES gate_types"
   "G-MD-TEST gate_test"
@@ -108,10 +116,12 @@ gates=(
   "G-MD-CODES gate_codes"
   "G-MD-EXAMPLES gate_examples"
   "G-MD-DETERMINISM gate_determinism"
+  "G-MD-PYYAML gate_pyyaml"
   "G-MD-SPEC-UNCHANGED gate_spec_unchanged"
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
+  "G-MD-README gate_readme"
 )
 [ -f conformance/export.py ] && gates+=("G-MD-FIXTURES-FRESH gate_fixtures_fresh")
 [ -f conformance/export_model.py ] && gates+=("G-MD-MODEL-FRESH gate_model_fresh")

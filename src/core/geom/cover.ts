@@ -2,6 +2,7 @@
 // common area's virtual boundary is covered by units). SPEC 8.2 decides geometry on integer polygons, so
 // this file, like exact.ts, uses bigint arithmetic only.
 
+import { boxesMeet, boxIndex, boxOf } from "./box.ts";
 import type { IPoint, IRegion, IRing } from "./exact.ts";
 
 interface Q {
@@ -103,9 +104,16 @@ function splits(p: IPoint, r: IPoint, edges: readonly Edge[]): Q[] {
 // Every piece of p -> r between two consecutive crossings with the regions' edges is decided at its
 // midpoint: covered when the midpoint is inside a region, or lies on an edge of a region that runs the
 // same way (the region is then on the piece's left, since regions lie left of their oriented edges).
+// A midpoint outside a region's box is neither inside the region nor on its edges, so only the regions
+// whose box holds the midpoint are tested.
 export function coveredOnLeft(p: IPoint, r: IPoint, regions: readonly IRegion[]): boolean {
-  const oriented = regions.map(orientedEdges);
-  const ts = splits(p, r, oriented.flat());
+  const seg = boxOf([[p, r]])!;
+  const near = regions.flatMap((region) => {
+    const box = boxOf(region);
+    return box !== undefined && boxesMeet(box, seg, false) ? [{ box, edges: orientedEdges(region) }] : [];
+  });
+  const holding = boxIndex(near, (n) => n.box);
+  const ts = splits(p, r, near.flatMap((n) => n.edges));
   const dx = r[0] - p[0];
   const dy = r[1] - p[1];
   for (let i = 1; i < ts.length; i++) {
@@ -113,7 +121,7 @@ export function coveredOnLeft(p: IPoint, r: IPoint, regions: readonly IRegion[])
     const b = ts[i]!;
     const t = q(a.n * b.d + b.n * a.d, 2n * a.d * b.d);
     const m: HPoint = { x: p[0] * t.d + t.n * dx, y: p[1] * t.d + t.n * dy, w: t.d };
-    const covered = oriented.some((edges) => {
+    const covered = holding(m.x, m.y, m.w).some(({ edges }) => {
       const on = edges.find((e) => onEdge(m, e));
       if (on === undefined) return inside(m, edges);
       return dx * (on[1][0] - on[0][0]) + dy * (on[1][1] - on[0][1]) > 0n;

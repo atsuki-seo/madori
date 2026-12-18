@@ -84,7 +84,7 @@ gate_conformance_report() {
 
 gate_exact() {
   local hits
-  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/surd.ts src/core/geom/cover.ts || true)
+  hits=$(git grep --untracked -nE 'parseFloat|parseInt|Number\(|Math\.' -- src/core/num src/core/expr src/core/geom/exact.ts src/core/geom/box.ts src/core/geom/surd.ts src/core/geom/cover.ts || true)
   [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
 

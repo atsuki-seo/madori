@@ -61,7 +61,7 @@
 
 ### D6. `concurrency` and `timeout-minutes` [Decided]
 
-- **Decision:** `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }` (a newer push to a pull request cancels the older run; on `main` a running run finishes, though a run still waiting in the group is replaced by a newer one, as GitHub's concurrency does); `timeout-minutes: 20` per job (about eight times today's 2.5 min); `permissions: { contents: read }`. (2026-12-19, decided on the recommendation.)
+- **Decision:** `concurrency: { group: ci-${{ github.event_name }}-${{ github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }` (a newer push to a pull request cancels the older run; on `main` a running run finishes, though a run still waiting in the group is replaced by a newer one, as GitHub's concurrency does); `timeout-minutes: 20` per job (about eight times today's 2.5 min); `permissions: { contents: read }`. (2026-12-19, decided on the recommendation.)
 
 ---
 
@@ -83,7 +83,7 @@
 - **S1** The workflow runs on `push` only for the branch `main`, and on `pull_request`.
 - **S2** Every job has `timeout-minutes: 20`.
 - **S3** The workflow sets `permissions: { contents: read }`.
-- **S4** `concurrency` groups by ref and cancels in progress only for pull requests.
+- **S4** `concurrency` groups by event and ref and cancels in progress only for pull requests, so a pull request's run never cancels a push run (run `50377397444` on `main` was cancelled when the branch and `main` were pushed together while the pull request was open).
 - **S5** `node-version` is `24.22.3` and `python-version` is `3.14.10` in every job that sets them, and `runs-on` is `ubuntu-24.04`.
 - **S6** Actions are referenced by tag (`@v<major>`), not by branch.
 - **S7** The Python install runs `pip install -r conformance/requirements.txt` without a condition, so a missing file fails the job; pip's cache is keyed on that file.
@@ -229,6 +229,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — pull request #2; runs `50374834440` and `50375849043` failed in `G-MD-TEST` (`test/hooks.test.ts` assumed a branch is checked out; a pull request's checkout is a detached merge commit), run `50376932855` on `0be4db9` succeeded (jobs `fixtures` and `gates`)
 - Changed outputs: none
+- Push run `50377397444` on `main` was cancelled by the pull request's run when both were pushed together; the concurrency group now includes the event
 - End: every goal passes on `main` after the merge: 16 gates, CI in two pinned jobs
 
 ---

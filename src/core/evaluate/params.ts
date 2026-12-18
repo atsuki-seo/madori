@@ -6,7 +6,10 @@ import { type Source, sourceToValue } from "./load.ts";
 
 export const NAME = /^[a-z_][a-z0-9_]*$/;
 export const RESERVED_NAMES = new Set(["unit", "building"]);
+const DATE_FUNCTIONS = new Set(["years_since"]);
 
+// The parameters an expression depends on (SPEC 5.5): those it names, and as_of where it calls a date
+// function, since the function reads as_of (5.3) without naming it.
 function namesIn(ast: Ast, acc: Set<string>): Set<string> {
   switch (ast.k) {
     case "name":
@@ -24,6 +27,7 @@ function namesIn(ast: Ast, acc: Set<string>): Set<string> {
       namesIn(ast.right, acc);
       break;
     case "call":
+      if (DATE_FUNCTIONS.has(ast.name)) acc.add("as_of");
       for (const a of ast.args) namesIn(a, acc);
       break;
     case "lit":

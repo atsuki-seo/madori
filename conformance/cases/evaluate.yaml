@@ -551,3 +551,12 @@ cases:
         case.src.yaml: |
           madori: "2.0"
           site: {a: 1}
+  - name: params_date_function_before_as_of
+    claims: [S21]
+    title: a parameter named age, sorting before as_of, calls years_since (SPEC 5.5, 5.3)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {age: '=years_since("2019-12")', as_of: "2026-12-14"}
+          site: {v: =age}

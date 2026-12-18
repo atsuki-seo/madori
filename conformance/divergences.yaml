@@ -163,3 +163,9 @@
   reference: "evaluates a document with madori \"2.0\" and copies the version (only validation reports SCH-01)"
   ts: "a reader rejects a major version it does not know (11): EVL-12 at madori"
   test: "test/evaluate.test.ts > the document version (SPEC 11) > rejects madori: \"2.0\", a major version it does not know (EVL-12)"
+- case: evaluate/case-evaluate-params_date_function_before_as_of.json
+  type: spec-governs
+  spec: "5.5, 5.3"
+  reference: "evaluates parameters in name order with only the names they write as dependencies, so age, sorting before as_of, calls years_since without it: EVL-11 at params.age"
+  ts: "an expression that calls a date function depends on as_of, which the function reads (5.3, 5.5): age is 7"
+  test: "test/evaluate.test.ts > as_of and the date functions (evaluate-fixes S1-S3) > evaluates age after as_of where the reference reports EVL-11 (S1)"

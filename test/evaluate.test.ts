@@ -598,3 +598,41 @@ describe("evaluate fixtures (S92)", () => {
   it("exist", () => expect(files.length).toBeGreaterThan(0));
   it.each(files)("%s", (file) => check("evaluate", file, evaluateAdapter));
 });
+
+describe("as_of and the date functions (evaluate-fixes S1-S3)", () => {
+  // 2019-12 to 2026-12-14 is seven full years (SPEC 5.3). Parameters are tried in name order (S91), so
+  // age comes before as_of and zage after it.
+  it.each(["age", "zage"])("evaluates %s, which calls years_since, after as_of (S1)", (name) => {
+    expect(site(`params: {${name}: '=years_since("2019-12")', as_of: "2026-12-14"}\nsite: {v: =${name}, t: "{${name}}"}`)).toEqual({
+      v: 7n,
+      t: "7",
+    });
+  });
+
+  it("evaluates age after as_of where the reference reports EVL-11 (S1)", () => {
+    expect(ok(fixtureSource("evaluate/case-evaluate-params_date_function_before_as_of")).site).toEqual({ v: 7n });
+  });
+
+  it("reads as_of through a parameter that calls years_since (S1)", () => {
+    expect(site(`params: {a: =age + 1, age: '=years_since("2019-12")', as_of: "2026-12-14"}\nsite: {v: =a}`)).toEqual({ v: 8n });
+  });
+
+  it("is still EVL-11 without as_of (S2)", () => {
+    expect(fail(doc(`params: {age: '=years_since("2019-12")'}`))).toEqual({ code: "EVL-11", path: ["params", "age"] });
+  });
+
+  it("adds the dependency only for a call of a date function: as_of may be an expression (S2)", () => {
+    expect(site(`params: {as_of: =d, d: '=if(1 > 0, "2026-12-14", "x")'}\nsite: {v: =as_of}`)).toEqual({ v: "2026-12-14" });
+  });
+
+  it("is EVL-04 when as_of depends on a date function (S3)", () => {
+    expect(fail(doc(`params: {as_of: '=years_since("2019-12")'}`))).toEqual({ code: "EVL-04", path: ["params", "as_of"] });
+    const through = `params: {as_of: =d, d: '=if(years_since("2019-12") > 0, "2026-12-14", "2026-12-15")'}`;
+    expect(fail(doc(through))).toEqual({ code: "EVL-04", path: ["params", "as_of"] });
+  });
+
+  it("reads a repeat variable named as_of inside its element, which hides the parameter (SPEC 5.6)", () => {
+    const src = `params: {as_of: "2026-12-14"}\nsite: {xs: [{repeat: {as_of: ["2030-01-01"]}, v: '=years_since("2020-01")'}], y: '=years_since("2020-01")'}`;
+    expect(site(src)).toEqual({ xs: [{ v: 10n }], y: 6n });
+  });
+});

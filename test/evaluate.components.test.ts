@@ -216,6 +216,15 @@ describe("coordinate transforms (S32)", () => {
     }
   });
 
+  it.each([
+    [270, 0, 270n],
+    [90, 270, 0n],
+  ])("mirrored front_deg %i with rotation %i is exactly %s", (front, rotation, turned) => {
+    const comp = `components:\n  c: {fixtures: [{id: f, kind: toilet, space: s, center: [0, 0], front_deg: ${front}}]}`;
+    const out = levelOf(comp, `include: [{component: c, as: k, rotation_deg: ${rotation}, mirror: true}]`);
+    expect((out.fixtures as Doc[])[0]!.front_deg).toBe(turned);
+  });
+
   it("keeps offsets, heights, and decimal coordinates exact", () => {
     const body = "nodes: {p: [0.5, 0]}\nopenings: [{id: o, edge: e, offset_mm: 100, height_mm: 900}]";
     const out = levelOf(`components:\n  c: {${body.replace("\n", ", ")}}`, "include: [{component: c, as: k, rotation_deg: 90, mirror: true}]");

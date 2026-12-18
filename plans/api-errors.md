@@ -28,7 +28,8 @@
 
 - **CLI argument errors**: candidate C9
 - **Reading numbers from their YAML text**: candidate C10
-- **Time limits**: a huge `repeat` range filtered by `when` still runs long (`plans/ts-conformant-impl.md` R6); callers set a time limit
+- **Time and memory limits**: a huge `repeat` range filtered by `when` still runs long (`plans/ts-conformant-impl.md` R6), and inputs below every limit can still exhaust memory; callers set time and memory limits
+- **The size of `parseExpr`'s cache** (`src/core/expr/parser.ts:223`), which grows with the distinct expressions a long-lived caller evaluates
 
 ---
 
@@ -49,10 +50,16 @@
 ### D4. The limit values and the remaining codes [Decided]
 
 - **Decision:** (2026-12-19, decided on the recommendation: each limit is far above any floor plan and far below where JavaScript fails; each code is the nearest in `spec/definitions/rules.yaml`.)
-  - Expression nesting depth (operators, calls, parentheses) at most **1,000** → EVL-01. The 10,000-term sum that overflows the stack today is 10,000 deep.
+  - Expression nesting depth (operators, calls, parentheses, `if`, chains of `+` and `and`/`or`) at most **256**, counted while parsing → EVL-01. (First drafted as 1,000; the plan audit showed 1,000 nested calls already overflow the parser, and 1,000 parentheses overflow inside deep includes.)
   - An exact number's numerator and denominator at most **65,536 bits** each (about 19,700 decimal digits) → EVL-03. `a*a` squared 25 times needs 2^25 times the bits of `a`.
   - Template padding width at most **1,000** → EVL-07 (the template's format). `{1:0999999999}` asks for a billion characters.
-  - Include nesting depth at most **256** → EVL-12, per D3.
+  - Include nesting depth at most **64** → EVL-12, per D3's example (the audit suggested EVL-08, "components … not circular"; D3's wording maps nesting to EVL-12, so it stays).
+  - The result of one template at most **1,000,000** characters → EVL-07.
+  - A change document's `set` path at most **64** segments → CHG-01.
+  - YAML nesting at most **256** levels, checked before parsing deeper, → EVL-12 (today the yaml library's stack overflow becomes EVL-12 at a depth that depends on the stack).
+  - A number that does not convert to a finite double where validation needs one (a coordinate, a length) is a SCH-01 item, so `validate` returns items and `build` returns `{ ok: false, items }`; through rules it becomes EVL-16 and through a change document CHG-04, as validation failures already do.
+  - The size limit on numbers applies to numbers that evaluation computes (results of arithmetic), not to literals, to `ext`, or to the input of `validate` and `build`, which the spec bounds nowhere.
+  - Parameter reference chains and the variables of one `repeat` get no limit: the code that walks them stops recursing.
   - The entry file or an import cannot be read (missing, a directory, `readFile` throws) → EVL-09 ("the external library exists"), the nearest code about a file that must exist.
   - A change document that cannot be read → CHG-01 (the change's target exists); its base that cannot be read → CHG-02 (the base's SHA-256 cannot match).
 - Alternative: one catch-all that turns any `RangeError` into a code; rejected because the code would not say which limit was hit, and a stack overflow can leave partial state.
@@ -78,28 +85,33 @@
 
 ### 4.1 Limits
 
-- **S1** An expression nested 1,000 deep evaluates; one nested 1,001 deep is rejected with EVL-01 at its path.
+- **S1** For each nesting form (parentheses, `not`, unary minus, calls, `if`, chains of `+`, chains of `and`/`or`) and each place (a parameter, the body, a rule's `when`, a component parameter, a repeat range), an expression nested 256 deep evaluates, and 257 deep is rejected with EVL-01; a 256-deep expression inside 64 nested includes evaluates.
 - **S2** A 10,000-term sum is rejected with EVL-01, not a stack overflow.
 - **S3** A number whose numerator or denominator needs more than 65,536 bits is rejected with EVL-03; one of exactly 65,536 bits is kept.
-- **S4** A template padding width of 1,000 works; 1,001 is rejected with EVL-07.
-- **S5** Includes nested 256 deep evaluate; 257 deep is rejected with EVL-12.
-- **S6** README states the four limits and their codes, and the values match the constants in the code.
+- **S4** A template padding width of 1,000 works and 1,001 is rejected with EVL-07, for space and zero padding, a negative value, and `{1:00000000001001}`.
+- **S17** A template whose result exceeds 1,000,000 characters is rejected with EVL-07 (nested component parameters, a large parameter, a repeat, many padded fields).
+- **S5** Includes nested 64 deep evaluate; 65 deep is rejected with EVL-12.
+- **S18** A chain of 100,000 parameters each referring to the previous one evaluates.
+- **S19** A `repeat` with 5,000 variables evaluates or is rejected with a code, without a stack overflow.
+- **S20** A change document `set` whose path has 65 segments is rejected with CHG-01; YAML nested 257 levels is rejected with EVL-12 and 256 levels is read.
+- **S21** `validate` of a document whose coordinates are 10^400 returns SCH-01 items; `build` returns `{ ok: false, items }`; the same document through rules gives EVL-16, and through a change document CHG-04.
+- **S6** README states every limit and its code as an implementation limit outside the spec (separate from `conformance/divergences.yaml`), the values match the constants in the code, and each rejection's message says it hit a limit.
 
 ### 4.2 Inclusion and the element limit
 
-- **S7** Elements created by component inclusion count toward the document-wide limit of 100,000 elements; the element that would be the 100,001st is rejected with EVL-06, and evaluation stops there (the 22-level double include ends promptly).
+- **S7** Elements and node-table entries created by `repeat` and by component inclusion are counted once where they are created (not again when a component body is walked for another inclusion), and count toward the document-wide limit of 100,000 elements; the element that would be the 100,001st is rejected with EVL-06, and evaluation stops there (the 22-level double include ends promptly).
 - **S8** A document that includes exactly 100,000 elements in total evaluates.
 
 ### 4.3 Files
 
 - **S9** `evaluate` returns `{ ok: false, error }` with EVL-09 when the entry file is missing, when `readFile` returns something other than a `Uint8Array`, or when it throws.
-- **S10** An import that is a directory, missing, or whose `readFile` throws is rejected with EVL-09.
-- **S11** `applyChanges` returns `{ ok: false }` with CHG-01 when the change document cannot be read, and with CHG-02 when its base cannot be read.
-- **S12** The CLI prints the rule code for each of S9–S11 and exits 1.
+- **S10** An import that is a directory, missing, whose `readFile` throws, or returns something other than a `Uint8Array` is rejected with EVL-09.
+- **S11** `applyChanges` returns `{ ok: false }` with CHG-01 when the change document cannot be read, and with CHG-02 when its base cannot be read or is not a `Uint8Array`.
+- **S12** The CLI prints the rule code for each of S9–S11, and for `validate` and `build` of a file that cannot be read (EVL-09) or is not a YAML mapping (SCH-01), and exits 1.
 
 ### 4.4 API
 
-- **S13** `evaluate` and `applyChanges` never throw for any input document; every failure is `{ ok: false, error }` with an `EvalError` whose `code` is one of the spec's codes. The reproductions of §3 and the 1,395 fixtures' inputs are run through the API to check it.
+- **S13** `evaluate` and `applyChanges` never throw for any input document or parameter values (non-strings included); every failure is `{ ok: false, error }` with an `EvalError` whose `code` is one of the spec's codes. `validate` only returns items, and `build` only returns `{ ok, … }` or throws `RulesetError`. Checked on the fixtures' inputs, a table of adversarial inputs (each form of §4.1 and S17–S21), and a seeded structural fuzz (repeat, nest, and lengthen parts of the examples).
 - **S14** `build` with a malformed `ruleset` throws `RulesetError`, which `src/core/index.ts` exports; README says so.
 - **S15** README's API section lists every value `src/core/index.ts` exports.
 
@@ -150,11 +162,11 @@ A failing test is not loosened; the cause is investigated.
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | boundary | `limits.test.ts` depth 1,000 and 1,001 | set the limit to 1,001 | P1-1 |
+| S1 | boundary | `limits.test.ts` each form × each place at 256 and 257, and inside 64 includes | measure depth after parsing; leave calls out of the count | P1-1 |
 | S2 | real path | `limits.test.ts` 10,000-term sum | drop the depth check | P1-1 |
 | S3 | boundary | `limits.test.ts` 65,536 and 65,537 bits | check only the numerator | P1-1 |
 | S4 | boundary | `limits.test.ts` width 1,000 and 1,001 | drop the width check | P1-1 |
-| S5 | boundary | `limits.test.ts` depth 256 and 257 | count only component frames of one name | P1-1 |
+| S5 | boundary | `limits.test.ts` depth 64 and 65 | set the limit to 65; leave library components out of the count | P1-1 |
 | S6 | document | `readme.test.ts` compares README's numbers with the exported constants | change a constant only | P1-1 |
 | S7 | boundary | `limits.test.ts` includes that reach 100,001 elements; the 22-level double include within the test timeout | count repeat only | P1-1 |
 | S8 | boundary | `limits.test.ts` exactly 100,000 | count off by one | P1-1 |
@@ -162,9 +174,14 @@ A failing test is not loosened; the cause is investigated.
 | S10 | real path | `api.test.ts` and `cli.test.ts` import of a directory | let `EISDIR` through | P1-1 |
 | S11 | normal | `api.test.ts` missing change document, missing base | throw a plain `Error` | P1-1 |
 | S12 | real path | `cli.test.ts` output contains the code | print the message only | P1-1 |
-| S13 | data | `api.test.ts` over all `evaluate` and `changes` fixture inputs and the reproductions | throw on one limit | P1-1 |
+| S13 | data | `api.test.ts` over the fixture inputs, the adversarial table, and the seeded fuzz, through all four functions | throw on one limit | P1-1 |
 | S14 | normal | `api.test.ts` malformed ruleset → `RulesetError` via the public import | stop exporting it | P1-1 |
 | S15 | document | `readme.test.ts` lists `src/core/index.ts`'s value exports and finds each in README | add an export without README | P1-1 |
+| S17 | boundary | `limits.test.ts` the four template blow-ups | check the width only | P1-1 |
+| S18 | boundary | `limits.test.ts` 100,000-parameter chain | put back the recursive `visit` | P1-1 |
+| S19 | boundary | `limits.test.ts` 5,000 repeat variables | put back the recursive `combinations` | P1-1 |
+| S20 | boundary | `limits.test.ts` 65-segment `set` path; YAML 256 and 257 deep | drop the path check; rely on the library's overflow | P1-1 |
+| S21 | real path | `api.test.ts` 10^400 coordinates through validate, build, rules, changes | convert without the finiteness check | P1-1 |
 | S16 | document | `readme.test.ts` (existing version check) | bump only `package.json` | P1-1 |
 
 Coverage check (empty output and 0):
@@ -175,7 +192,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/api-errors.md | grep -oE '\*\*S[0-9]+
 sed -n '/^## 8\./,/^## 9\./p' plans/api-errors.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): seven inputs that still threw without a code (template results, parser recursion, parameter chains, repeat variables, deep `set` paths, huge coordinates, non-byte `readFile` results) became D4's limits and S17–S21; the measuring point of the number limit, the counting of S7, validate and build in S13, the fuzz, CLI `validate` and `build`, and the wording of README became parts of S6, S7, S12, S13. Not taken: the `parseExpr` cache and memory exhaustion (out of scope, §1), and EVL-08 for include depth (D4).
 
 ---
 

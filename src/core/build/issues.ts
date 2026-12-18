@@ -10,7 +10,7 @@ export interface BuildIssue {
   readonly refs?: readonly string[];
 }
 
-export type DrvCode = "DRV-01" | "DRV-02" | "DRV-03" | "DRV-04" | "DRV-05";
+type DrvCode = "DRV-01" | "DRV-02" | "DRV-03" | "DRV-04" | "DRV-05";
 
 export function drv(code: DrvCode, refs: readonly string[], message: string): BuildIssue {
   const { severity } = issue(code, message);

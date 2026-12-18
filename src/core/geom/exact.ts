@@ -9,7 +9,7 @@ export type IRing = readonly IPoint[];
 // The first ring is the outer boundary, the rest are holes. Either orientation is accepted.
 export type IRegion = readonly IRing[];
 
-export type Location = "inside" | "boundary" | "outside";
+type Location = "inside" | "boundary" | "outside";
 
 interface Q {
   readonly n: bigint;

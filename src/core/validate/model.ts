@@ -42,7 +42,7 @@ const GROUP = model.vocab.space_group as Record<string, SpaceGroup>;
 
 export type EdgeKind = "wall" | "railing" | "virtual";
 
-export interface PlaneEdge {
+interface PlaneEdge {
   readonly id: string;
   readonly data: DataMap;
   readonly from: string;
@@ -53,7 +53,7 @@ export interface PlaneEdge {
   readonly ends: readonly [from: Point, to: Point] | undefined;
 }
 
-export interface Sides {
+interface Sides {
   readonly left: string | undefined;
   readonly right: string | undefined;
 }
@@ -65,7 +65,7 @@ export interface SpaceShape {
   readonly region: IRegion;
 }
 
-export type SpaceStatus =
+type SpaceStatus =
   | {
       readonly kind: "unclosed";
       readonly missingNodes: readonly string[];
@@ -84,7 +84,7 @@ export interface PlaneSpace {
   readonly status: SpaceStatus;
 }
 
-export interface SideConflict {
+interface SideConflict {
   readonly edge: string;
   readonly side: "left" | "right";
   readonly first: string;
@@ -317,7 +317,7 @@ export type ElementKind =
   | "layout"
   | "layout_item";
 
-export interface IdEntry {
+interface IdEntry {
   readonly id: string;
   readonly kind: ElementKind;
   readonly data: DataMap;
@@ -365,7 +365,7 @@ const PLANE_ELEMENTS: readonly (readonly [string, ElementKind])[] = [
   ["equipment", "equipment"],
 ];
 
-export type LevelKind = "storey" | "mezzanine";
+type LevelKind = "storey" | "mezzanine";
 
 export interface LevelModel {
   readonly id: string;
@@ -400,7 +400,7 @@ export interface RoofPlane {
   readonly region: IRegion | undefined;
 }
 
-export interface RoofModel {
+interface RoofModel {
   readonly data: DataMap;
   readonly nodes: ReadonlyMap<string, Point>;
   readonly planes: readonly RoofPlane[];

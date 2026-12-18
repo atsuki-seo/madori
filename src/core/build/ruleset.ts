@@ -3,7 +3,7 @@ import { Rational } from "../num/rational.ts";
 
 export type Ruleset = Record<string, unknown>;
 
-export interface JoThresholds {
+interface JoThresholds {
   readonly single: bigint;
   readonly multi: bigint;
 }
@@ -24,7 +24,7 @@ export interface BuildRuleset {
   readonly cornerMinAngleDeg: number;
 }
 
-export class RulesetError extends Error {}
+class RulesetError extends Error {}
 
 function integer(v: unknown, what: string): bigint {
   if (typeof v === "bigint") return v;

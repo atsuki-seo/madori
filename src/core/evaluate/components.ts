@@ -7,7 +7,7 @@ import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import type { Expansion, IncludeFrame, IncludeStack } from "./seam.ts";
 
-export interface Component {
+interface Component {
   readonly def: Source;
   readonly ns: string | undefined;
 }

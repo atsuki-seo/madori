@@ -9,7 +9,7 @@ export interface Feature {
   readonly source?: "building";
 }
 
-export interface FeatureInput {
+interface FeatureInput {
   readonly spaceKinds: ReadonlyMap<string, { readonly kind: string; readonly group: SpaceGroup }>;
   readonly fixtures: readonly DataMap[];
   readonly equipment: readonly DataMap[];

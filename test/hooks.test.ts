@@ -113,7 +113,10 @@ beforeAll(() => {
     "-c",
     `set -o pipefail
 git -C "$1" ls-files -z --cached --others --exclude-standard |
-  while IFS= read -r -d '' f; do [ -e "$1/$f" ] || [ -L "$1/$f" ] && printf '%s\\0' "$f"; done |
+  while IFS= read -r -d '' f; do
+    case $f in node_modules | .venv) continue ;; esac
+    [ -e "$1/$f" ] || [ -L "$1/$f" ] && printf '%s\\0' "$f"
+  done |
   tar -C "$1" --null -T - -cf - | tar -C "$2" -xf -`,
     "_",
     ROOT,

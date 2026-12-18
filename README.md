@@ -176,6 +176,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 - The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It compares exact values, so 2^53 + 1 is past it. It does not apply to `evaluate` without rules. Through rules it shows as `EVL-16`, and through a change document as `CHG-04`, as other validation errors do.
 - An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
 - Each document read and each `--param` value is checked for its YAML depth, and so is each document `evaluate` (`EVL-12`) and `applyChanges` (`CHG-04`) give, so that `validate` and `build` can read back what they write. `validate` and `build` report a document deeper than this, one that contains itself, or one that holds a value other than document data, such as a JavaScript number, as `SCH-01`.
+- The CLI exits 1 with `EVL-06` when the YAML it would write is longer than a JavaScript string can be.
 
 ## Checking conformance
 

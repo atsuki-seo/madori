@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -233,6 +234,65 @@ describe("inputs that cannot be read print a rule code (S12)", () => {
         code(r, c);
       }
     }
+  });
+});
+
+describe("output the reader takes back (S23, S26)", () => {
+  // 600 fields of 1,000,000 characters each pass V8's string limit of about 2^29 characters; every
+  // limit of the core holds.
+  it("exits 1 with EVL-06 when the output is longer than a JavaScript string, and writes nothing", () => {
+    const fields = Array.from({ length: 600 }, (_, i) => `a${i}: "{v}"`).join(", ");
+    put("big.yaml", `madori: "1.0"\nsite: {x: [{repeat: {v: ["${"{1:1000}".repeat(1000)}"]}, ${fields}}]}\n`);
+    const r = madori("evaluate", "big.yaml", "out.yaml");
+    expect([r.status, r.stderr]).toEqual([1, `error: EVL-06 the output is larger than this implementation can write (a limit of this implementation, not of SPEC)\n`]);
+    expect(files()).toEqual(["big.yaml"]);
+  }, 60_000);
+
+  const lists = (n: number) => `${"[".repeat(n)}1${"]".repeat(n)}`;
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  // Each input reads within 256 levels, and the deepest output is 256. The parameter's lists sit inside 3
+  // collections (the document, provenance, params), and the lists under ext inside 10 (the document,
+  // buildings, the building, unit_types, the type, levels, the level, the fixtures or spaces, the
+  // element, ext).
+  const cases: [string, (n: number) => string[], number, string][] = [
+    ["a parameter", (n) => (put("p.yaml", `madori: "1.0"\nparams: {a: ${lists(n)}}\n`), ["evaluate", "p.yaml", "out.yaml"]), 253, "EVL-12"],
+    [
+      "a fixture's ext in a component",
+      (n) => (
+        put(
+          "c.yaml",
+          `madori: "1.0"\ncomponents:\n  c:\n    fixtures: [{id: f, ext: {com.example: ${lists(n)}}}]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: l\n            include:\n              - {component: c, as: a}\n`,
+        ),
+        ["evaluate", "c.yaml", "out.yaml"]
+      ),
+      246,
+      "EVL-12",
+    ],
+    [
+      "a set change",
+      (n) => {
+        put("b.yaml", MINIMAL);
+        put("ch.yaml", `madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "${sha(MINIMAL)}"}\nchanges:\n  - {op: set, target: type_1k/room, path: ext, value: {com.example: ${lists(n)}}}\n`);
+        return ["evaluate", "--changes", "ch.yaml", "out.yaml"];
+      },
+      246,
+      "CHG-04",
+    ],
+  ];
+
+  it.each(cases)("writes %s as deep as validate and build read, and rejects one level more", (_name, command, deepest, c) => {
+    expect(madori(...command(deepest)).status).toBe(0);
+    for (const reader of ["validate", "build"]) {
+      const r = madori(reader, "out.yaml");
+      expect(`${r.stdout}${r.stderr}`, reader).toMatch(/out\.yaml: (cannot build a document with validation errors|\d+ errors)|-> /);
+      expect(`${r.stdout}${r.stderr}`, reader).not.toMatch(/EVL-12|nests more/);
+    }
+    rmSync(join(dir, "out.yaml"));
+    const r = madori(...command(deepest + 1));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${c} at []`);
+    expect(r.stderr).toContain("nests more than 256 deep");
+    expect(existsSync(join(dir, "out.yaml"))).toBe(false);
   });
 });
 

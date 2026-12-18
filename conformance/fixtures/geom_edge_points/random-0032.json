@@ -253,5 +253,16 @@
     47
    ]
   ]
+ },
+ "float_check": {
+  "correctly_rounded": [
+   {
+    "path": [
+     5,
+     0
+    ],
+    "value": 660.2529441423584
+   }
+  ]
  }
 }

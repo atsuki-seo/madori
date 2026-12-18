@@ -10,6 +10,54 @@
 #   ts:        what the TypeScript implementation does
 #   test:      name of the TypeScript test that checks the spec-conformant behavior
 #
-# float-last-unit differences are accepted automatically when the fixture's float_check lists a site
-# within tolerance, so they need no entry. An entry of that type needs only `case`.
-[]
+# float-last-unit differences need no entry: the comparison accepts them when the fixture's float_check
+# lists a rounding site within tolerance (`near`), or when the result equals the reference algorithm run
+# with correctly rounded trigonometry (`correctly_rounded`). An entry of that type needs only `case`.
+- case: geom_overlap/case-geom-overlap_triangle_half.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (area > 1 mm2)
+  ts: overlap true (area > 0, SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > a triangular overlap of 0.5 mm2 is an overlap
+- case: geom_overlap/random-0006.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+- case: geom_overlap/random-0013.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+- case: geom_overlap/random-0029.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+- case: geom_overlap/random-0044.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.9990009990010549 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+- case: geom_overlap/random-0063.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (shapely's intersection area 0.999000999000998 is not above 1 mm2)
+  ts: overlap true (the exact intersection area 1000/1001 mm2 is above 0; SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > an overlap of 1000/1001 mm2 is an overlap
+- case: to_json/random-0050.json
+  type: spec-governs
+  spec: "5.3, 3.6"
+  reference: "to_json returns float(v), so 1000000000000000000876/25 is written as 40000000000000000000"
+  ts: "writes the exact finite decimal 40000000000000000035.04"
+  test: "test/expr.test.ts > result conversion (S15) > keeps decimals that a double cannot hold"
+- case: to_json/random-0082.json
+  type: spec-governs
+  spec: "5.3, 3.6"
+  reference: "to_json returns float(v), so 200000000000000000005/2 is written as 100000000000000000000"
+  ts: "writes the exact finite decimal 100000000000000000002.5"
+  test: "test/expr.test.ts > result conversion (S15) > keeps decimals that a double cannot hold"

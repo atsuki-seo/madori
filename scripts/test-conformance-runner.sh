@@ -21,6 +21,12 @@ for (const kind of ["expr", "to_json", "render", "evaluate", "changes", "validat
     fs.copyFileSync(path.join(src, kind, file), path.join(dst, kind, file));
   }
 }
+// One case whose reference result differs from a run with correctly rounded trigonometry.
+const kind = "geom_edge_points";
+const file = fs.readdirSync(path.join(src, kind)).sort()
+  .find((f) => JSON.parse(fs.readFileSync(path.join(src, kind, f), "utf8")).float_check?.correctly_rounded?.length);
+fs.mkdirSync(path.join(dst, kind), { recursive: true });
+fs.copyFileSync(path.join(src, kind, file), path.join(dst, kind, file));
 EOF
 cp -r "$TMP/oracle" "$TMP/fixtures"
 mkdir -p "$TMP/adapters" "$TMP/no-adapters"
@@ -33,6 +39,8 @@ console.log("expr/" + fs.readdirSync("expr").find((f) => "ok" in JSON.parse(fs.r
 
 # The fake adapter answers from the pristine copy, and changes what the comparison must ignore
 # (messages, issue order and repetition, build.generator, provenance.evaluator, key order).
+# FAKE_CR=rounded answers with the float_check.correctly_rounded values in place of the reference's;
+# FAKE_CR=other answers with a value there that equals neither.
 cat > "$TMP/adapters/_fake.ts" <<EOF
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,16 +66,35 @@ function perturb(kind: string, expect: Obj): Obj {
   return expect;
 }
 
+function withCorrectlyRounded(expect: Obj, entries: { path: (string | number)[]; value: unknown }[]): Obj {
+  const mode = process.env.FAKE_CR;
+  if (mode === undefined || entries.length === 0 || !("ok" in expect)) return expect;
+  const root: Obj = structuredClone({ ok: expect.ok });
+  for (const { path, value } of entries) {
+    if (typeof value !== "number") throw new Error("the self-test needs a numeric correctly_rounded value");
+    const keys = ["ok", ...path];
+    let parent: any = root;
+    for (const k of keys.slice(0, -1)) parent = parent[k];
+    parent[keys[keys.length - 1]!] = mode === "other" ? value + 1 : value;
+  }
+  return root;
+}
+
 export function fake(kind: string): (input: Value) => unknown {
   const dir = join("$TMP/oracle", kind);
   const cases = readdirSync(dir).map((file) => {
     const text = readFileSync(join(dir, file), "utf8");
-    return { input: parseFixture(kind + "/" + file, text).input, expect: JSON.parse(text).expect as Obj };
+    const raw = JSON.parse(text);
+    return {
+      input: parseFixture(kind + "/" + file, text).input,
+      expect: raw.expect as Obj,
+      correctlyRounded: raw.float_check?.correctly_rounded ?? [],
+    };
   });
   return (input) => {
     const hit = cases.find((c) => valuesEqual(c.input, input));
     if (hit === undefined) throw new Error("no oracle case for this input");
-    return perturb(kind, hit.expect);
+    return withCorrectlyRounded(perturb(kind, hit.expect), hit.correctlyRounded);
   };
 }
 EOF
@@ -123,7 +150,8 @@ restore() {
 }
 
 restore
-run "1 unchanged fixtures pass --require all" 0 "r.checked === $CASES && r.passed === $CASES && r.failed === 0" --require all
+run "1 unchanged fixtures pass --require all" 0 \
+  "r.checked === $CASES && r.passed === $CASES && r.failed === 0 && r.floatLastUnit === 0" --require all
 
 change_expect
 run "2a one changed expected value fails" 1 "r.failed === 1" --require all
@@ -144,6 +172,13 @@ restore
 
 run "5a kind with no adapter is unimplemented" 1 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters" --require expr
 run "5b without --require it only reports" 0 "r.unimplemented === $CASES" --adapters "$TMP/no-adapters"
+
+export FAKE_CR=rounded
+run "6a correctly rounded values pass as float-last-unit" 0 "r.failed === 0 && r.floatLastUnit === 1" --require all
+export FAKE_CR=other
+run "6b a value equal to neither the reference nor the correctly rounded one fails" 1 \
+  "r.failed === 1 && r.floatLastUnit === 0" --require all
+unset FAKE_CR
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures runner self-test check(s) failed"

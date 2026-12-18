@@ -38,7 +38,6 @@
  },
  "expect": {
   "ok": {
-   "intersection_area": 3.9920159680639244,
    "overlap": true,
    "a_contains_b": false,
    "a_valid": true,

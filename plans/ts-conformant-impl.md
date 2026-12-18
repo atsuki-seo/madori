@@ -738,6 +738,7 @@ Write only these four kinds of entries. Facts learned during implementation go d
 - Phase gates:
   - P1-G — push `8a051a6`, CI run `50183437792` (success)
   - P2-G — push `d476194`, CI run `50188195383` (success). Divergences: 8
+  - P3-G — push `15d3372`, CI run `50193449544` (success). Divergences: 19 entries from 5 causes
 - Changed outputs: none (`spec/` is not changed)
 - End: (written in P6-4)
 

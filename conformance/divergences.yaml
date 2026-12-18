@@ -61,3 +61,69 @@
   reference: "to_json returns float(v), so 200000000000000000005/2 is written as 100000000000000000000"
   ts: "writes the exact finite decimal 100000000000000000002.5"
   test: "test/expr.test.ts > result conversion (S15) > keeps decimals that a double cannot hold"
+- case: evaluate/case-evaluate-yaml11_yes.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads YAML 1.1 (PyYAML safe_load): the unquoted parameter value yes is the boolean true"
+  ts: "reads YAML 1.2: yes is the string \"yes\""
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads yes, no, on, off, y, n as strings"
+- case: evaluate/case-evaluate-yaml11_on.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads YAML 1.1: the unquoted values on and off are the booleans true and false"
+  ts: "reads YAML 1.2: on and off are the strings \"on\" and \"off\""
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads yes, no, on, off, y, n as strings"
+- case: evaluate/case-evaluate-yaml11_exponent.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads YAML 1.1: 1e3 (no decimal point) is the string \"1e3\""
+  ts: "reads YAML 1.2: 1e3 is the number 1000"
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads 1e3 as the number 1000"
+- case: evaluate/case-evaluate-yaml11_octal.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads YAML 1.1: 010 is octal 8, and 0o10 is the string \"0o10\""
+  ts: "reads YAML 1.2: 010 is 10, and 0o10 is octal 8"
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads 010 as 10 and 0o10 as 8"
+- case: evaluate/case-evaluate-yaml11_date_value.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads YAML 1.1: an unquoted 2026-12-14 is a date, copied into the output as a date"
+  ts: "reads YAML 1.2: 2026-12-14 is the string \"2026-12-14\""
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads an unquoted date as a string"
+- case: evaluate/case-evaluate-yaml11_date_param.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads the unquoted as_of as a date, which cannot be written into provenance.params: EVL-03 at params.as_of"
+  ts: "reads as_of as the string \"2026-12-14\"; years_since(\"2019-12\") is 7 and evaluation succeeds"
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads an unquoted date as a string"
+- case: evaluate/case-evaluate-yaml11_key_yes.json
+  type: spec-governs
+  spec: "3.1"
+  reference: "reads the unquoted key yes as the boolean true, a key that is not a string: EVL-12 at site"
+  ts: "reads YAML 1.2: the key is the string \"yes\" and evaluation succeeds"
+  test: "test/evaluate.test.ts > YAML 1.2 (S1) > reads an unquoted yes key as a string key"
+- case: evaluate/case-evaluate-repeat_limit_over_filtered.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "counts the 100,001 combinations of the repeat before when filters them: EVL-06"
+  ts: "counts the elements expanded, after when: one element, evaluation succeeds"
+  test: "test/evaluate.test.ts > the expansion limit (S26) > counts elements after when"
+- case: evaluate/case-evaluate-repeat_limit_nested_over.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "counts the 400 x 251 = 100,400 combinations of the nested repeat before when filters them: EVL-06"
+  ts: "counts the elements expanded, after when: one element, evaluation succeeds"
+  test: "test/evaluate.test.ts > the expansion limit (S26) > counts elements after when"
+- case: evaluate/test_eval-0011.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "counts the 200,000 combinations of the repeat before evaluating when: EVL-06 at the repeat"
+  ts: "evaluates when for the first combination before 100,000 elements are expanded; when reads the undefined name j: EVL-02 at the when"
+  test: "test/evaluate.test.ts > the expansion limit (S26) > evaluates when before the count passes the limit"
+- case: evaluate/case-components-at_one_coordinate.json
+  type: spec-governs
+  spec: "5.9, 2.2"
+  reference: "crashes with an uncaught IndexError on include at: [0] (it checks only that the items are integers, then reads at[1])"
+  ts: "at is not a point of two integer coordinates: EVL-03 at the include entry"
+  test: "test/evaluate.components.test.ts > the at: [0] divergence (S88, plan section 8) > is EVL-03 at the include entry where the reference crashes"

@@ -1,35 +1,41 @@
-export type Document = Record<string, unknown>;
+import { applyChangesFile } from "./changes/index.ts";
+import type { DataMap } from "./evaluate/data.ts";
+import { type EvaluateOptions, evaluateFile } from "./evaluate/index.ts";
+import type { ReadFile } from "./evaluate/load.ts";
+import { EvalError } from "./expr/value.ts";
+import type { Issue } from "./validate/issue.ts";
+import { schemaIssues } from "./validate/schema.ts";
+
+export type { Data, DataMap } from "./evaluate/data.ts";
+export type { EvaluateOptions } from "./evaluate/index.ts";
+export type { ReadFile } from "./evaluate/load.ts";
+export { EvalError } from "./expr/value.ts";
+export type { Issue } from "./validate/issue.ts";
+
+export type Document = DataMap;
 export type BuildOutput = Record<string, unknown>;
 export type Ruleset = Record<string, unknown>;
 
-// Paths are POSIX; the core resolves relative paths before calling this.
-export type ReadFile = (path: string) => Uint8Array;
-
-export interface EvalError {
-  code: string;
-  path: (string | number)[];
-  message: string;
-}
-
 export type EvalResult = { ok: true; doc: Document } | { ok: false; error: EvalError };
-
-export interface Issue {
-  severity: "error" | "warning" | "info";
-  code: string;
-  message: string;
-}
 
 export type BuildResult = { ok: true; result: BuildOutput } | { ok: false; items: Issue[] };
 
-export function evaluate(
-  _entryPath: string,
-  _opts: { readFile: ReadFile; params?: Record<string, string> },
-): EvalResult {
-  throw new Error("not implemented");
+export function evaluate(entryPath: string, opts: EvaluateOptions): EvalResult {
+  try {
+    return { ok: true, doc: evaluateFile(entryPath, opts) };
+  } catch (err) {
+    if (err instanceof EvalError) return { ok: false, error: err };
+    throw err;
+  }
 }
 
-export function applyChanges(_changesPath: string, _opts: { readFile: ReadFile }): EvalResult {
-  throw new Error("not implemented");
+export function applyChanges(changesPath: string, opts: { readFile: ReadFile }): EvalResult {
+  try {
+    return { ok: true, doc: applyChangesFile(changesPath, opts.readFile, schemaIssues) };
+  } catch (err) {
+    if (err instanceof EvalError) return { ok: false, error: err };
+    throw err;
+  }
 }
 
 export function validate(_doc: Document): { items: Issue[] } {

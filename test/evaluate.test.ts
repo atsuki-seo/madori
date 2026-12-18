@@ -1,0 +1,546 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import pkg from "../package.json" with { type: "json" };
+import evaluateAdapter from "../scripts/adapters/evaluate.ts";
+import renderAdapter from "../scripts/adapters/render.ts";
+import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
+import { NotImplementedError } from "../src/core/evaluate/seam.ts";
+import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
+import model from "../src/core/generated/model.json" with { type: "json" };
+import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
+import { decimalString } from "../src/core/num/decimal.ts";
+import { Rational } from "../src/core/num/rational.ts";
+
+const encoder = new TextEncoder();
+const ENTRY = "doc.yaml";
+
+function run(src: string, params?: Record<string, string>): EvalResult {
+  const readFile = (p: string) => (p === ENTRY ? encoder.encode(src) : undefined);
+  return evaluate(ENTRY, params === undefined ? { readFile } : { readFile, params });
+}
+
+type Plain = null | boolean | string | bigint | Plain[] | { [key: string]: Plain };
+
+// Rationals become "n/d" strings so that expectations stay readable.
+function plain(d: Data): Plain {
+  if (d instanceof Rational) return `${d.num}/${d.den}`;
+  if (Array.isArray(d)) return d.map(plain);
+  if (d !== null && typeof d === "object") {
+    return Object.fromEntries(Object.entries(d).map(([k, x]) => [k, plain(x as Data)]));
+  }
+  return d as Plain;
+}
+
+function ok(src: string, params?: Record<string, string>): { [key: string]: Plain } {
+  const r = run(src, params);
+  if (!r.ok) throw new Error(`${r.error.code} at ${JSON.stringify(r.error.path)}: ${r.error.message}`);
+  return plain(r.doc) as { [key: string]: Plain };
+}
+
+function site(body: string, params?: Record<string, string>): Plain {
+  return ok(`madori: "1.0"\n${body}`, params).site!;
+}
+
+function fail(src: string, params?: Record<string, string>): { code: string; path: (string | number)[] } {
+  const r = run(src, params);
+  if (r.ok) throw new Error(`expected an error, got ${JSON.stringify(plain(r.doc), (_k, v) => (typeof v === "bigint" ? `${v}n` : v))}`);
+  return { code: r.error.code, path: [...r.error.path] };
+}
+
+const doc = (body: string) => `madori: "1.0"\n${body}`;
+
+describe("YAML 1.2 (S1)", () => {
+  it("reads yes, no, on, off, y, n as strings", () => {
+    const out = ok(doc("params: {p: yes}\nsite: {v: =p, a: on, b: off, c: no, d: y, e: n}"));
+    expect(out.site).toEqual({ v: "yes", a: "on", b: "off", c: "no", d: "y", e: "n" });
+    expect((out.provenance as { params: Plain }).params).toEqual({ p: "yes" });
+  });
+
+  it("reads 1e3 as the number 1000", () => {
+    const out = ok(doc("params: {p: 1e3}\nsite: {v: 1e3, w: =p, x: =p + 1}"));
+    expect(out.site).toEqual({ v: 1000n, w: 1000n, x: 1001n });
+  });
+
+  it("reads 010 as 10 and 0o10 as 8", () => {
+    expect(site("site: {v: 010, w: 0o10}")).toEqual({ v: 10n, w: 8n });
+  });
+
+  it("reads an unquoted date as a string", () => {
+    expect(site("site: {v: 2026-12-14}")).toEqual({ v: "2026-12-14" });
+    expect(site('params: {as_of: 2026-12-14}\nsite: {v: \'=years_since("2019-12")\'}')).toEqual({ v: 7n });
+  });
+
+  it("reads an unquoted yes key as a string key", () => {
+    expect(site("site: {yes: 1}")).toEqual({ yes: 1n });
+  });
+
+  it("reads decimals exactly and integers above 2^53 without rounding", () => {
+    expect(site("site: {v: 0.1, w: 9007199254740993, x: 1.0}")).toEqual({ v: "1/10", w: 9007199254740993n, x: 1n });
+  });
+});
+
+describe("keys that are not strings (S3)", () => {
+  it("rejects a numeric key with EVL-12 at its table", () => {
+    expect(fail(doc("site: {1: a}"))).toEqual({ code: "EVL-12", path: ["site"] });
+  });
+
+  it("rejects a boolean key", () => {
+    expect(fail(doc("site: {xs: [{true: 1}]}"))).toEqual({ code: "EVL-12", path: ["site", "xs", 0] });
+  });
+
+  it("rejects a key that is not a string inside ext", () => {
+    expect(fail(doc("site: {ext: {acme: {1: a}}}"))).toEqual({ code: "EVL-12", path: ["site", "ext", "acme"] });
+  });
+
+  it("rejects a parameter name that is not a string", () => {
+    expect(fail(doc("params: {1: a}"))).toEqual({ code: "EVL-12", path: ["params"] });
+  });
+});
+
+describe("top-level keys (S4)", () => {
+  it("accepts the nine keys", () => {
+    const out = ok(
+      doc("listing: {}\nsite: {}\nbuildings: []\nparams: {}\ncomponents: {}\nimports: {}\nrules: []\nprovenance: {}"),
+    );
+    expect(Object.keys(out)).toEqual(["madori", "listing", "site", "buildings", "provenance"]);
+  });
+
+  it.each(["macros", "parameters", "ext", "units"])("rejects %s", (key) => {
+    expect(fail(doc(`${key}: {}`))).toEqual({ code: "EVL-12", path: [key] });
+  });
+
+  it("rejects a document that is not a table", () => {
+    expect(fail("- 1")).toEqual({ code: "EVL-12", path: [] });
+    expect(fail("")).toEqual({ code: "EVL-12", path: [] });
+  });
+});
+
+describe("reserved words (S5)", () => {
+  it.each([
+    ["repeat", "site: {repeat: {i: '1..2'}}", ["site", "repeat"]],
+    ["when", "site: {when: =true}", ["site", "when"]],
+    ["params", "site: {params: {a: 1}}", ["site", "params"]],
+    ["components", "site: {components: {}}", ["site", "components"]],
+    ["imports", "site: {imports: {}}", ["site", "imports"]],
+    ["rules", "site: {rules: []}", ["site", "rules"]],
+    ["include outside a level", "site: {include: []}", ["site", "include"]],
+    ["repeat inside an element's table", "site: {xs: [{v: {repeat: {i: '1..2'}}}]}", ["site", "xs", 0, "v", "repeat"]],
+  ])("%s is EVL-12", (_name, body, path) => {
+    expect(fail(doc(body))).toEqual({ code: "EVL-12", path });
+  });
+
+  it("include inside an edge of a level is EVL-12", () => {
+    const src = doc("buildings: [{id: b, unit_types: [{id: t, levels: [{id: l, edges: [{id: e, include: []}]}]}]}]");
+    expect(fail(src)).toEqual({
+      code: "EVL-12",
+      path: ["buildings", 0, "unit_types", 0, "levels", 0, "edges", 0, "include"],
+    });
+  });
+
+  it("repeat and when are allowed on array elements", () => {
+    expect(site("site: {xs: [{repeat: {i: '1..2'}, when: '=i > 1', v: =i}]}")).toEqual({ xs: [{ v: 2n }] });
+  });
+});
+
+describe("ext (S6)", () => {
+  it("is copied without evaluation", () => {
+    const ext = "{f: =1+1, t: '{x}', r: [{repeat: {i: '1..3'}, v: =i}], c: {cases: [{else: 1}]}, d: 1.5, params: {}}";
+    expect(site(`site: {ext: ${ext}}`)).toEqual({
+      ext: { f: "=1+1", t: "{x}", r: [{ repeat: { i: "1..3" }, v: "=i" }], c: { cases: [{ else: 1n }] }, d: "3/2", params: {} },
+    });
+  });
+});
+
+describe("text fields (S16)", () => {
+  it.each(model.text_fields)("%s with = stays a string", (field) => {
+    expect(site(`params: {n: 3}\nsite: {${field}: '=n+1'}`)).toEqual({ [field]: "=n+1" });
+  });
+
+  it("are still templates", () => {
+    expect(site("params: {n: 3}\nsite: {remarks: 'n={n}', name: '{n+1}F'}")).toEqual({ remarks: "n=3", name: "4F" });
+  });
+
+  it("other fields with = are expressions", () => {
+    expect(site("params: {n: 3}\nsite: {kind: '=n+1'}")).toEqual({ kind: 4n });
+  });
+});
+
+describe("templates (S17, S18, S86)", () => {
+  const t = (template: string, params = "{n: 5, s: ab, d: =1/2, b: =true}") =>
+    run(doc(`params: ${params}\nsite: {v: '${template}'}`));
+  const value = (template: string, params?: string) => {
+    const r = t(template, params);
+    return r.ok ? (plain(r.doc) as { site: { v: Plain } }).site.v : r.error.code;
+  };
+
+  it("replaces integers and strings", () => {
+    expect(value("u{n}-{s}")).toBe("u5-ab");
+    expect(value("{n * 2}{n - 6}")).toBe("10-1");
+  });
+
+  it("rejects other values with EVL-03", () => {
+    expect(value("{d}")).toBe("EVL-03");
+    expect(value("{b}")).toBe("EVL-03");
+    expect(value("{s:02}")).toBe("EVL-03");
+  });
+
+  it("formats with 0?[0-9]+ only", () => {
+    expect(value("{n:02}")).toBe("05");
+    expect(value("{n:x}")).toBe("EVL-07");
+    expect(value("{n:}")).toBe("EVL-07");
+    expect(value("{n:-2}")).toBe("EVL-07");
+    expect(value("{n:2.0}")).toBe("EVL-07");
+  });
+
+  it("treats {{ and }} as braces and rejects unmatched ones", () => {
+    expect(value("{{n}}={n}")).toBe("{n}=5");
+    expect(value("{n")).toBe("EVL-07");
+    expect(value("n}")).toBe("EVL-07");
+  });
+
+  it.each([
+    ["5", "3", "  5"],
+    ["-3", "3", " -3"],
+    ["1234", "3", "1234"],
+    ["5", "03", "005"],
+    ["-3", "03", "-03"],
+    ["1234", "03", "1234"],
+    ["7", "0", "7"],
+    ["7", "007", "0000007"],
+  ])("formats %s with {n:%s} as '%s'", (n, format, expected) => {
+    expect(value(`{n:${format}}`, `{n: ${n}}`)).toBe(expected);
+  });
+});
+
+describe("node table keys (S19)", () => {
+  const level = (body: string) =>
+    doc(`params: {i: 3}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: l, ${body}}]}]}]`);
+  const levelOut = (body: string) =>
+    (ok(level(body)) as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+
+  it("evaluates keys of node and height tables as templates", () => {
+    expect(levelOut("nodes: {'p{i}': [0, 0], 'q{i+1}': [=i*10, 0]}, spaces: [{id: s, ceiling: {heights: {'p{i}': 2400}}}]")).toEqual({
+      id: "l",
+      nodes: { p3: [0n, 0n], q4: [30n, 0n] },
+      spaces: [{ id: "s", ceiling: { heights: { p3: 2400n } } }],
+    });
+  });
+
+  it("leaves keys of other tables alone", () => {
+    expect(site("params: {i: 3}\nsite: {'k{i}': 1}")).toEqual({ "k{i}": 1n });
+  });
+});
+
+describe("one replacement (S20)", () => {
+  it("does not evaluate = or braces that a template inserts", () => {
+    expect(site(`params: {s: '="=1"', b: '="{s}"'}\nsite: {v: "{s}", w: "x{s}", x: =s, y: "{b}"}`)).toEqual({
+      v: "=1",
+      w: "x=1",
+      x: "=1",
+      y: "{s}",
+    });
+  });
+});
+
+describe("parameters (S21-S24, S91)", () => {
+  it("are evaluated in dependency order (S21)", () => {
+    expect(site("params: {c: =b + 1, b: =a * 2, a: 1}\nsite: {v: =c}")).toEqual({ v: 3n });
+  });
+
+  it("reject cycles with EVL-04 (S21)", () => {
+    expect(fail(doc("params: {a: =a + 1}"))).toEqual({ code: "EVL-04", path: ["params", "a"] });
+    expect(fail(doc("params: {b: =a, a: =b}"))).toEqual({ code: "EVL-04", path: ["params", "a"] });
+  });
+
+  it("check choices after overriding (S22)", () => {
+    const src = doc("params: {k: {choices: [ih, gas], value: ih}}\nsite: {v: =k}");
+    expect(ok(src, { k: "gas" }).site).toEqual({ v: "gas" });
+    expect(fail(src, { k: "oil" })).toEqual({ code: "EVL-14", path: ["params", "k"] });
+    expect(fail(doc("params: {k: {choices: [ih, gas], value: oil}}"))).toEqual({ code: "EVL-14", path: ["params", "k"] });
+    expect(fail(doc("params: {n: {choices: [1, 2], value: =1 + 2}}"))).toEqual({ code: "EVL-14", path: ["params", "n"] });
+  });
+
+  it("read overrides as YAML 1.2", () => {
+    const src = doc("params: {n: 10, s: a}\nsite: {n: =n, s: =s}");
+    expect(ok(src, { n: "8", s: "yes" }).site).toEqual({ n: 8n, s: "yes" });
+    expect((ok(src, { n: "'8'" }).site as { n: Plain }).n).toBe("8");
+  });
+
+  it("override only parameters in the document (S23)", () => {
+    expect(fail(doc("params: {a: 1}"), { z: "1" })).toEqual({ code: "EVL-02", path: ["params", "z"] });
+  });
+
+  it.each(["unit", "building", "Width", "1a"])("reject the name %s (S24)", (name) => {
+    expect(fail(doc(`params: {${name}: 1}`))).toEqual({ code: "EVL-12", path: ["params", name] });
+  });
+
+  it("report the first error in name order, syntax errors first (S91)", () => {
+    expect(fail(doc("params: {b: =zz, a: =1/0}"))).toEqual({ code: "EVL-03", path: ["params", "a"] });
+    expect(fail(doc("params: {b: =zz, a: =1/0, c: =1 +}"))).toEqual({ code: "EVL-01", path: ["params", "c"] });
+  });
+});
+
+describe("repeat (S24, S25)", () => {
+  it("expands earlier variables as outer loops", () => {
+    expect(site("site: {xs: [{repeat: [{i: '1..3'}, {j: 'i..3'}], v: '{i}{j}'}]}")).toEqual({
+      xs: ["11", "12", "13", "22", "23", "33"].map((v) => ({ v })),
+    });
+  });
+
+  it("gives zero items when the start is greater than the end", () => {
+    expect(site("site: {xs: [{v: 0}, {repeat: {i: '3..2'}, v: =i}, {v: 9}]}")).toEqual({ xs: [{ v: 0n }, { v: 9n }] });
+  });
+
+  it("takes a list of values in order", () => {
+    expect(site("params: {k: 5}\nsite: {xs: [{repeat: {i: [3, 1, =k, a]}, v: =i}]}")).toEqual({
+      xs: [{ v: 3n }, { v: 1n }, { v: 5n }, { v: "a" }],
+    });
+  });
+
+  it("allows spaces and expressions at both ends", () => {
+    expect(site("params: {n: 2}\nsite: {xs: [{repeat: {i: ' n - 1 .. n * 2 '}, v: =i}]}")).toEqual({
+      xs: [1n, 2n, 3n, 4n].map((v) => ({ v })),
+    });
+  });
+
+  it("rejects two variables in one entry and reserved variable names", () => {
+    expect(fail(doc("site: {xs: [{repeat: {i: '1..2', j: '1..2'}}]}"))).toEqual({ code: "EVL-12", path: ["site", "xs", 0, "repeat"] });
+    expect(fail(doc("site: {xs: [{repeat: {unit: '1..2'}}]}"))).toEqual({ code: "EVL-12", path: ["site", "xs", 0, "repeat"] });
+  });
+});
+
+describe("the expansion limit (S26)", () => {
+  const limitError = (path: (string | number)[]) => ({ code: "EVL-06", path });
+
+  it("allows exactly 100,000 elements from one repeat", () => {
+    expect((site("site: {xs: [{repeat: {i: '1..100000'}}]}") as { xs: Plain[] }).xs).toHaveLength(100_000);
+  });
+
+  it("rejects 100,001 elements from one repeat", () => {
+    expect(fail(doc("site: {xs: [{repeat: {i: '1..100001'}}]}"))).toEqual(limitError(["site", "xs", 0, "repeat"]));
+  });
+
+  it("counts across the whole document", () => {
+    expect(fail(doc("site: {xs: [{repeat: {i: '1..50000'}}], ys: [{repeat: {i: '1..50001'}}]}"))).toEqual(
+      limitError(["site", "ys"]),
+    );
+    expect(fail(doc("site: {a: {xs: [{repeat: {i: '1..99999'}}]}, b: [{when: =true}, {when: =true}]}"))).toEqual(
+      limitError(["site", "b"]),
+    );
+  });
+
+  it("counts elements after when", () => {
+    expect(site("site: {xs: [{repeat: {i: '1..100001'}, when: '=i == 1', v: =i}]}")).toEqual({ xs: [{ v: 1n }] });
+    expect(site("site: {xs: [{repeat: [{i: '1..400'}, {j: '1..251'}], when: '=i == 1 and j == 1'}]}")).toEqual({ xs: [{}] });
+  });
+
+  it("evaluates when before the count passes the limit", () => {
+    expect(fail(doc("site: {xs: [{repeat: {i: '1..200000'}, when: '=i + j != 4'}]}"))).toEqual({
+      code: "EVL-02",
+      path: ["site", "xs", 0, "when"],
+    });
+  });
+
+  it.each([
+    ["1..x", "{x: abc}"],
+    ["1..2.5", "{}"],
+    ["1-3", "{}"],
+    ["5", "{}"],
+  ])("rejects the range %s", (range, params) => {
+    expect(fail(doc(`params: ${params}\nsite: {xs: [{repeat: {i: '${range}'}}]}`))).toEqual(
+      limitError(["site", "xs", 0, "repeat"]),
+    );
+  });
+});
+
+describe("when (S27)", () => {
+  it("drops elements whose condition is false", () => {
+    expect(site("site: {xs: [{when: =false, v: 1}, {when: =true, v: 2}, {when: true, v: 3}]}")).toEqual({
+      xs: [{ v: 2n }, { v: 3n }],
+    });
+  });
+
+  it("rejects a condition that is not a boolean with EVL-03", () => {
+    expect(fail(doc("site: {xs: [{when: =1, v: 1}]}"))).toEqual({ code: "EVL-03", path: ["site", "xs", 0, "when"] });
+  });
+});
+
+describe("cases (S28, S89)", () => {
+  it("takes the first true branch", () => {
+    expect(site("params: {n: 4}\nsite: {v: {cases: [{when: =n > 1, then: a}, {when: =n > 2, then: b}, {else: c}]}}")).toEqual({ v: "a" });
+    expect(site("params: {n: 0}\nsite: {v: {cases: [{when: =n > 1, then: a}, {else: =n + 7}]}}")).toEqual({ v: 7n });
+  });
+
+  it("needs a last else (EVL-05)", () => {
+    expect(fail(doc("site: {v: {cases: [{when: =true, then: 1}]}}"))).toEqual({ code: "EVL-05", path: ["site", "v"] });
+    expect(fail(doc("site: {v: {cases: [{else: 1}, {when: =true, then: 2}, {else: 3}]}}"))).toEqual({ code: "EVL-05", path: ["site", "v"] });
+    expect(fail(doc("site: {v: {cases: [{when: =true}, {else: 3}]}}"))).toEqual({ code: "EVL-05", path: ["site", "v", "cases", 0] });
+  });
+
+  it("rejects a condition that is not a boolean with EVL-03", () => {
+    expect(fail(doc("site: {v: {cases: [{when: =1, then: 2}, {else: 3}]}}"))).toEqual({
+      code: "EVL-03",
+      path: ["site", "v", "cases", 0, "when"],
+    });
+  });
+
+  it("rejects other keys next to cases with EVL-12 (S89)", () => {
+    expect(fail(doc("site: {v: {cases: [{else: 1}], x: 1}}"))).toEqual({ code: "EVL-12", path: ["site", "v"] });
+  });
+});
+
+describe("the array form of nodes (S29)", () => {
+  const level = (nodes: string) =>
+    doc(`buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: ${nodes}}]}]}]`);
+  const nodesPath = ["buildings", 0, "unit_types", 0, "levels", 0, "nodes"];
+
+  it("becomes a table", () => {
+    const out = ok(level("[{id: a, at: [0, 0]}, {repeat: {i: '1..3'}, id: 'p{i}', at: [=i*910, 0]}]")) as {
+      buildings: { unit_types: { levels: { nodes: Plain }[] }[] }[];
+    };
+    expect(out.buildings[0]!.unit_types[0]!.levels[0]!.nodes).toEqual({
+      a: [0n, 0n],
+      p1: [910n, 0n],
+      p2: [1820n, 0n],
+      p3: [2730n, 0n],
+    });
+  });
+
+  it("rejects a duplicate id with EVL-17", () => {
+    expect(fail(level("[{id: a, at: [0, 0]}, {id: a, at: [1, 0]}]"))).toEqual({ code: "EVL-17", path: nodesPath });
+  });
+
+  it("rejects items other than {id, at} with EVL-12", () => {
+    expect(fail(level("[{id: a, at: [0, 0], z: 1}]"))).toEqual({ code: "EVL-12", path: nodesPath });
+    expect(fail(level("[{id: a}]"))).toEqual({ code: "EVL-12", path: nodesPath });
+  });
+});
+
+describe("repeat variable scope (S83)", () => {
+  it("prefers the inner variable with the same name", () => {
+    expect(site("site: {xs: [{repeat: {i: '1..2'}, o: =i, ys: [{repeat: {i: '5..6'}, n: =i}]}]}")).toEqual({
+      xs: [1n, 2n].map((o) => ({ o, ys: [{ n: 5n }, { n: 6n }] })),
+    });
+  });
+
+  it("is not visible outside its element", () => {
+    expect(fail(doc("site: {xs: [{repeat: {i: '1..2'}, v: =i}], y: =i}"))).toEqual({ code: "EVL-02", path: ["site", "y"] });
+  });
+
+  it("shadows a parameter inside its element only", () => {
+    expect(site("params: {i: 100}\nsite: {xs: [{repeat: {i: '1..2'}, v: =i}], y: =i}")).toEqual({
+      xs: [{ v: 1n }, { v: 2n }],
+      y: 100n,
+    });
+  });
+});
+
+describe("provenance (S43)", () => {
+  it("records the evaluator, the source hash, and final parameter values", () => {
+    const src = doc("params: {a: =1/2, k: {choices: [x, y], value: x}, xs: [1, 2.5, a], n: 2}\nprovenance: {source_sha256: '0'}\nsite: {v: =a}");
+    const out = ok(src, { k: "y" });
+    expect(out.provenance).toEqual({
+      evaluator: { name: "madori-ts-evaluator", version: pkg.version },
+      source_sha256: createHash("sha256").update(src).digest("hex"),
+      params: { a: "1/2", k: "y", xs: [1n, "5/2", "a"], n: 2n },
+    });
+    expect(Object.keys(out).at(-1)).toBe("provenance");
+  });
+
+  it("rejects a parameter whose final value cannot be written (EVL-03)", () => {
+    expect(fail(doc("params: {a: =1/3}"))).toEqual({ code: "EVL-03", path: ["params", "a"] });
+  });
+});
+
+describe("error paths (S92)", () => {
+  it("point at the first failing value in document order", () => {
+    expect(fail(doc("site: {b: =1/0, a: =zz}\nbuildings: [{id: =1 +}]"))).toEqual({ code: "EVL-03", path: ["site", "b"] });
+    expect(fail(doc("site: {xs: [{v: 1}, {repeat: {i: '1..2'}, v: '{i:x}'}]}"))).toEqual({ code: "EVL-07", path: ["site", "xs", 1, "v"] });
+  });
+});
+
+describe("identity (S44)", () => {
+  const examples = "spec/examples";
+  const resolved = [
+    ...readdirSync(examples).filter((f) => f.endsWith(".yaml") && !f.endsWith(".src.yaml") && !f.endsWith(".changes.yaml")),
+    ...readdirSync(join(examples, "build"))
+      .filter((f) => f.endsWith(".resolved.yaml"))
+      .map((f) => `build/${f}`),
+  ].sort();
+
+  const withoutProvenance = (d: Data) => {
+    const { provenance: _p, ...rest } = plain(d) as { [key: string]: Plain };
+    return rest;
+  };
+
+  const evaluateFile = (bytes: Uint8Array) => {
+    const r = evaluate("x.yaml", { readFile: (p) => (p === "x.yaml" ? bytes : undefined) });
+    if (!r.ok) throw new Error(`${r.error.code} ${r.error.path.join("/")}: ${r.error.message}`);
+    return r.doc;
+  };
+
+  it("covers the resolved examples", () => expect(resolved.length).toBeGreaterThanOrEqual(7));
+
+  it.each(resolved)("evaluating %s gives the same document except provenance", (file) => {
+    const bytes = readFileSync(join(examples, file));
+    const input = sourceToData(parseSource(bytes, []), []);
+    const once = evaluateFile(bytes);
+    expect(withoutProvenance(once)).toEqual(withoutProvenance(input));
+    const again = evaluateFile(encoder.encode(toYaml(once)));
+    expect(withoutProvenance(again)).toEqual(withoutProvenance(once));
+  });
+});
+
+// JSON is YAML 1.2; numbers are written as exact decimal text.
+function toYaml(d: Data): string {
+  const MARK = "\u0000num:";
+  const text = JSON.stringify(d, (_k, v: unknown) => {
+    if (typeof v === "bigint") return `${MARK}${v}`;
+    if (v instanceof Rational) return `${MARK}${decimalString(v)}`;
+    return v;
+  });
+  return text.replace(/"\\u0000num:([^"]*)"/g, "$1");
+}
+
+function fixtureFiles(kind: string): string[] {
+  return readdirSync(join("conformance/fixtures", kind))
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+}
+
+const diverged = new Set(parseDivergences(readFileSync("conformance/divergences.yaml", "utf8")).map((d) => d.case));
+
+function check(kind: string, file: string, adapter: Adapter): void {
+  const id = `${kind}/${file}`;
+  const fixture = parseFixture(id, readFileSync(join("conformance/fixtures", kind, file), "utf8"));
+  const verdict = compareResult(fixture, adapter(fixture.input));
+  if (diverged.has(id)) expect(verdict.match).toBe(false);
+  else expect(verdict.match ? "match" : verdict.reason).toBe("match");
+}
+
+describe("render fixtures (S17, S18)", () => {
+  const files = fixtureFiles("render");
+  it("exist", () => expect(files.length).toBeGreaterThan(0));
+  it.each(files)("%s", (file) => check("render", file, renderAdapter));
+});
+
+// Fixtures whose document uses rules wait for P5-2: the evaluator stops at the rules stub with
+// NotImplementedError, and the document must use rules.
+describe("evaluate fixtures (S92)", () => {
+  const files = fixtureFiles("evaluate");
+  it("exist", () => expect(files.length).toBeGreaterThan(0));
+  it.each(files)("%s", (file) => {
+    try {
+      check("evaluate", file, evaluateAdapter);
+    } catch (err) {
+      if (!(err instanceof NotImplementedError)) throw err;
+      const fixture = JSON.parse(readFileSync(join("conformance/fixtures/evaluate", file), "utf8")) as {
+        input: { entry: string; files: Record<string, string> };
+      };
+      expect(err.feature).toBe("rules");
+      expect(fixture.input.files[fixture.input.entry]).toMatch(new RegExp(`(^|[\\s{,])${err.feature}:`, "m"));
+    }
+  });
+});

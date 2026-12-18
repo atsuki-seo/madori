@@ -115,6 +115,15 @@
 - **S14** `build` with a malformed `ruleset` throws `RulesetError`, which `src/core/index.ts` exports; README says so.
 - **S15** README's API section lists every value `src/core/index.ts` exports.
 
+### 4.4b Found by the coverage audit
+
+- **S22** A non-integer value in an integer field (`=400.0000000000000001`, which a double rounds to 400) is a SCH-01 item, and a number is converted to a double through its exact decimal, so a rational with more than 1,024 bits converts to its value instead of NaN; the 2^53 bound compares exact values (2^53 + 1 is rejected).
+- **S23** When the CLI's output would exceed the JavaScript string limit, it prints a coded error (EVL-06, "the output is larger than this implementation can write") instead of `Invalid string length`.
+- **S24** The `include` entries of an included component body count toward the 100,000-element limit, so a doubling of empty components stops with EVL-06.
+- **S25** `validate` and `build` check the document they are given without recursion: nesting past the YAML limit, a cycle, or a value that is not a `Data` value (a JavaScript number, a function) is a SCH-01 item, not a throw.
+- **S26** The YAML nesting limit also applies to the resolved document: `evaluate` rejects a result deeper than 256 with EVL-12 and `applyChanges` with CHG-04, so every document the implementation writes can be read back by `validate` and `build`.
+- **S27** README says that the expression depth counts flat chains (`+`, `and`/`or`) too, and that the magnitude limit shows as EVL-16 through rules and CHG-04 through a change document.
+
 ### 4.5 Version
 
 - **S16** `package.json` has version 0.1.1 and README says "The version is 0.1.1.".
@@ -182,6 +191,12 @@ A failing test is not loosened; the cause is investigated.
 | S19 | boundary | `limits.test.ts` 5,000 repeat variables | put back the recursive `combinations` | P1-1 |
 | S20 | boundary | `limits.test.ts` 65-segment `set` path; YAML 256 and 257 deep | drop the path check; rely on the library's overflow | P1-1 |
 | S21 | real path | `api.test.ts` 10^400 coordinates through validate, build, rules, changes | convert without the finiteness check | P1-1 |
+| S22 | boundary | `api.test.ts` long decimals in integer fields; 2^53 + 1; a 1,100-bit rational near 400 | convert through `Number(num)/Number(den)` | P1-4 |
+| S23 | real path | `cli.test.ts` a 353-byte document whose output passes the string limit | let `RangeError` through | P1-4 |
+| S24 | boundary | `limits.test.ts` doubling of empty components | count only nodes and the five lists | P1-4 |
+| S25 | boundary | `api.test.ts` a 20,000-deep `ext`, a cycle, a JSON-parsed document | recurse in `jsonValue` | P1-4 |
+| S26 | real path | `cli.test.ts` evaluate then validate for a 254-deep parameter list, a 249-deep fixture `ext` in a component, a 252-deep `set` | check depth on input only | P1-4 |
+| S27 | document | `readme.test.ts` | drop the sentences | P1-4 |
 | S16 | document | `readme.test.ts` (existing version check) | bump only `package.json` | P1-1 |
 
 Coverage check (empty output and 0):
@@ -191,6 +206,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/api-errors.md | grep -oE '\*\*S[0-9]+
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/api-errors.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/api-errors.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (15): four inputs that still threw without a code and one that never ended became S22–S25; results that the reader rejected became S26; README wording S27; seven tests that did not check their claims were strengthened in P1-4. Not taken: CLI write failures such as an output path that is a directory (candidate C9), and slow but finishing inputs below the limits (out of scope, §1).
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): seven inputs that still threw without a code (template results, parser recursion, parameter chains, repeat variables, deep `set` paths, huge coordinates, non-byte `readFile` results) became D4's limits and S17–S21; the measuring point of the number limit, the counting of S7, validate and build in S13, the fuzz, CLI `validate` and `build`, and the wording of README became parts of S6, S7, S12, S13. Not taken: the `parseExpr` cache and memory exhaustion (out of scope, §1), and EVL-08 for include depth (D4).
 
@@ -211,6 +228,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | §4 | the tests of §5.2 pass with 0 skipped; `G-AE-ALL`; `G-AE-NO-SPEC`; the §5.3 breakages fail the tests (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P1-4 | The coverage audit's findings: S22–S27, and the tests that did not check their claims (S1 places and calls holding chains, S5 library components, S9 other array views, S13 fuzz through `applyChanges`, S18 a reversed chain, S21 rules, changes, the 2^53 edge, `ext`, rationals) | the tests of §5.2 pass; `G-AE-ALL`; the breakages the audit tried now fail the tests |
 | P1-G | Pull request | `G-AE-PR` |
 | P1-3 | Merge into `main`, push | `G-AE-MAIN` |
 
@@ -222,7 +240,8 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | `src/core/expr/*`, `src/core/num/*`, `src/core/evaluate/*`, `src/core/changes/*`, `src/core/index.ts`, `src/cli/main.ts`, `test/limits.test.ts`, `test/api.test.ts`, `test/cli.test.ts`, `test/readme.test.ts`, `README.md`, `package.json` |
 | P1-2 | P1-1 | `plans/api-errors.md` |
-| P1-G | P1-2 | — |
+| P1-4 | P1-2 | as P1-1, and `src/core/validate/schema.ts`, `src/cli/yaml.ts` |
+| P1-G | P1-4 | — |
 | P1-3 | P1-G | — |
 
 One task: the limits share the evaluator's call paths, and splitting them would make the tasks touch the same files.

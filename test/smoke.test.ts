@@ -6,7 +6,9 @@ describe("public API", () => {
     expect(validate({}).items.map((i) => i.code)).toContain("SCH-01");
   });
 
-  it("throws until implemented", () => {
-    expect(() => build({})).toThrow("not implemented");
+  it("rejects building an empty document", () => {
+    const r = build({});
+    expect(r.ok).toBe(false);
+    expect(r.ok ? [] : r.items.map((i) => i.code)).toContain("SCH-01");
   });
 });

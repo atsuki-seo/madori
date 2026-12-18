@@ -12,6 +12,7 @@
 import type { DataMap } from "../evaluate/data.ts";
 import { gridEdgePoints, gridRing, type Point } from "../geom/arc.ts";
 import { coveredOnLeft } from "../geom/cover.ts";
+import { boxesMeet, boxOf } from "../geom/box.ts";
 import { type IRegion, isValidRegion, overlaps } from "../geom/exact.ts";
 import { type Rotation, transformPoint, transformSagitta } from "../geom/transform.ts";
 import { type Issue, issue } from "./issue.ts";
@@ -151,7 +152,11 @@ function placements(b: BuildingModel, out: Issue[]): void {
     footprints.push(...unitFootprints(u, unit, t, pl, base.number, byNumber, out));
   });
 
+  const byFloor = new Map<bigint, Footprint[]>();
   for (const fp of footprints) {
+    const group = byFloor.get(fp.floor);
+    if (group === undefined) byFloor.set(fp.floor, [fp]);
+    else group.push(fp);
     for (const f of byNumber.get(fp.floor)!) {
       for (const s of f.plane.spaces.keys()) {
         const common = f.plane.shape(s);
@@ -161,16 +166,12 @@ function placements(b: BuildingModel, out: Issue[]): void {
       }
     }
   }
-  footprints.forEach((a, i) => {
-    for (const c of footprints.slice(i + 1)) {
-      if (a.floor === c.floor && a.unit !== c.unit && overlaps(a.region, c.region)) {
-        out.push(issue("BLD-03", `${a.label} overlaps ${c.label} on floor ${a.floor}`));
-      }
-    }
-  });
+  for (const [a, c] of overlappingPairs(footprints, byFloor)) {
+    out.push(issue("BLD-03", `${a.label} overlaps ${c.label} on floor ${a.floor}`));
+  }
 
   for (const f of floors) {
-    const cover = footprints.filter((fp) => fp.floor === f.number).map((fp) => fp.region);
+    const cover = (byFloor.get(f.number) ?? []).map((fp) => fp.region);
     for (const e of f.plane.edges.values()) {
       if (e.kind !== "virtual" || e.ends === undefined || f.plane.neighbors(e.id).length !== 1) continue;
       const pts = gridEdgePoints(e.ends[0], e.ends[1], e.sagitta);
@@ -180,6 +181,30 @@ function placements(b: BuildingModel, out: Issue[]): void {
       }
     }
   }
+}
+
+// Pairs come back in the order of `footprints`, so BLD-03 issues keep the order of a plain pairwise loop.
+function overlappingPairs(footprints: readonly Footprint[], byFloor: ReadonlyMap<bigint, readonly Footprint[]>) {
+  const index = new Map(footprints.map((fp, i) => [fp, i]));
+  const found: [number, number][] = [];
+  for (const group of byFloor.values()) {
+    const boxed = group.flatMap((fp) => {
+      const box = boxOf(fp.region);
+      return box === undefined ? [] : [{ fp, box }];
+    });
+    boxed.sort((a, c) => (a.box.minX < c.box.minX ? -1 : a.box.minX > c.box.minX ? 1 : 0));
+    boxed.forEach((a, i) => {
+      for (let j = i + 1; j < boxed.length && boxed[j]!.box.minX < a.box.maxX; j++) {
+        const c = boxed[j]!;
+        if (a.fp.unit !== c.fp.unit && boxesMeet(a.box, c.box, true) && overlaps(a.fp.region, c.fp.region)) {
+          const [x, y] = [index.get(a.fp)!, index.get(c.fp)!];
+          found.push(x < y ? [x, y] : [y, x]);
+        }
+      }
+    });
+  }
+  found.sort((a, c) => a[0] - c[0] || a[1] - c[1]);
+  return found.map(([x, y]) => [footprints[x]!, footprints[y]!] as const);
 }
 
 function unitFootprints(

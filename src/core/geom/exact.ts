@@ -1,6 +1,8 @@
 // SPEC 8.2 decides containment and overlap on integer-coordinate polygons, so this file uses bigint
 // arithmetic only (no floating point, goal G-MD-EXACT).
 
+import { boxesMeet, boxOf } from "./box.ts";
+
 export type IPoint = readonly [x: bigint, y: bigint];
 // A closed ring without the closing point.
 export type IRing = readonly IPoint[];
@@ -208,6 +210,9 @@ export function twiceIntersectionArea(a: IRegion, b: IRegion): [bigint, bigint] 
 
 // SPEC 8.2: regions overlap only when their intersection has positive area; touching is not overlap.
 export function overlaps(a: IRegion, b: IRegion): boolean {
+  const ba = boxOf(a);
+  const bb = boxOf(b);
+  if (ba !== undefined && bb !== undefined && !boxesMeet(ba, bb, true)) return false;
   return twiceIntersectionArea(a, b)[0] > 0n;
 }
 

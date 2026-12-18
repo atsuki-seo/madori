@@ -1,7 +1,7 @@
 description: >-
-  Rules (SPEC 5.11) beyond the reference tests. The source is spec/examples/mansion.src.yaml with
-  `patch` applied (see FORMAT.md), dumped with yaml.safe_dump, and evaluated from a copy of
-  spec/examples/ so that its library import resolves.
+  Rules (SPEC 5.11) beyond the reference tests. The source is spec/examples/mansion.src.yaml (or
+  apartment.yaml where named) with `patch` applied (see FORMAT.md), dumped with yaml.safe_dump, and
+  evaluated from a copy of spec/examples/ so that its library import resolves.
 cases:
   - name: all_eleven_facts
     claims: [S101, S36, S41, S42]
@@ -141,3 +141,82 @@ cases:
           - set: rules
             value:
               - {id: never, when: =unit.floor > 100, add: [{level: lv, equipment: []}]}
+  - name: facts_across_buildings
+    claims: [S101, S36]
+    title: >-
+      each of the 11 facts splits the units of two buildings (apartment and mansion, 2 and 6 floors
+      above) with three unit types that differ in layout, floor area, and facing
+    evaluate:
+      source:
+        base: apartment
+        patch:
+          # A second building: a mansion of 6 floors whose two units are not placed (floor 5, north at
+          # +x, so they face E). Its type has no K (1R) and an outdoor porch instead of the entrance,
+          # so its floor area differs; both types keep the loft, an area the floor area excludes.
+          - {duplicate: buildings.0, id: bldg_m}
+          - {set: buildings.1.kind, value: mansion}
+          - {set: buildings.1.floors_above, value: 6}
+          - {delete: buildings.1.north_deg}
+          - {delete: buildings.1.floors}
+          - {set: buildings.1.unit_types.0.id, value: type_m}
+          - {set: "buildings.1.unit_types.0.levels.0.spaces[id=kitchen].kind", value: hallway}
+          - {set: "buildings.1.unit_types.0.levels.0.spaces[id=genkan].kind", value: porch}
+          - {merge: "buildings.1.unit_types.0.levels.0.edges[id=e_nj]", value: {kind: wall, wall: {thickness_mm: 100}}}
+          - {merge: "buildings.1.unit_types.0.levels.0.edges[id=e_jk]", value: {kind: wall, wall: {thickness_mm: 100}}}
+          - set: buildings.1.units
+            value:
+              - {id: m501, room_number: "501", type: type_m, mirror: false, floor: 5, north_deg: 90, corner: true}
+              - {id: m502, room_number: "502", type: type_m, mirror: true, floor: 5, north_deg: 90, corner: false}
+          # A second type in the apartment whose washroom is a second room (2K).
+          - {duplicate: buildings.0.unit_types.0, id: type_b}
+          - {set: "buildings.0.unit_types[id=type_b].levels.0.spaces[id=wash].kind", value: western}
+          - {set: "buildings.0.units[id=u203].type", value: type_b}
+          - set: rules
+            value:
+              - {id: f_corner, when: =unit.corner, add: [{level: lv, equipment: [{id: r_corner, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_top, when: =unit.top_floor, add: [{level: lv, equipment: [{id: r_top, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_floor, when: =unit.floor == 5, add: [{level: lv, equipment: [{id: r_floor, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_facing, when: '=unit.facing == "S"', add: [{level: lv, equipment: [{id: r_facing, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_area, when: =unit.floor_area_mm2 == 26499200, add: [{level: lv, equipment: [{id: r_area, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_layout, when: '=unit.layout == "1K"', add: [{level: lv, equipment: [{id: r_layout, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_room, when: '=unit.room_number == "502"', add: [{level: lv, equipment: [{id: r_room, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_mirror, when: =unit.mirror, add: [{level: lv, equipment: [{id: r_mirror, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_type, when: '=unit.type == "type_b"', add: [{level: lv, equipment: [{id: r_type, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_floors, when: =building.floors_above == 6, add: [{level: lv, equipment: [{id: r_floors, type: light, mount: {kind: space, space: room}}]}]}
+              - {id: f_kind, when: '=building.kind == "apartment"', add: [{level: lv, equipment: [{id: r_kind, type: light, mount: {kind: space, space: room}}]}]}
+  - name: add_to_bare_level
+    claims: [S102]
+    title: a rule adds equipment to the apartment's loft, a level without openings or fixtures
+    evaluate:
+      source:
+        base: apartment
+        patch:
+          - set: rules
+            value:
+              - {id: loft_light, when: =unit.mirror, add: [{level: lv_loft, equipment: [{id: l_loft, type: light, mount: {kind: space, space: loft}}]}]}
+  - name: rule_add_repeat_reads_unit
+    claims: [S38]
+    title: a repeat range in added content that reads unit is EVL-13 (SPEC 5.6 ranges are expressions)
+    evaluate:
+      source:
+        base: mansion.src
+        patch:
+          - append: rules
+            value: {id: bad, when: =unit.corner, add: [{level: lv, equipment: [{repeat: {i: "1..unit.floor"}, id: "l{i}", type: light, mount: {kind: space, space: room}}]}]}
+  - name: rule_type_id_clash_other_building
+    claims: [S85]
+    title: a unit type id written in another building equal to one the rules create is EVL-12 (ids are document scope)
+    evaluate:
+      source:
+        base: apartment
+        patch:
+          - {duplicate: buildings.0, id: bldg_b}
+          - {delete: buildings.1.north_deg}
+          - {delete: buildings.1.floors}
+          - {set: buildings.1.unit_types.0.id, value: type_1k__r201}
+          - set: buildings.1.units
+            value:
+              - {id: b101, room_number: "101", type: type_1k__r201, mirror: false, floor: 1, north_deg: 0, corner: false}
+          - set: rules
+            value:
+              - {id: r201, when: '=unit.room_number == "201"', add: [{level: lv, equipment: []}]}

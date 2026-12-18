@@ -15,7 +15,7 @@
     "test": "vitest run",
     "conformance": "tsx scripts/conformance.ts",
     "gates": "bash scripts/gates.sh",
-    "bench:search": "tsx bench/search/harness.ts"
+    "bench:search": "node --experimental-transform-types bench/search/harness.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",

@@ -268,6 +268,43 @@ describe("check-exports", () => {
 
   it.each([
     [
+      "a recursive call",
+      ["export function testOnly(n: number): number {", "  return n <= 1 ? 1 : n * testOnly(n - 1);", "}"],
+    ],
+    ["a same-named property key", ["export const testOnly = 2;", "const options = { testOnly: true };", "console.log(options);"]],
+    [
+      "same-named type members",
+      [
+        "export const testOnly = 2;",
+        "interface Flags {",
+        "  other: number;",
+        "  testOnly?: boolean;",
+        "}",
+        "const f: Flags = { other: 1 };",
+        "console.log(f);",
+      ],
+    ],
+  ])("does not count %s as a use in its own file (S21)", (_, lines) => {
+    const r = check({
+      ...CLEAN,
+      "src/d.ts": lines,
+      "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "console.log(testOnly);"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\norphan src/d.ts\n", stderr: "" });
+  });
+
+  it("counts a property value and a shorthand property as uses in its own file (S21)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { options } from \"../d.ts\";"],
+      "src/d.ts": ["export const testOnly = 2;", "export const options = { key: testOnly, other: { testOnly } };"],
+      "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "console.log(testOnly);"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "6 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it.each([
+    [
       "a template literal of a test",
       "test/d.test.ts",
       ["const sample = `", "import type { Lonely } from \"../src/d.ts\";", "`;", "console.log(sample);"],

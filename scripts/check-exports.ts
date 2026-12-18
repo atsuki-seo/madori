@@ -12,6 +12,7 @@ const ID = "[A-Za-z_$][\\w$]*";
 interface Export {
   name: string;
   value: boolean;
+  span: [number, number];
 }
 
 class Unsupported extends Error {}
@@ -147,6 +148,17 @@ const EXPORT_DECL = new RegExp(
 const DESTRUCTURED_IMPORT = /\bconst\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*(["'])([^"']+)\2\s*\)/dg;
 const LITERAL_IMPORT = /\bimport\(\s*(["'])([^"']+)\1\s*\)/dg;
 
+// A mention inside the declaration itself (a recursive call) or as a property key or type member
+// (`{ name: …`, `, name?: …`) does not use the value; a same-named parameter that shadows it still counts.
+function usedInOwnFile(code: string, name: string, own: [number, number][]): boolean {
+  const mention = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+  return [...code.matchAll(mention)].some(({ index }) => {
+    if (own.some(([from, to]) => from <= index && index < to)) return false;
+    const key = /[{,;]\s*$/.test(code.slice(0, index)) && /^\s*\??\s*:/.test(code.slice(index + name.length));
+    return !key;
+  });
+}
+
 function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
   re.lastIndex = at;
   return re.exec(text);
@@ -215,14 +227,14 @@ function main(): number {
           const items = braceItems(m[1]!);
           if (inSrc && file !== ROOT_FILE) forward(file, raw(m, 3), items);
           else use(file, raw(m, 3), items.map(([name]) => name));
-          for (const [, name] of items) exported.push({ name, value: false });
+          for (const [, name] of items) exported.push({ name, value: false, span: [at, readTo] });
         } else if ((m = matchAt(EXPORT_DECL, code, at)) !== null) {
           const kind = m[1] ?? m[2]!;
           readTo = statementEnd(code, at, limit, /function|class|interface/.test(kind));
           if (/^(?:const|let|var)$/.test(kind) && declaresMoreThanOne(code, at + m[0].length, readTo)) {
             throw new Unsupported(`export declaration with more than one name: ${m[3]}`);
           }
-          exported.push({ name: m[3]!, value: m[1] !== undefined });
+          exported.push({ name: m[3]!, value: m[1] !== undefined, span: [at, readTo] });
         } else if (/^export\s+default\b/.test(code.slice(at))) {
           if (inSrc) throw new Unsupported("export default");
           readTo = statementEnd(code, at, limit, true);
@@ -280,9 +292,9 @@ function main(): number {
       }
       const users = usersOf(key);
       if (!value || users.length === 0 || !users.every((f) => f.startsWith("test/"))) continue;
-      const mentions = codes.get(file)!.match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g"));
-      const declarations = list.filter((e) => e.name === name).length;
-      if ((mentions?.length ?? 0) <= declarations) findings.push(`dead ${file} ${name}`);
+      if (!usedInOwnFile(codes.get(file)!, name, list.filter((e) => e.name === name).map((e) => e.span))) {
+        findings.push(`dead ${file} ${name}`);
+      }
     }
   }
   const unique = [...new Set(findings)].sort();

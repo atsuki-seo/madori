@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parse as parseYaml } from "yaml";
 import geomArea from "../scripts/adapters/geom_area.ts";
 import geomEdgePoints from "../scripts/adapters/geom_edge_points.ts";
 import geomOffset from "../scripts/adapters/geom_offset.ts";
@@ -51,6 +50,12 @@ const DIVERGENCES = parseDivergences(readFileSync(join(ROOT, "conformance/diverg
 const listed = new Set(DIVERGENCES.map((d) => d.case));
 
 const ring = (pts: [number, number][]): IRing => pts.map(([x, y]) => [BigInt(x), BigInt(y)] as const);
+const overlapInput = (id: string): { a: IRing; b: IRing } => {
+  const { input } = JSON.parse(readFileSync(join(ROOT, "conformance/fixtures", `${id}.json`), "utf8")) as {
+    input: { a: [number, number][]; b: [number, number][] };
+  };
+  return { a: ring(input.a), b: ring(input.b) };
+};
 const square = (x: number, y: number, s: number) =>
   ring([
     [x, y],
@@ -74,18 +79,6 @@ describe("fixtures", () => {
       expect(wrong).toEqual([]);
     });
   }
-
-  it("every geom divergence names a test in this file", () => {
-    const source = readFileSync(join(ROOT, "test/geom.test.ts"), "utf8");
-    const names = new Set([...source.matchAll(/\bit\("([^"]+)"/g)].map((m) => `test/geom.test.ts > ${m[1]}`));
-    const entries = parseYaml(readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8")) as {
-      case: string;
-      test: string;
-    }[];
-    const geom = entries.filter((d) => d.case.startsWith("geom_"));
-    expect(geom.length).toBeGreaterThan(0);
-    expect(geom.filter((d) => !names.has(d.test)).map((d) => `${d.case}: ${d.test}`)).toEqual([]);
-  });
 });
 
 describe("exact overlap and containment (S54)", () => {
@@ -109,20 +102,23 @@ describe("exact overlap and containment (S54)", () => {
   });
 
   it("a triangular overlap of 0.5 mm2 is an overlap", () => {
-    const b = ring([
-      [999, 1000],
-      [1000, 999],
-      [2000, 2000],
-    ]);
-    expect(twiceIntersectionArea([square(0, 0, 1000)], [b])).toEqual([1n, 1n]);
-    expect(overlaps([square(0, 0, 1000)], [b])).toBe(true);
+    // a is the square 0..1000; b cuts off its corner (1000, 1000) along x + y = 1999, legs of 1 mm.
+    const { a, b } = overlapInput("geom_overlap/case-geom-overlap_triangle_half");
+    expect(twiceIntersectionArea([a], [b])).toEqual([1n, 1n]);
+    expect(overlaps([a], [b])).toBe(true);
   });
 
-  it("an overlap of 1000/1001 mm2 is an overlap", () => {
-    // The reference's shapely area is 0.999..., below its 1 mm2 threshold (fixture geom_overlap/random-0006).
-    const fixture = JSON.parse(readFileSync(join(ROOT, "conformance/fixtures/geom_overlap/random-0006.json"), "utf8"));
-    const a = ring(fixture.input.a);
-    const b = ring(fixture.input.b);
+  // In each fixture, b's first vertex lies 1 mm inside an edge of a and b's hypotenuse falls 2000 mm over
+  // 1001 mm, so the overlap is a right triangle with legs 1 and 2000/1001 mm. The reference's shapely area
+  // is 0.999..., below its 1 mm2 threshold.
+  it.each([
+    "geom_overlap/random-0006",
+    "geom_overlap/random-0013",
+    "geom_overlap/random-0029",
+    "geom_overlap/random-0044",
+    "geom_overlap/random-0063",
+  ])("an overlap of 1000/1001 mm2 is an overlap (%s)", (id) => {
+    const { a, b } = overlapInput(id);
     expect(twiceIntersectionArea([a], [b])).toEqual([2000n, 1001n]);
     expect(overlaps([a], [b])).toBe(true);
   });

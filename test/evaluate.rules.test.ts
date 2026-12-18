@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import evaluateAdapter from "../scripts/adapters/evaluate.ts";
+import evaluateAdapter, { fileReader } from "../scripts/adapters/evaluate.ts";
 import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import { type Data, type DataMap, evaluate, type EvalResult, validate } from "../src/core/index.ts";
@@ -162,6 +162,12 @@ describe("added content reads parameters only (S38)", () => {
   it("rejects unit.… in a repeat range, an expression by SPEC 5.6 (EVL-13)", () => {
     const rules = `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{repeat: {i: "1..unit.floor"}, id: 'l{i}', type: light, mount: {kind: space, space: room}}]}]}`;
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+    // The third rule, bad, adds equipment repeated over 1..unit.floor.
+    const fixture = JSON.parse(readFileSync("conformance/fixtures/evaluate/case-rules-rule_add_repeat_reads_unit.json", "utf8")) as {
+      input: { entry: string; files: Record<string, string> };
+    };
+    const r = evaluate(fixture.input.entry, { readFile: fileReader(fixture.input.files) });
+    expect(r.ok ? null : { code: r.error.code, path: r.error.path }).toEqual({ code: "EVL-13", path: ["rules", 2, "add", 0] });
   });
 
   it("accepts a repeat range that reads parameters", () => {
@@ -284,7 +290,7 @@ describe("ids rules create (S85)", () => {
   });
 
   // Building bldg_b writes type_1k__r201; the rule creates the same id in building bldg.
-  const other = JSON.parse(readFileSync(join(fixtureDir, "case-rules-rule_type_id_clash_other_building.json"), "utf8")) as {
+  const other = JSON.parse(readFileSync("conformance/fixtures/evaluate/case-rules-rule_type_id_clash_other_building.json", "utf8")) as {
     input: { entry: string; files: Record<string, string> };
   };
   const runOther = (text: string) =>

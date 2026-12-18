@@ -230,8 +230,10 @@ describe("result conversion (S15)", () => {
   });
 
   it("keeps decimals that a double cannot hold", () => {
-    const a = toJson(n("1000000000000000000876/25"), []);
-    const b = toJson(n("200000000000000000005/2"), []);
+    const value = (id: string) =>
+      n((JSON.parse(readFileSync(`conformance/fixtures/${id}.json`, "utf8")) as { input: { value: { $frac: string } } }).input.value.$frac);
+    const a = toJson(value("to_json/random-0050"), []);
+    const b = toJson(value("to_json/random-0082"), []);
     expect(decimalString(a as Rational)).toBe("40000000000000000035.04");
     expect(decimalString(b as Rational)).toBe("100000000000000000002.5");
   });

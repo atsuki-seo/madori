@@ -16,7 +16,11 @@ interface Export {
 class Unsupported extends Error {}
 
 function gitFiles(...paths: string[]): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--", ...paths], { encoding: "utf8" }).split("\0").filter(Boolean);
+  return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths], {
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter(Boolean);
 }
 
 function braceItems(list: string): [string, string][] {
@@ -29,6 +33,87 @@ function braceItems(list: string): [string, string][] {
       if (m === null) throw new Unsupported(`cannot read in braces: ${item}`);
       return [m[1]!, m[2] ?? m[1]!];
     });
+}
+
+function regexMayStart(text: string, at: number): boolean {
+  let k = at - 1;
+  while (k >= 0 && /\s/.test(text[k]!)) k--;
+  if (k < 0 || "(,=:[!&|?{};+-*%<>~^".includes(text[k]!)) return true;
+  return /(?:^|[^\w$])(?:return|typeof|case|do|else|in|of|void|yield|await|throw|delete|new)$/.test(
+    text.slice(Math.max(0, k - 10), k + 1),
+  );
+}
+
+function blankCommentsAndLiterals(text: string): string {
+  const out = text.split("");
+  const blank = (from: number, to: number) => {
+    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " ";
+  };
+  const substitutions: number[] = [];
+  let depth = 0;
+  const templateFrom = (from: number): number => {
+    let k = from;
+    while (k < text.length && text[k] !== "`" && !text.startsWith("${", k)) k += text[k] === "\\" ? 2 : 1;
+    blank(from, k);
+    if (!text.startsWith("${", k)) return k + 1;
+    substitutions.push(depth++);
+    return k + 2;
+  };
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i]!;
+    if (text.startsWith("//", i)) {
+      const found = text.indexOf("\n", i);
+      const end = found < 0 ? text.length : found;
+      blank(i, end);
+      i = end;
+    } else if (text.startsWith("/*", i)) {
+      const found = text.indexOf("*/", i + 2);
+      const end = found < 0 ? text.length : found + 2;
+      blank(i, end);
+      i = end;
+    } else if (c === '"' || c === "'" || (c === "/" && regexMayStart(text, i))) {
+      let k = i + 1;
+      let inClass = false;
+      while (k < text.length && text[k] !== "\n" && (text[k] !== c || inClass)) {
+        if (text[k] === "\\") k++;
+        else if (c === "/" && text[k] === "[") inClass = true;
+        else if (c === "/" && text[k] === "]") inClass = false;
+        k++;
+      }
+      blank(i + 1, k);
+      i = k + 1;
+    } else if (c === "`") {
+      i = templateFrom(i + 1);
+    } else if (c === "}" && substitutions.at(-1) === depth - 1) {
+      substitutions.pop();
+      depth--;
+      i = templateFrom(i + 1);
+    } else {
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+      i++;
+    }
+  }
+  return out.join("");
+}
+
+// A comma between generic arguments (`Map<string, number>`) is also outside brackets, so a second
+// declarator is a comma followed by a name and then `=`, `:`, `,`, `;`, or the end of the statement.
+const SECOND_DECLARATOR = new RegExp(`,\\s*${ID}\\s*(?:[=:;,\\n]|$)`, "y");
+
+// Formatted code starts each statement in column 0, so a line starting there ends the declaration.
+function declaresMoreThanOne(code: string, at: number): boolean {
+  let depth = 0;
+  for (let i = at; i < code.length; i++) {
+    const c = code[i]!;
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (depth !== 0) continue;
+    else if (c === ";" || (c === "\n" && /[^\s,]/.test(code[i + 1] ?? ""))) return false;
+    else if (c === "," && matchAt(SECOND_DECLARATOR, code, i) !== null) return true;
+  }
+  return false;
 }
 
 const IMPORT = new RegExp(
@@ -49,17 +134,24 @@ function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
 }
 
 function main(): number {
-  const tracked = new Set(gitFiles());
-  const files = gitFiles("src", "scripts", "test").filter((f) => /\.(ts|mjs)$/.test(f));
+  const listed = new Set(gitFiles());
+  const scanned = gitFiles("src", "scripts", "test");
+  const files = scanned.filter((f) => /\.(ts|mjs)$/.test(f));
   const sources = new Map(files.map((f) => [f, readFileSync(f, "utf8")]));
+  const codes = new Map([...sources].map(([f, text]) => [f, blankCommentsAndLiterals(text)]));
   const exportsOf = new Map<string, Export[]>();
   const importers = new Map<string, Set<string>>();
+  const forwarders = new Map<string, string[]>();
   const errors: string[] = [];
+
+  for (const f of scanned) {
+    if (f.startsWith("src/") && !/\.(ts|mjs|json|md)$/.test(f)) errors.push(`${f}: not a .ts, .mjs, .json, or .md file`);
+  }
 
   const resolve = (from: string, spec: string): string | undefined => {
     if (!spec.startsWith(".")) return undefined;
     const target = posix.normalize(posix.join(posix.dirname(from), spec));
-    if (!tracked.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
+    if (!listed.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
     return target;
   };
   const use = (from: string, spec: string, names: string[]) => {
@@ -68,6 +160,14 @@ function main(): number {
     for (const name of names) {
       const key = `${target}\0${name}`;
       importers.set(key, (importers.get(key) ?? new Set()).add(from));
+    }
+  };
+  const forward = (from: string, spec: string, items: [string, string][]) => {
+    const target = resolve(from, spec);
+    if (target === undefined) return;
+    for (const [name, alias] of items) {
+      const key = `${target}\0${name}`;
+      forwarders.set(key, [...(forwarders.get(key) ?? []), `${from}\0${alias}`]);
     }
   };
 
@@ -83,10 +183,15 @@ function main(): number {
           const names = m[2] === undefined ? [] : braceItems(m[2]).map(([name]) => name);
           use(file, m[5]!, m[1] === undefined ? names : ["default", ...names]);
         } else if ((m = matchAt(EXPORT_LIST, text, at)) !== null) {
+          if (m[3] === undefined) throw new Unsupported(`export {…} without from: ${m[0]}`);
           const items = braceItems(m[1]!);
-          if (m[3] !== undefined) use(file, m[3], items.map(([name]) => name));
+          if (inSrc && file !== ROOT_FILE) forward(file, m[3], items);
+          else use(file, m[3], items.map(([name]) => name));
           for (const [, name] of items) exported.push({ name, value: false });
         } else if ((m = matchAt(EXPORT_DECL, text, at)) !== null) {
+          if (/^(?:const|let|var)$/.test(m[1] ?? "") && declaresMoreThanOne(codes.get(file)!, m.index + m[0].length)) {
+            throw new Unsupported(`export declaration with more than one name: ${m[3]}`);
+          }
           exported.push({ name: m[3]!, value: m[1] !== undefined });
         } else if (/^export\s+default\b/.test(text.slice(at))) {
           if (inSrc) throw new Unsupported("export default");
@@ -110,7 +215,7 @@ function main(): number {
     if (inSrc) exportsOf.set(file, exported);
   }
 
-  for (const key of importers.keys()) {
+  for (const key of new Set([...importers.keys(), ...forwarders.keys()])) {
     const [target, name] = key.split("\0") as [string, string];
     const declared = exportsOf.get(target);
     if (declared !== undefined && !declared.some((e) => e.name === name)) {
@@ -126,17 +231,22 @@ function main(): number {
     return 2;
   }
 
+  const usersOf = (key: string): string[] => [
+    ...(importers.get(key) ?? []),
+    ...(forwarders.get(key) ?? []).flatMap(usersOf),
+  ];
   const findings: string[] = [];
   for (const [file, list] of exportsOf) {
     if (file === ROOT_FILE) continue;
     for (const { name, value } of list) {
-      const by = [...(importers.get(`${file}\0${name}`) ?? [])];
-      if (by.length === 0) {
+      const key = `${file}\0${name}`;
+      if (!importers.has(key) && !forwarders.has(key)) {
         findings.push(`needless ${file} ${name}`);
         continue;
       }
-      if (!value || !by.every((f) => f.startsWith("test/"))) continue;
-      const mentions = sources.get(file)!.match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g"));
+      const users = usersOf(key);
+      if (!value || users.length === 0 || !users.every((f) => f.startsWith("test/"))) continue;
+      const mentions = codes.get(file)!.match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g"));
       const declarations = list.filter((e) => e.name === name).length;
       if ((mentions?.length ?? 0) <= declarations) findings.push(`dead ${file} ${name}`);
     }

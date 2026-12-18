@@ -16,18 +16,22 @@ afterEach(() => {
 
 type Tree = Record<string, string[]>;
 
-function check(tree: Tree) {
+function check(tree: Tree, untracked: Tree = {}) {
   dir = mkdtempSync(join(tmpdir(), "madori-exports-"));
   const git = (...args: string[]) => {
     const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed:\n${r.stderr}`);
   };
+  const write = (files: Tree) => {
+    for (const [path, lines] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir!, path)), { recursive: true });
+      writeFileSync(join(dir!, path), `${lines.join("\n")}\n`);
+    }
+  };
   git("init", "-q");
-  for (const [path, lines] of Object.entries(tree)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), `${lines.join("\n")}\n`);
-  }
+  write(tree);
   git("add", "-A");
+  write(untracked);
   const r = spawnSync(TSX, [SCRIPT], { cwd: dir, encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
@@ -101,6 +105,107 @@ describe("check-exports", () => {
     const r = check({ ...CLEAN, "src/f.ts": ["export type T = number;"], [path]: lines });
     const total = path === "src/core/index.ts" ? 5 : 4;
     expect(r).toEqual({ status: 0, stdout: `${total} exports checked, none needless or dead\n`, stderr: "" });
+  });
+
+  it.each([
+    ["a namespace import", { "src/c.ts": ["import * as ns from \"./a.ts\";"] }, "src/c.ts: import * as ns"],
+    [
+      "an await import that is not destructured",
+      { "src/c.mjs": ["const m = await import(\"./a.ts\");"] },
+      "src/c.mjs: import(\"./a.ts\") without destructuring",
+    ],
+    [
+      "an export list without from",
+      { "src/c.ts": ["const local = 1;", "export { local };"] },
+      "src/c.ts: export {…} without from: export { local }",
+    ],
+    [
+      "an export declaration with two names",
+      { "src/c.ts": ["export const one = 1, two = 2;"] },
+      "src/c.ts: export declaration with more than one name: one",
+    ],
+    [
+      "an export declaration with two names and no initializers",
+      { "src/c.ts": ["export let x: number, y: number;"] },
+      "src/c.ts: export declaration with more than one name: x",
+    ],
+    [
+      "an export declaration with a second name on the next line",
+      { "src/c.ts": ["export const p = 1,", "  q = 2;"] },
+      "src/c.ts: export declaration with more than one name: p",
+    ],
+  ])("exits 2 on %s (S12)", (_, extra, message) => {
+    expect(check({ ...CLEAN, ...extra })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("reads one name from declarations whose commas sit in types, calls, literals, or regexes (S12)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": [
+        "export { b } from \"../b.ts\";",
+        "export const m: Map<string, number> = new Map<string, number>();",
+        "export const pair = <A, B>(a: A, b: B): [A, B] => [a, b];",
+        "export const call = Math.max(1, 2);",
+        "export const obj = { a: 1, b: 2 };",
+        "export const text = \"x, y = 1\";",
+        "export const re = /x, c = 1/;",
+        "export const tpl = `${text}, z = ${call}`;",
+      ],
+      "scripts/load.ts": ["export async function load(url: string): Promise<unknown> {", "  return import(url);", "}"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "10 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it("names a re-export of src/ that nobody imports (S13)", () => {
+    const r = check({ ...CLEAN, "src/x.ts": ["export type X = number;"], "src/y.ts": ["export type { X } from \"./x.ts\";"] });
+    expect(r).toEqual({ status: 1, stdout: "needless src/y.ts X\n", stderr: "" });
+  });
+
+  it("names a value only a test imports through a re-export (S13)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/x.ts": ["export function f(): number {", "  return 1;", "}"],
+      "src/y.ts": ["export { f } from \"./x.ts\";"],
+      "test/y.test.ts": ["import { f } from \"../src/y.ts\";", "f();"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/x.ts f\n", stderr: "" });
+  });
+
+  it("counts an import only for the file it names (S14)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/k1.ts": ["export type Kind = 1;"],
+      "src/k2.ts": ["export type Kind = 2;"],
+      "src/use.ts": ["import type { Kind } from \"./k1.ts\";", "const k: Kind = 1;", "console.log(k);"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "needless src/k2.ts Kind\n", stderr: "" });
+  });
+
+  it.each([
+    ["a line comment", "// testOnly stays for the tests."],
+    ["a block comment", "/* testOnly stays for the tests. */"],
+  ])("does not count a mention in %s of its own file as a use (S15)", (_, comment) => {
+    const r = check({
+      ...CLEAN,
+      "src/d.ts": [comment, "export function testOnly(): number {", "  return 2;", "}"],
+      "test/d.test.ts": ["import { testOnly } from \"../src/d.ts\";", "testOnly();"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/d.ts testOnly\n", stderr: "" });
+  });
+
+  it("reads an untracked file that is not ignored (S16)", () => {
+    const r = check(CLEAN, { "src/u.ts": ["export const untracked = 1;"] });
+    expect(r).toEqual({ status: 1, stdout: "needless src/u.ts untracked\n", stderr: "" });
+  });
+
+  it("exits 2 on a src/ file of another extension (S17)", () => {
+    const r = check({ ...CLEAN, "src/x.js": ["export const x = 1;"] });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/x.js: not a .ts, .mjs, .json, or .md file\n" });
+  });
+
+  it("allows .json and .md files under src/ (S17)", () => {
+    const r = check({ ...CLEAN, "src/data.json": ["{}"], "src/core/generated/README.md": ["# Generated"] });
+    expect(r).toEqual({ status: 0, stdout: "3 exports checked, none needless or dead\n", stderr: "" });
   });
 
   it("exits 2 when no file is under src/ (S6)", () => {

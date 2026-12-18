@@ -1,5 +1,6 @@
 // Arc edges (SPEC 4.2): a sagitta that is positive when the arc bulges to the left of from -> to.
 
+import { LIMITS } from "../expr/limits.ts";
 import type { IPoint } from "./exact.ts";
 import { acos, asin, atan2, cos, hypot, sin } from "./float.ts";
 
@@ -74,7 +75,9 @@ export function edgePoints(p: Point, q: Point, sagitta: number, tolMm = ARC_TOL_
   if (!sagitta) return [p, q];
   const g = arcGeometry(p, q, sagitta);
   const step = g.r > tolMm ? 2 * acos(Math.max(-1, 1 - tolMm / g.r)) : g.theta;
-  const n = Math.max(4, Math.ceil(g.theta / step));
+  // A radius large enough rounds 1 - tolMm / r to 1 and the step to 0; a large half circle needs millions
+  // of points. Both are capped, so such an arc is approximated more coarsely than SPEC 8.2 asks.
+  const n = Math.min(LIMITS.arcPoints, Math.max(4, Math.ceil(g.theta / step)));
   const pts: Point[] = [p];
   for (let i = 1; i < n; i++) {
     const a = g.a1 + (g.dir * g.theta * i) / n;

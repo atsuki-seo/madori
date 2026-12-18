@@ -7,7 +7,7 @@ import { EvalError } from "./expr/value.ts";
 import { validate } from "./validate/index.ts";
 
 export type { BuildOptions, BuildOutput, BuildResult } from "./build/index.ts";
-export type { Ruleset } from "./build/ruleset.ts";
+export { type Ruleset, RulesetError } from "./build/ruleset.ts";
 export type { Data, DataMap } from "./evaluate/data.ts";
 export type { EvaluateOptions } from "./evaluate/index.ts";
 export type { ReadFile } from "./evaluate/load.ts";

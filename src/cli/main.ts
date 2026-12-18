@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { isDataMap } from "../core/evaluate/data.ts";
-import { parseSource, sourceToData } from "../core/evaluate/load.ts";
+import { parseSource, readSource, sourceToData } from "../core/evaluate/load.ts";
 import {
   applyChanges,
   build,
@@ -46,10 +46,8 @@ function writeYaml(path: string, header: string, data: unknown, flow: Flow): voi
 }
 
 function readDocument(path: string): DataMap {
-  const bytes = readFile(path);
-  if (bytes === undefined) throw new Error(`cannot read ${path}`);
-  const doc = sourceToData(parseSource(bytes, []), []);
-  if (!isDataMap(doc)) throw new Error(`${path} is not a YAML mapping`);
+  const doc = sourceToData(parseSource(readSource(readFile, path, "EVL-09", [], "the document"), []), []);
+  if (!isDataMap(doc)) throw new EvalError("SCH-01", [], `${path} is not a YAML mapping`);
   return doc;
 }
 

@@ -95,16 +95,20 @@ Delete `scratch/` when you are done.
 
 ## Library API
 
-`src/core/index.ts` exports four functions:
+`src/core/index.ts` exports four functions and two error classes:
 
 - `evaluate(entryPath, { readFile, params })` evaluates a source document. `params` maps parameter names to raw `--param` values. It returns `{ ok: true, doc }` or `{ ok: false, error }`, where `error` is an `EvalError` with `code`, `path`, and `message`.
 - `applyChanges(changesPath, { readFile })` applies a change document. It returns the same result shape as `evaluate`.
 - `validate(doc)` validates a resolved document. It returns `{ items }`, a list of `{ severity, code, message }`.
-- `build(doc, { source, ruleset })` validates a resolved document and derives its build output. It returns `{ ok: true, result }`, or `{ ok: false, items }` with the validation errors. `source` is the file name written into the output. `ruleset` replaces the bundled ruleset.
+- `build(doc, { source, ruleset })` validates a resolved document and derives its build output. It returns `{ ok: true, result }`, or `{ ok: false, items }` with the validation errors. `source` is the file name written into the output. `ruleset` replaces the bundled ruleset. A `ruleset` that is malformed makes `build` throw a `RulesetError`; no rule code covers the caller's configuration, and the bundled ruleset is valid.
+- `EvalError` is the class of `error` in the results above, and `RulesetError` the class `build` throws.
+
+`evaluate` and `applyChanges` never throw for any input document, and `validate` and `build` never throw for any document; every failure has a rule code.
 
 The core never reads files by itself.
 `evaluate` and `applyChanges` read the entry, the external libraries, and the base document through `readFile(path)`.
 It returns the file's bytes as a `Uint8Array`, or `undefined` when the file does not exist.
+A file that cannot be read, because it is missing, because `readFile` throws, or because `readFile` returns something other than bytes, is an error with a rule code: `EVL-09` for the entry and for a library, `CHG-01` for a change document, and `CHG-02` for its base.
 The core resolves relative paths with `/`.
 
 The core in `src/core/` uses no Node.js API, so it also runs in a browser.
@@ -146,6 +150,32 @@ Run it from the repository root:
 ```sh
 npx tsx example.ts
 ```
+
+## Limits of this implementation
+
+SPEC 2.2 has an evaluator reject a document by naming a rule code.
+SPEC sets one limit itself, the elements of a document; this implementation adds the others, so that no input fails without a code before JavaScript runs out of stack, memory, or `BigInt` size.
+They are limits of this implementation, not of SPEC, and each message that reports one says so.
+`src/core/expr/limits.ts` holds them, and `test/readme.test.ts` checks this table against it.
+
+| Limit | Value | Code |
+| --- | --- | --- |
+| Elements one document expands to (`elements`, SPEC 5.6) | 100,000 | `EVL-06` |
+| Operators, calls, and parentheses nested in one expression (`expressionDepth`) | 256 | `EVL-01` |
+| Bits of the numerator or the denominator of a result of `+`, `-`, `*`, `/`, `//`, or `%` (`numberBits`) | 65,536 | `EVL-03` |
+| Width of a template format such as `{n:02}` (`templateWidth`) | 1,000 | `EVL-07` |
+| Characters one template gives (`templateLength`) | 1,000,000 | `EVL-07` |
+| Includes nested inside one another (`includeDepth`) | 64 | `EVL-12` |
+| Tables and lists nested in one YAML file (`yamlDepth`) | 256 | `EVL-12` |
+| Keys in the `path` of a `set` change (`changePathKeys`) | 64 | `CHG-01` |
+| Absolute value of a number outside `ext` in a document that is validated or built (`numberMagnitude`) | 9,007,199,254,740,992 | `SCH-01` |
+| Points that approximate one arc edge (`arcPoints`) | 1,000 | none |
+
+- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
+- The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
+- The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It does not apply to `evaluate` without rules.
+- An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
+- Each document read and each `--param` value is checked for its YAML depth.
 
 ## Checking conformance
 
@@ -235,6 +265,6 @@ Each such fixture carries a `float_check` record, and the comparison accepts the
 
 ## Version
 
-The version is 0.1.0.
+The version is 0.1.1.
 `package.json` sets `"private": true`, and the package is not published to npm.
 Use it from a clone of this repository.

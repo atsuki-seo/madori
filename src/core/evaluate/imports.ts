@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { EvalError } from "../expr/value.ts";
-import { parseSource, type ReadFile, type Source, type SourceMap, sourceKey } from "./load.ts";
+import { parseSource, type ReadFile, readSource, type Source, type SourceMap, sourceKey } from "./load.ts";
 
 export interface Library {
   readonly alias: string;
@@ -39,8 +39,7 @@ export function loadImports(imports: Source | undefined, entryPath: string, read
     const path = imp instanceof Map ? imp.get("path") : undefined;
     if (typeof path !== "string") throw new EvalError("EVL-09", at, "an import is {path, sha256}");
     const file = path.startsWith("/") ? path : dirname(entryPath) + path;
-    const bytes = readFile(normalize(file));
-    if (bytes === undefined) throw new EvalError("EVL-09", at, `library ${path} does not exist`);
+    const bytes = readSource(readFile, normalize(file), "EVL-09", at, "library");
     const hash = sha256Hex(bytes);
     if (hash !== (imp as SourceMap).get("sha256")) {
       throw new EvalError("EVL-09", at, `the SHA-256 of library ${path} does not match (actual: ${hash})`);

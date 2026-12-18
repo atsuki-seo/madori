@@ -41,7 +41,7 @@
 ### D3. Rule ids that would clash [Decided]
 
 - **Decision:** evaluation rejects the rule ids that let two rule sets create the same unit type id (an id containing `__`, the same id on two rules); the code comes from the spec's table. (2026-12-18, decided by the maintainer in the campaign.)
-- The code is **EVL-12**: SPEC 3.2 (`SPEC.md:113`) says ids containing `__` are the ones the evaluator creates in 5.11 and writing such an id is EVL-12, and the existing check of a written type id equal to a created one already uses EVL-12 (`rules.ts:78`). The repeated id gets EVL-12 too, at the second rule's path: the spec is silent on repeated rule ids (decided on the recommendation).
+- The code is **EVL-12**: SPEC 3.2 (`SPEC.md:113`) says the evaluator creates ids containing `__` in 5.11 and that writing an id equal to a created one is EVL-12 (it does not forbid `__` in a rule id, so S4 and S5 are this implementation's tightening, with D3's reason: provenance's `rules_applied` is a table by rule id, so ids must be distinct), and the existing check of a written type id equal to a created one already uses EVL-12 (`rules.ts:78`). The repeated id gets EVL-12 too, at the second rule's path: the spec is silent on repeated rule ids (decided on the recommendation).
 
 ### D4. Which keys are templates [Decided]
 
@@ -61,15 +61,18 @@
 
 ### 4.1 Keys
 
-- **S1** A rule that adds, under any field outside `KEY_TEMPLATE_FIELDS` (for example a level's `ext`), a key containing `{unit.floor}` is accepted, and the key appears in the result as written.
+- **S1** A rule that adds, under a field outside `KEY_TEMPLATE_FIELDS` and outside `ext` (for example an equipment's `mount`), a key containing `{unit.floor}` passes the rules check; the key appears in the result as written, and validation then reports SCH-01 for the undefined field. (A level's `ext` cannot be added by a rule, and `ext` is skipped by the check already, so neither reproduces the defect.)
+- **S10** The rules check passes the enclosing key down through lists, repeat bodies, and `cases`' `then`/`else` as the walk does (`walk.ts:143,145`): `"=unit.floor"` in the `then` of a text field's `cases` is accepted as text, and a key `p{unit.floor}` in the `then` of a `nodes` `cases` is rejected with EVL-13.
 - **S2** A rule that adds a `nodes` (or `heights`) key containing `{unit.floor}` is still rejected with EVL-13, because the walk expands that key.
 - **S3** A rule that adds a `nodes` key containing only `{param}` templates evaluates, with the key expanded.
 
 ### 4.2 Rule ids
 
-- **S4** A rule id containing `__` is rejected with EVL-12 at that rule's `id`, before any rule applies.
-- **S5** A rule id equal to an earlier rule's id is rejected with EVL-12 at the later rule's `id`.
-- **S6** For a valid rule list, distinct sets of matching rules always produce distinct created type ids (checked over all subsets of a small rule list).
+- **S4** A rule id containing `__` is rejected with EVL-12 at that rule (`["rules", i]`, as the id-format error), before any rule applies; the message says it is a limit of this implementation, which the spec does not state.
+- **S5** A rule id equal to an earlier rule's id is rejected with EVL-12 at the later rule, with the same note.
+- **S9** Created unit types are keyed by the original type and the set of matching rules; when two different keys produce the same id (an original type id that contains `__`, such as `type_1k__b` hit by `c` next to `type_1k` hit by `b` and `c`), evaluation fails with EVL-12 at `["rules"]`, in one building or across buildings.
+- **S11** A created id equal to any id in the document scope (units, buildings, building floors, the site, parking, roof faces), not only unit types, is rejected with EVL-12 (SPEC 3.2, `SPEC.md:113`).
+- **S6** For a valid rule list, distinct (original type, set of matching rules) pairs never share a created type: over all subsets of a small rule list and original types with and without `__`, each pair either gets its own type or evaluation stops with EVL-12.
 - **S7** The divergence entry `evaluate/case-rules-rule_type_id_clash_other_building` and its test still pass; no fixture changes.
 
 ### 4.3 Version
@@ -112,12 +115,15 @@ Expected codes and paths are written by hand from SPEC.
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | normal | `evaluate.rules.test.ts` a key template under a level's `ext` | expand every key | P1-1 |
+| S1 | normal | `evaluate.rules.test.ts` a key template under an equipment's `mount` | expand every key | P1-1 |
 | S2 | boundary | `evaluate.rules.test.ts` a `nodes` key with `{unit.floor}` | expand no key | P1-1 |
 | S3 | normal | `evaluate.rules.test.ts` a `nodes` key with `{param}` | expand no key | P1-1 |
 | S4 | normal | `evaluate.rules.test.ts` rule id `a__b` | allow `__` | P1-1 |
 | S5 | normal | `evaluate.rules.test.ts` two rules `r` | check only `__` | P1-1 |
-| S6 | data | `evaluate.rules.test.ts` every subset of rules `a`, `b`, `c`, `ab` hits one unit each; the created ids are distinct | join without the checks | P1-1 |
+| S6 | data | `evaluate.rules.test.ts` every subset of rules `a`, `b`, `c`, `ab`, with original types `type_1k` and `type_1k__b` | join with `_` or with nothing | P1-1 |
+| S9 | normal | `evaluate.rules.test.ts` the `type_1k__b` case in one building and across two | key created types by the joined id only | P1-1 |
+| S10 | boundary | `evaluate.rules.test.ts` `cases` under a text field and under `nodes` | replace the key with `then`/`else` | P1-1 |
+| S11 | boundary | `evaluate.rules.test.ts` a unit id and a building id equal to the created id | collect written ids from unit types only | P1-1 |
 | S7 | side effects | `G-MD-CONFORMANCE`, `test/divergences.test.ts` | — (no fixture is meant to change) | P1-1 |
 | S8 | document | `test/readme.test.ts` | bump only `package.json` | P1-1 |
 
@@ -129,7 +135,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/rules-fixes.md | grep -oE '\*\*S[0-9]
 sed -n '/^## 8\./,/^## 9\./p' plans/rules-fixes.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the shared type when an original type id contains `__` (S9), ids of other kinds in the scope (S11), the key passed through `cases` (S10), the reproduction of S1, the breakage of S6, the path of S4 and S5, and the reading of SPEC 3.2 (S4 and S5 are this implementation's tightening, R2) were taken. Not taken: differences only in which code an invalid document gets (`repeat` ranges with `{unit.floor}`, an include argument inside equipment) — the documents are rejected either way, and candidate C12 merges the two extractors.
 
 ---
 
@@ -171,4 +177,5 @@ None. Every claim is decided by a command.
 
 ## 10. Risks
 
+- **R2. A difference from the reference that no fixture records**: the reference accepts a rule id `x__y` that clashes with nothing; this implementation rejects it (S4). There is no fixture for it, so `conformance/divergences.yaml` cannot list it; this risk entry records it.
 - **R1. A document in use has a rule id with `__`**: it is now rejected. The spec reserves `__` for the evaluator's ids (3.2), so such a document already relied on an id the spec gives to the evaluator.

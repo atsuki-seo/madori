@@ -135,6 +135,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/rules-fixes.md | grep -oE '\*\*S[0-9]
 sed -n '/^## 8\./,/^## 9\./p' plans/rules-fixes.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
+Findings of the coverage audit in P1-2 (8): tests added for a roof face id (S11), the `when` of a text field's `cases` (S10), both unit orders (S9), the message of S4 and S5, and `package-lock.json`'s version (S8); each was broken once and failed. Not taken: a unit that uses another building's unit type makes `build` throw a TypeError (`src/core/build/unit.ts:127`) — outside this plan, recorded for the next review; the kind of the clashing element in the EVL-12 message.
+
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the shared type when an original type id contains `__` (S9), ids of other kinds in the scope (S11), the key passed through `cases` (S10), the reproduction of S1, the breakage of S6, the path of S4 and S5, and the reading of SPEC 3.2 (S4 and S5 are this implementation's tightening, R2) were taken. Not taken: differences only in which code an invalid document gets (`repeat` ranges with `{unit.floor}`, an include argument inside equipment) — the documents are rejected either way, and candidate C12 merges the two extractors.
 
 ---
@@ -175,6 +177,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — pull request #4, run `50408614446` on `860036f` (success, both jobs)
 - Changed outputs: none
+- End: every goal passes on `main` after the merge: 16 gates; 25 divergences; version 0.1.2
 
 ---
 

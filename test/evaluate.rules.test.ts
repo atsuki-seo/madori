@@ -368,6 +368,11 @@ describe("keys in added content (rules-fixes S1-S3, S10)", () => {
     expect(name).toBe("=unit.floor");
   });
 
+  it("reads the when of a cases under a text field as an expression, so unit.… there is EVL-13 (S10)", () => {
+    const rules = light("f", "=unit.corner", ", name: {cases: [{when: '=unit.floor == 2', then: a}, {else: b}]}");
+    expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
   it.each(["nodes", "heights"])("expands a %s key that reads parameters (S3)", (field) => {
     expect(lastAdded(light("f", "=unit.corner", `, spec: {${field}: {'n{top}': 1}}`)).spec).toEqual({ [field]: { n10: 1n } });
   });
@@ -399,6 +404,14 @@ describe("rule ids that would clash (rules-fixes S4-S6)", () => {
   it("rejects a rule id containing __ (EVL-12, S4)", () => {
     const rules = [light("a__b", "=unit.mirror"), light("a", "=not unit.mirror"), light("b", "=not unit.mirror")].join("\n");
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path: ["rules", 0] });
+  });
+
+  it.each([
+    ["__", [light("a__b", "=unit.mirror")]],
+    ["a repeated id", [light("r", "=unit.mirror"), light("r", "=unit.mirror").replace("l_r", "l_r2")]],
+  ])("says that the restriction on %s is this implementation's, not SPEC's (S4, S5)", (_name, rules) => {
+    const r = run(MANSION, mansion(rules.join("\n")));
+    expect(r.ok ? "" : r.error.message).toContain("SPEC does not set");
   });
 
   it("rejects it before any rule applies (EVL-12, S4)", () => {
@@ -474,6 +487,14 @@ describe("created type ids (rules-fixes S9, S11)", () => {
     expect(result(run(APARTMENT, apartment(typeB, typeBRules)))).toEqual(clash);
   });
 
+  it("rejects them whichever unit comes first (EVL-12, S9)", () => {
+    const swapped = (d: Yaml) => {
+      typeB(d);
+      d.buildings[0].units.reverse();
+    };
+    expect(result(run(APARTMENT, apartment(swapped, typeBRules)))).toEqual(clash);
+  });
+
   it("rejects them across buildings, the document scope (EVL-12, S9)", () => {
     // bldg_b is a copy of bldg whose units u301-u303 use type_1k__b, without external_ids (a registry id
     // is on one element only, EXT-01); c hits u201 and u301, b only u201.
@@ -528,5 +549,13 @@ describe("created type ids (rules-fixes S9, S11)", () => {
     const rules = `  - {id: r, when: '=true', add: [{level: f1, equipment: []}]}`;
     expect(result(run(HOUSE, house(rules).replace(from, to)))).toEqual(clash);
     expect(result(run(HOUSE, house(rules)))).toEqual(["type_a__r"]);
+  });
+
+  it("rejects a created id equal to a roof face id, an id of the document scope (EVL-12, S11)", () => {
+    const cottage = "spec/examples/cottage.yaml";
+    const rules = `\nrules:\n  - {id: r, when: '=true', add: [{level: f1, equipment: []}]}\n`;
+    const text = readFileSync(cottage, "utf8") + rules;
+    expect(result(run(cottage, text))).toEqual(["cottage_type__r"]);
+    expect(result(run(cottage, text.replace("{id: roof_1,", "{id: cottage_type__r,")))).toEqual(clash);
   });
 });

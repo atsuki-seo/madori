@@ -193,6 +193,10 @@ gate_codes() {
   npx tsx scripts/check-codes.ts
 }
 
+gate_exports() {
+  npx tsx scripts/check-exports.ts
+}
+
 gate_examples() {
   npx tsx scripts/compare-examples.ts
 }
@@ -212,6 +216,7 @@ GATES=(
   "G-MD-GATES-SELFTEST gate_gates_selftest"
   "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-CODES gate_codes"
+  "G-MD-EXPORTS gate_exports"
   "G-MD-EXAMPLES gate_examples"
   "G-MD-DETERMINISM gate_determinism"
   "G-MD-PYYAML gate_pyyaml"

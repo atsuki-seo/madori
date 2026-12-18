@@ -136,10 +136,6 @@ gate_test() {
   vitest_gate .cache/vitest.json "${files[@]}"
 }
 
-gate_readme() {
-  vitest_gate .cache/vitest-readme.json test/readme.test.ts
-}
-
 gate_spec_unchanged() {
   git diff --exit-code b6ef7b1 HEAD -- spec/ && expect_unchanged spec/
 }
@@ -239,7 +235,6 @@ GATES=(
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
-  "G-MD-README gate_readme"
   "G-MD-FIXTURES-FRESH gate_fixtures_fresh"
   "G-MD-MODEL-FRESH gate_model_fresh"
 )

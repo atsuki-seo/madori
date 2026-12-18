@@ -6,7 +6,7 @@ import changesAdapter from "../scripts/adapters/changes.ts";
 import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { applyChangeList } from "../src/core/changes/apply.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
-import { applyChanges, type Data, type DataMap, type EvalResult } from "../src/core/index.ts";
+import { applyChanges, type Data, type DataMap, type EvalResult, validate } from "../src/core/index.ts";
 import { schemaIssues } from "../src/core/validate/schema.ts";
 
 const encoder = new TextEncoder();
@@ -224,9 +224,52 @@ describe("the base (CHG-02)", () => {
   });
 });
 
+describe("the base document", () => {
+  const changeDoc = (base: string) => `madori_changes: "1.0"\n${base}changes: []\n`;
+
+  it("rejects a change document without base, or with a base that is not a table (CHG-02)", () => {
+    for (const base of ["", "base: apartment.yaml\n", `base: {path: apartment.yaml}\n`]) {
+      const files = { "case.changes.yaml": changeDoc(base), "apartment.yaml": BASE };
+      expect(fail("", { files })).toEqual({ code: "CHG-02", path: ["base"] });
+    }
+  });
+
+  it("rejects a base file that is not a mapping (CHG-04)", () => {
+    const list = "- id: a\n- id: b\n";
+    const files = { "case.changes.yaml": changeDoc(`base: {path: list.yaml, sha256: "${sha256(list)}"}\n`), "list.yaml": list };
+    expect(fail("", { files })).toEqual({ code: "CHG-04", path: ["base"] });
+  });
+});
+
 describe("the result validates (CHG-04)", () => {
   it("rejects a result that breaks the schema", () => {
     expect(fail("  - {op: set, target: type_1k/room, path: kind, value: 5}")).toEqual({ code: "CHG-04", path: [] });
+  });
+
+  // house.yaml has EDG-02 warnings and no errors.
+  const HOUSE = readFileSync("spec/examples/house.yaml", "utf8");
+  const onHouse = (changes: string): EvalResult => {
+    const doc = `madori_changes: "1.0"\nbase: {path: house.yaml, sha256: "${sha256(HOUSE)}"}\nchanges:\n${changes}`;
+    const files: Record<string, string> = { "case.changes.yaml": doc, "house.yaml": HOUSE };
+    return applyChanges("case.changes.yaml", {
+      readFile: (p) => (Object.hasOwn(files, p) ? encoder.encode(files[p]!) : undefined),
+    });
+  };
+
+  it("applies changes to a base whose result has warnings but no errors", () => {
+    const items = validate(sourceToData(parseSource(encoder.encode(HOUSE), []), []) as DataMap).items;
+    expect(items.filter((i) => i.severity === "error")).toEqual([]);
+    expect(items.map((i) => i.code)).toContain("EDG-02");
+
+    const r = onHouse("  - {op: set, target: site, path: registered_area_m2, value: 90}");
+    expect(r.ok ? get(r.doc, "site", "registered_area_m2") : r.error.code).toBe(90n);
+  });
+
+  it("removes an element held by a mapping key, together with its key", () => {
+    const r = onHouse("  - {op: remove, target: site}");
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    expect(Object.hasOwn(r.doc, "site")).toBe(false);
+    expect(Object.keys(r.doc)).toContain("buildings");
   });
 });
 

@@ -97,6 +97,19 @@ const PARAMETRIZED = MINIMAL.replace('madori: "1.0"\n', 'madori: "1.0"\nparams:\
     '    units:\n      - repeat: {n: "1..per_floor"}\n        id: u10{n}\n        room_number: "10{n}"\n        type: type_1k\n        mirror: =n % 2 == 0\n        floor: 1\n        north_deg: 0\n',
   );
 
+describe("madori evaluate with an input inside build/", () => {
+  it("writes to build/ under the input's directory, like the reference evaluator (not beside it, as build does)", () => {
+    put("ex/build/minimal_1k.src.yaml", MINIMAL);
+    expect(madori("evaluate", "ex/build/minimal_1k.src.yaml").status).toBe(0);
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(`ex/build/${name}`, text);
+    expect(madori("evaluate", "--changes", "ex/build/apartment_reform.changes.yaml").status).toBe(0);
+    expect(files().filter((p) => p.endsWith(".resolved.yaml")).sort()).toEqual(
+      ["ex/build/build/apartment_reform.resolved.yaml", "ex/build/build/minimal_1k.resolved.yaml"].map((p) => join(p)),
+    );
+  });
+});
+
 describe("madori evaluate --param (S98)", () => {
   type Fixtures = { id: string; spec: { fuel: unknown } }[];
   type Doc = {
@@ -159,6 +172,22 @@ describe("failed commands write no output (S78, S82)", () => {
     }
   });
 
+  it("a change document whose result does not validate (CHG-04) writes nothing, even with an output path", () => {
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(name, text);
+    put(
+      "apartment_reform.changes.yaml",
+      `${inputFiles(f)["apartment_reform.changes.yaml"]}  - {op: set, target: type_1k/room, path: kind, value: 5}\n`,
+    );
+    const before = files().sort();
+    for (const out of [[], ["out.yaml"], ["build/apartment_reform.resolved.yaml"]]) {
+      const r = madori("evaluate", "--changes", "apartment_reform.changes.yaml", ...out);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("CHG-04");
+      expect(files().sort()).toEqual(before);
+    }
+  });
+
   it("a missing input exits 1", () => {
     for (const args of [["evaluate", "none.yaml"], ["evaluate", "--changes", "none.yaml"], ["build", "none.yaml"]]) {
       const r = madori(...args);
@@ -189,6 +218,14 @@ describe("madori validate (S53)", () => {
     expect(r.stdout).toMatch(/^ {2}error [A-Z0-9]+-\d+ /m);
     expect(r.stdout).toContain("good.yaml: 0 errors");
     expect(files().sort()).toEqual(["bad.yaml", "good.yaml"]);
+  });
+
+  it("validates the remaining documents after one that cannot be read", () => {
+    put("good.yaml", MINIMAL);
+    const r = madori("validate", "none.yaml", "good.yaml");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("none.yaml: cannot read");
+    expect(r.stdout).toContain("good.yaml: 0 errors, 0 warnings, 0 info");
   });
 
   it("exits 1 on a file that cannot be read", () => {
@@ -251,6 +288,38 @@ describe("usage", () => {
       const r = madori(...args);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("usage:");
+    }
+  });
+
+  it("exits 1 with the usage on an extra argument, and writes nothing", () => {
+    put("minimal_1k.yaml", MINIMAL);
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(name, text);
+    const before = files().sort();
+    for (const args of [
+      ["evaluate", "minimal_1k.yaml", "o.yaml", "extra.yaml"],
+      ["evaluate", "--changes", "apartment_reform.changes.yaml", "o.yaml", "extra.yaml"],
+      ["build", "minimal_1k.yaml", "o.yaml", "extra.yaml"],
+    ]) {
+      const r = madori(...args);
+      expect(r.status, args.join(" ")).toBe(1);
+      expect(r.stderr).toContain("usage:");
+      expect(files().sort()).toEqual(before);
+    }
+  });
+
+  it("exits 1 with the usage on --changes with --param, and writes nothing", () => {
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(name, text);
+    const before = files().sort();
+    for (const args of [
+      ["evaluate", "--changes", "apartment_reform.changes.yaml", "--param", "x=1"],
+      ["evaluate", "--param", "x=1", "--changes", "apartment_reform.changes.yaml", "o.yaml"],
+    ]) {
+      const r = madori(...args);
+      expect(r.status, args.join(" ")).toBe(1);
+      expect(r.stderr).toContain("usage:");
+      expect(files().sort()).toEqual(before);
     }
   });
 });

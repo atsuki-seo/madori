@@ -164,7 +164,7 @@ npm run conformance -- --json --require
 The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
 With `--require`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
 
-Run the unit tests, or every goal of the plan in `plans/ts-conformant-impl.md`:
+Run the unit tests, or every goal in `scripts/gates.sh`:
 
 ```sh
 npm test
@@ -174,6 +174,7 @@ npm run gates
 `npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
 It needs the Python virtual environment described below at `.venv/`.
 To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
+To run every goal but some, name them after `--except`, for example `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`; the goals run in the usual order, and `--except` must come first.
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.
 It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETERMINISM`, `G-MD-PYYAML`, and `G-MD-EXPORTS`; of `scripts/test-conformance-runner.sh`, it checks only that a failed set-up fails it.
 `G-MD-EXPORTS` runs `scripts/check-exports.ts`, which fails on an export of `src/` that no file in `src/`, `scripts/`, or `test/` imports, other than the public API in `src/core/index.ts`, and on an exported value that only tests import and its own file does not use; `test/check-exports.test.ts` tests it.
@@ -185,6 +186,11 @@ To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python
 The pre-commit hook, and the pre-merge-commit hook for merges, run `G-MD-SPEC-UNCHANGED`, `G-MD-EXACT`, `G-MD-LAYER`, `G-MD-ENGLISH`, `G-MD-MODEL-FRESH`, and `G-MD-TYPES` on the staged files, not on the working tree.
 They need `node_modules/` and the `.venv/` described below, and they run npm offline.
 The commit-msg hook runs `scripts/check-commit-msg.sh`: a commit message must contain no Han, Hiragana, or Katakana, except in comment lines and below the scissors line of `git commit -v`.
+
+### CI
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests, in two jobs that run in parallel: `fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`, the slowest goal, and `gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`.
+It pins Node 24.22.3 and Python 3.14.10, the versions the fixtures were generated and tested with; `test/ci.test.ts` fails when the local tools differ.
 
 ### Regenerate the fixtures
 

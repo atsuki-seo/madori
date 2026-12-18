@@ -2,11 +2,48 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.22.3"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14.10"
+          cache: pip
+          cache-dependency-path: conformance/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r conformance/requirements.txt
+
+      - name: Show the tool versions
+        run: |
+          .venv/bin/python3 --version
+          node --version
+
+      - run: bash scripts/gates.sh G-MD-FIXTURES-FRESH
+
   gates:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       # G-MD-SPEC-UNCHANGED diffs against the import commit b6ef7b1, which a shallow clone lacks.
       - uses: actions/checkout@v5
@@ -15,20 +52,20 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: "24.22.3"
           cache: npm
 
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.14"
+          python-version: "3.14.10"
+          cache: pip
+          cache-dependency-path: conformance/requirements.txt
 
       - name: Install Python dependencies
         run: |
           python -m venv .venv
-          if [ -f conformance/requirements.txt ]; then
-            .venv/bin/pip install -r conformance/requirements.txt
-          fi
+          .venv/bin/pip install -r conformance/requirements.txt
 
       - run: npm ci
 
-      - run: bash scripts/gates.sh
+      - run: bash scripts/gates.sh --except G-MD-FIXTURES-FRESH

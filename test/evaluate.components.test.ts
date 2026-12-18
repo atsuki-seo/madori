@@ -14,7 +14,6 @@ import {
   type Value,
   type ValueObject,
 } from "../scripts/lib/fixtures.ts";
-import { NotImplementedError } from "../src/core/evaluate/seam.ts";
 import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
@@ -361,17 +360,9 @@ const componentFixtures = fixtureFiles("evaluate").filter((file) => {
   return ["components", "imports", "include"].some((f) => uses(text, f));
 });
 
-// Documents that also use rules get through components and stop at the rules stub until rules exist.
 describe("evaluate fixtures with components or libraries (S30-S35, S84, S88-S90)", () => {
   it("exist", () => expect(componentFixtures.length).toBeGreaterThanOrEqual(40));
-  it.each(componentFixtures)("%s", (file) => {
-    try {
-      check("evaluate", file, evaluateAdapter);
-    } catch (err) {
-      if (!(err instanceof NotImplementedError)) throw err;
-      expect(err.feature).toBe("rules");
-    }
-  });
+  it.each(componentFixtures)("%s", (file) => check("evaluate", file, evaluateAdapter));
 });
 
 describe("the at: [0] divergence (S88, plan section 8)", () => {

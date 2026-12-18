@@ -1,0 +1,256 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { compareExpect, decode, type Fixture, parseFixture, type ValueObject } from "../scripts/lib/fixtures.ts";
+import { dumpYaml } from "../src/cli/yaml.ts";
+import { Rational } from "../src/core/num/rational.ts";
+
+const CLI = resolve("src/cli/madori.mjs");
+
+function fixture(id: string): Fixture {
+  return parseFixture(id, readFileSync(`conformance/fixtures/${id}`, "utf8"));
+}
+
+// The files a fixture's evaluator or change-document input reads, by name.
+function inputFiles(f: Fixture): Record<string, string> {
+  return (f.input as ValueObject).files as Record<string, string>;
+}
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "madori-cli-"));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function put(path: string, text: string): void {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+}
+
+function madori(...args: string[]) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8" });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+const read = (path: string) => readFileSync(join(dir, path), "utf8");
+// Output YAML as the comparison reads it (YAML 1.2; integers stay exact).
+const readValue = (path: string) => decode(parse(read(path), { version: "1.2", intAsBigInt: true }));
+const readPlain = (path: string) => parse(read(path), { version: "1.2", intAsBigInt: true }) as ValueObject;
+
+// Every file under the temp directory, so a test can say nothing else was written.
+function files(sub = ""): string[] {
+  return readdirSync(join(dir, sub), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(sub, e.name)) : [join(sub, e.name)],
+  );
+}
+
+function expectMatches(f: Fixture, path: string): void {
+  expect(compareExpect(f, { ok: readValue(path) })).toMatchObject({ match: true });
+}
+
+const MINIMAL = inputFiles(fixture("evaluate/example-minimal_1k.json"))["minimal_1k.yaml"]!;
+
+describe("madori evaluate (S72)", () => {
+  it("writes build/<name>.resolved.yaml next to the source, dropping .src", () => {
+    put("ex/minimal_1k.src.yaml", MINIMAL);
+    const r = madori("evaluate", "ex/minimal_1k.src.yaml");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(join("ex", "build", "minimal_1k.resolved.yaml"));
+    expect(files().sort()).toEqual([join("ex", "build", "minimal_1k.resolved.yaml"), join("ex", "minimal_1k.src.yaml")]);
+    expectMatches(fixture("evaluate/example-minimal_1k.json"), "ex/build/minimal_1k.resolved.yaml");
+  });
+
+  it("writes to the given output path", () => {
+    put("minimal_1k.yaml", MINIMAL);
+    expect(madori("evaluate", "minimal_1k.yaml", "out/doc.yaml").status).toBe(0);
+    expect(files().sort()).toEqual([join("minimal_1k.yaml"), join("out", "doc.yaml")]);
+    expectMatches(fixture("evaluate/example-minimal_1k.json"), "out/doc.yaml");
+  });
+
+  it("applies a change document to build/<name>.resolved.yaml, dropping .changes", () => {
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(`ex/${name}`, text);
+    const r = madori("evaluate", "--changes", "ex/apartment_reform.changes.yaml");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(dir, "ex/build/apartment_reform.resolved.yaml"))).toBe(true);
+    expectMatches(f, "ex/build/apartment_reform.resolved.yaml");
+  });
+
+  it("writes a change document's result to the given output path", () => {
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(name, text);
+    expect(madori("evaluate", "--changes", "apartment_reform.changes.yaml", "reform.yaml").status).toBe(0);
+    expectMatches(f, "reform.yaml");
+  });
+});
+
+// minimal_1k with a unit count and a cooktop fuel as parameters.
+const PARAMETRIZED = MINIMAL.replace('madori: "1.0"\n', 'madori: "1.0"\nparams:\n  per_floor: 2\n  kitchen: {choices: [ih, gas], value: ih}\n')
+  .replace("spec: {fuel: ih, burners: 1}", "spec: {fuel: =kitchen, burners: 1}")
+  .replace(
+    /    units:\n[\s\S]*$/,
+    '    units:\n      - repeat: {n: "1..per_floor"}\n        id: u10{n}\n        room_number: "10{n}"\n        type: type_1k\n        mirror: =n % 2 == 0\n        floor: 1\n        north_deg: 0\n',
+  );
+
+describe("madori evaluate --param (S98)", () => {
+  type Fixtures = { id: string; spec: { fuel: unknown } }[];
+  type Doc = {
+    buildings: { units: unknown[]; unit_types: { levels: { fixtures: Fixtures }[] }[] }[];
+    provenance: { params: Record<string, unknown> };
+  };
+  const units = (d: Doc) => d.buildings[0]!.units.length;
+  const fuel = (d: Doc) => d.buildings[0]!.unit_types[0]!.levels[0]!.fixtures.find((x) => x.id === "hob")!.spec.fuel;
+
+  it("reads a value as YAML, so a number stays a number", () => {
+    put("p.src.yaml", PARAMETRIZED);
+    expect(madori("evaluate", "p.src.yaml").status).toBe(0);
+    const before = readPlain("build/p.resolved.yaml") as unknown as Doc;
+    expect(units(before)).toBe(2);
+
+    const r = madori("evaluate", "p.src.yaml", "--param", "per_floor=8", "--param", "kitchen=gas");
+    expect(r.status).toBe(0);
+    const after = readPlain("build/p.resolved.yaml") as unknown as Doc;
+    expect(units(after)).toBe(8);
+    expect(after.provenance.params.per_floor).toBe(8n);
+    expect(after.provenance.params.kitchen).toBe("gas");
+    expect(fuel(after)).toBe("gas");
+  });
+
+  it("accepts --param before the source and the output path", () => {
+    put("p.src.yaml", PARAMETRIZED);
+    expect(madori("evaluate", "--param", "per_floor=3", "p.src.yaml", "o.yaml").status).toBe(0);
+    expect(units(readPlain("o.yaml") as unknown as Doc)).toBe(3);
+  });
+});
+
+describe("failed commands write no output (S78, S82)", () => {
+  it("an evaluation error exits 1 with the rule code (S23)", () => {
+    put("p.src.yaml", PARAMETRIZED);
+    const r = madori("evaluate", "p.src.yaml", "--param", "nosuch=1");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("EVL-02");
+    expect(files()).toEqual(["p.src.yaml"]);
+    expect(madori("evaluate", "p.src.yaml", "out.yaml", "--param", "nosuch=1").status).toBe(1);
+    expect(files()).toEqual(["p.src.yaml"]);
+  });
+
+  it("a change document error exits 1 with the rule code", () => {
+    const f = fixture("changes/example-apartment_reform.changes.json");
+    for (const [name, text] of Object.entries(inputFiles(f))) put(name, text);
+    put("apartment.yaml", `${inputFiles(f)["apartment.yaml"]}\n# edited\n`);
+    const r = madori("evaluate", "--changes", "apartment_reform.changes.yaml");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("CHG-02");
+    expect(existsSync(join(dir, "build"))).toBe(false);
+  });
+
+  it("building a non-conformant document exits 1 with its errors", () => {
+    put("bad.yaml", MINIMAL.replace("ref: u101", "ref: u999"));
+    for (const out of [[], ["out.yaml"]]) {
+      const r = madori("build", "bad.yaml", ...out);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/error [A-Z0-9]+-\d+/);
+      expect(files()).toEqual(["bad.yaml"]);
+    }
+  });
+
+  it("a missing input exits 1", () => {
+    for (const args of [["evaluate", "none.yaml"], ["evaluate", "--changes", "none.yaml"], ["build", "none.yaml"]]) {
+      const r = madori(...args);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("none.yaml");
+    }
+    expect(files()).toEqual([]);
+  });
+});
+
+describe("madori validate (S53)", () => {
+  it("prints the issues and exits 0 when no document has an error", () => {
+    put("1r.yaml", inputFiles(fixture("evaluate/example-1r.json"))["1r.yaml"]!);
+    put("minimal_1k.yaml", MINIMAL);
+    const r = madori("validate", "1r.yaml", "minimal_1k.yaml");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("1r.yaml: 0 errors, 10 warnings, 0 info");
+    expect(r.stdout).toContain("warning EDG-02");
+    expect(r.stdout).toContain("minimal_1k.yaml: 0 errors, 0 warnings, 0 info");
+  });
+
+  it("exits 1 when any document has an error, and still reports every document", () => {
+    put("bad.yaml", MINIMAL.replace("ref: u101", "ref: u999"));
+    put("good.yaml", MINIMAL);
+    const r = madori("validate", "bad.yaml", "good.yaml");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/^bad\.yaml: [1-9]\d* errors/m);
+    expect(r.stdout).toMatch(/^ {2}error [A-Z0-9]+-\d+ /m);
+    expect(r.stdout).toContain("good.yaml: 0 errors");
+    expect(files().sort()).toEqual(["bad.yaml", "good.yaml"]);
+  });
+
+  it("exits 1 on a file that cannot be read", () => {
+    put("good.yaml", MINIMAL);
+    const r = madori("validate", "good.yaml", "none.yaml");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("none.yaml: cannot read");
+  });
+});
+
+describe("madori build (S72)", () => {
+  it("writes build/<name>.build.yaml next to the source", () => {
+    put("ex/minimal_1k.yaml", MINIMAL);
+    const r = madori("build", "ex/minimal_1k.yaml");
+    expect(r.status).toBe(0);
+    expect(files().sort()).toEqual([join("ex", "build", "minimal_1k.build.yaml"), join("ex", "minimal_1k.yaml")]);
+    expectMatches(fixture("build/example-minimal_1k.json"), "ex/build/minimal_1k.build.yaml");
+  });
+
+  it("writes beside an input that is already in build/, dropping .resolved", () => {
+    put("ex/minimal_1k.src.yaml", MINIMAL);
+    expect(madori("evaluate", "ex/minimal_1k.src.yaml").status).toBe(0);
+    expect(madori("build", "ex/build/minimal_1k.resolved.yaml").status).toBe(0);
+    expect(files().sort()).toEqual(
+      ["ex/build/minimal_1k.build.yaml", "ex/build/minimal_1k.resolved.yaml", "ex/minimal_1k.src.yaml"].map((p) => join(p)),
+    );
+    const out = readPlain("ex/build/minimal_1k.build.yaml") as { build: { source: string } };
+    expect(out.build.source).toBe("minimal_1k.resolved.yaml");
+  });
+
+  it("writes to the given output path", () => {
+    put("minimal_1k.yaml", MINIMAL);
+    expect(madori("build", "minimal_1k.yaml", "o/b.yaml").status).toBe(0);
+    expectMatches(fixture("build/example-minimal_1k.json"), "o/b.yaml");
+  });
+});
+
+describe("output YAML", () => {
+  it("writes numbers as exact integers or decimals, without exponents", () => {
+    const data = { a: 1e-7, b: 1e21, c: Rational.of(11n, 5n), d: 5n, e: 60.0327, f: [0.5, 2n] };
+    expect(dumpYaml(data, "numbers-up-to-4")).toBe(
+      "a: 0.0000001\nb: 1000000000000000000000\nc: 2.2\nd: 5\ne: 60.0327\nf: [0.5, 2]\n",
+    );
+  });
+
+  it("refuses a number that has no finite decimal", () => {
+    expect(() => dumpYaml({ third: Rational.of(1n, 3n) }, "numbers-up-to-4")).toThrow(/finite decimal/);
+  });
+
+  it("quotes strings that a YAML 1.1 reader would take for another type", () => {
+    const strings = { a: "yes", b: "on", c: "2025-04-01", d: "010", e: "1e3", f: "1.0", g: "null" };
+    expect(parse(dumpYaml(strings, "scalars-up-to-12"), { version: "1.1" })).toEqual(strings);
+    expect(parse(dumpYaml(strings, "scalars-up-to-12"), { version: "1.2" })).toEqual(strings);
+  });
+});
+
+describe("usage", () => {
+  it("exits 1 with the usage on a bad command line", () => {
+    for (const args of [[], ["nosuch"], ["evaluate"], ["build"], ["validate"], ["evaluate", "a.yaml", "--param", "x"]]) {
+      const r = madori(...args);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("usage:");
+    }
+  });
+});

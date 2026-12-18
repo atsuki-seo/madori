@@ -6,7 +6,6 @@ import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
-import { NotImplementedError } from "../src/core/evaluate/seam.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
 import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
@@ -526,21 +525,8 @@ describe("render fixtures (S17, S18)", () => {
   it.each(files)("%s", (file) => check("render", file, renderAdapter));
 });
 
-// Fixtures whose document uses rules wait for P5-2: the evaluator stops at the rules stub with
-// NotImplementedError, and the document must use rules.
 describe("evaluate fixtures (S92)", () => {
   const files = fixtureFiles("evaluate");
   it("exist", () => expect(files.length).toBeGreaterThan(0));
-  it.each(files)("%s", (file) => {
-    try {
-      check("evaluate", file, evaluateAdapter);
-    } catch (err) {
-      if (!(err instanceof NotImplementedError)) throw err;
-      const fixture = JSON.parse(readFileSync(join("conformance/fixtures/evaluate", file), "utf8")) as {
-        input: { entry: string; files: Record<string, string> };
-      };
-      expect(err.feature).toBe("rules");
-      expect(fixture.input.files[fixture.input.entry]).toMatch(new RegExp(`(^|[\\s{,])${err.feature}:`, "m"));
-    }
-  });
+  it.each(files)("%s", (file) => check("evaluate", file, evaluateAdapter));
 });

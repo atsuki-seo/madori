@@ -69,7 +69,7 @@ export interface ExteriorFrame {
   readonly unitIndex: number;
   readonly placement: Placement | undefined;
   readonly surroundings: Surroundings | undefined;
-  readonly storeys: readonly { readonly level: LevelModel; readonly number: bigint | undefined }[];
+  readonly storeys: readonly { readonly level: LevelModel; readonly number: bigint }[];
   readonly trueBearing: (v: Point) => number;
 }
 
@@ -109,7 +109,7 @@ export function exterior(frame: ExteriorFrame): { beyond: BeyondOutput[]; exposu
       if (filled.length === 1) {
         const value =
           frame.placement !== undefined
-            ? beyondValue(frame, number!, mid, normal)
+            ? beyondValue(frame, number, mid, normal)
             : ((field(field(e.data, "wall") as DataMap | undefined, "beyond") as Beyond | undefined) ?? null);
         beyond.push({ edge: e.id, level: level.id, value, source: frame.placement !== undefined ? "derived" : "input" });
         if (value === "outdoor") expose(normal, length);

@@ -39,7 +39,7 @@ export interface AreaOutput {
 }
 
 export interface FloorsOutput {
-  readonly storeys: readonly { readonly level: string; readonly number: number | null }[];
+  readonly storeys: readonly { readonly level: string; readonly number: number }[];
   readonly top_floor: boolean | null;
 }
 
@@ -86,7 +86,7 @@ function connections(lv: LevelModel): Connection[] {
 
 function elevations(
   t: UnitTypeModel,
-  storeyNumbers: ReadonlyMap<string, bigint | undefined>,
+  storeyNumbers: ReadonlyMap<string, bigint>,
   floorElevation: ((n: bigint) => bigint) | undefined,
 ): Map<string, bigint | undefined> {
   const out = new Map<string, bigint | undefined>();
@@ -120,12 +120,12 @@ export function deriveUnit(
   const mirror = u.mirror === true;
   const pl = placementOf(u);
   const floors = b.floors ?? [];
-  const north = toDouble(field(pl !== undefined ? b.data : u, "north_deg"));
-  const trueBearing = (v: Point) => bearingDeg(transformVector(v, mirror, pl?.rotation ?? 0), north ?? Number.NaN);
+  const north = toDouble(field(pl !== undefined ? b.data : u, "north_deg"))!;
+  const trueBearing = (v: Point) => bearingDeg(transformVector(v, mirror, pl?.rotation ?? 0), north);
 
-  const base = pl !== undefined ? floors.find((f) => f.id === pl.floor)!.number : (field(u, "floor") as bigint | undefined);
+  const base = pl !== undefined ? floors.find((f) => f.id === pl.floor)!.number : (u.floor as bigint);
   const st = storeys(t);
-  const storeyNumbers = new Map(st.map((lv, i) => [lv.id, base === undefined ? undefined : storeyNumber(base, i)]));
+  const storeyNumbers = new Map(st.map((lv, i) => [lv.id, storeyNumber(base, i)]));
   const elevation = elevations(
     t,
     storeyNumbers,
@@ -165,17 +165,17 @@ export function deriveUnit(
     unitIndex,
     placement: pl,
     surroundings: around,
-    storeys: st.map((level) => ({ level, number: storeyNumbers.get(level.id) })),
+    storeys: st.map((level) => ({ level, number: storeyNumbers.get(level.id)! })),
     trueBearing,
   });
   const cornerOut: CornerOutput =
     pl !== undefined ? corner(exposure, rules) : { value: (field(u, "corner") as boolean | undefined) ?? null, source: "input" };
 
-  const numbers = st.map((lv) => storeyNumbers.get(lv.id));
+  const numbers = [...storeyNumbers.values()];
   const kind = b.data.kind;
   const topFloor =
-    (kind === "mansion" || kind === "apartment") && numbers.length > 0 && numbers.every((n) => n !== undefined)
-      ? numbers.reduce((a, c) => (c! > a! ? c : a)) === (b.data.floors_above as bigint)
+    (kind === "mansion" || kind === "apartment") && numbers.length > 0
+      ? numbers.reduce((a, c) => (c > a ? c : a)) === (b.data.floors_above as bigint)
       : null;
 
   const planeSpaces = new Map(t.levels.flatMap((lv) => [...lv.plane.spaces.values()].map((s) => [s.id, s] as const)));
@@ -204,8 +204,8 @@ export function deriveUnit(
       excluded_mm2: excluded,
       by_level: byLevel,
     },
-    floors: { storeys: st.map((lv) => ({ level: lv.id, number: num(storeyNumbers.get(lv.id)) })), top_floor: topFloor },
-    facing: w === undefined || north === undefined ? null : facing(w, trueBearing),
+    floors: { storeys: st.map((lv) => ({ level: lv.id, number: Number(storeyNumbers.get(lv.id)!) })), top_floor: topFloor },
+    facing: w === undefined ? null : facing(w, trueBearing),
     corner: cornerOut,
     beyond,
     spaces,

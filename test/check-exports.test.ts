@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -206,6 +206,37 @@ describe("check-exports", () => {
   it("allows .json and .md files under src/ (S17)", () => {
     const r = check({ ...CLEAN, "src/data.json": ["{}"], "src/core/generated/README.md": ["# Generated"] });
     expect(r).toEqual({ status: 0, stdout: "3 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it("passes a value a test imports when another src/ file imports it too (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { shared } from \"../d.ts\";"],
+      "src/d.ts": ["export function shared(): number {", "  return 2;", "}"],
+      "test/d.test.ts": ["import { shared } from \"../src/d.ts\";", "shared();"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "5 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it("passes uses of a renamed re-export on to the original name (S23)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export { other } from \"../y.ts\";"],
+      "src/x.ts": ["export function f(): number {", "  return 1;", "}", "export function other(): number {", "  return 2;", "}"],
+      "src/y.ts": ["export { f as g, other } from \"./x.ts\";"],
+      "test/y.test.ts": ["import { g } from \"../src/y.ts\";", "g();"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/x.ts f\n", stderr: "" });
+  });
+
+  it("exits 2 on an import of a name the target does not export (S24)", () => {
+    const r = check({ ...CLEAN, "test/a.test.ts": ["import { nope } from \"../src/a.ts\";", "nope();"] });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/a.ts: imported name nope is not among the exports read from it\n" });
+  });
+
+  it("sets noUnusedLocals in tsconfig.json, so G-MD-TYPES fails on an unused import or local (S18)", () => {
+    const tsconfig = JSON.parse(readFileSync(join(ROOT, "tsconfig.json"), "utf8"));
+    expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true);
   });
 
   it("exits 2 when no file is under src/ (S6)", () => {

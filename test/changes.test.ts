@@ -55,11 +55,6 @@ function baseData(): DataMap {
   return sourceToData(parseSource(encoder.encode(BASE), []), []) as DataMap;
 }
 
-// CHG-04 checks only the schema stage until the validator replaces `schemaIssues` in `applyChanges`.
-const WAITS_FOR_VALIDATOR: Record<string, string> = {
-  "test_eval-0006.json": "removing type_1k/room leaves equipment facing it (EQP-01), invisible to the schema stage",
-};
-
 describe("change fixtures (S46-S48, S99, S100)", () => {
   const diverged = new Set(parseDivergences(readFileSync("conformance/divergences.yaml", "utf8")).map((d) => d.case));
   const files = readdirSync("conformance/fixtures/changes")
@@ -70,17 +65,11 @@ describe("change fixtures (S46-S48, S99, S100)", () => {
 
   it("exist", () => expect(files.length).toBeGreaterThan(0));
 
-  it.each(files.filter((f) => !Object.hasOwn(WAITS_FOR_VALIDATOR, f)))("%s", (file) => {
+  it.each(files)("%s", (file) => {
     const fixture = load(file);
     const verdict = compareResult(fixture, changesAdapter(fixture.input));
     if (diverged.has(`changes/${file}`)) expect(verdict.match).toBe(false);
     else expect(verdict.match ? "match" : verdict.reason).toBe("match");
-  });
-
-  it.each(Object.entries(WAITS_FOR_VALIDATOR))("%s passes the schema stage until CHG-04 uses the validator: %s", (file) => {
-    const fixture = load(file);
-    expect(fixture.expect).toMatchObject({ error: { code: "CHG-04" } });
-    expect(changesAdapter(fixture.input)).toHaveProperty("ok");
   });
 });
 
@@ -125,9 +114,9 @@ describe("add (S100)", () => {
 
   it("appends to the end of an existing array", () => {
     const doc = ok(
-      "  - {op: add, parent: type_1k/lv, collection: equipment, value: {id: alarm_k, type: fire_alarm, circuit: c1, mount: {kind: ceiling, space: kitchen, at: [2730, 5200]}, spec: {sensor: heat}}}",
+      "  - {op: add, parent: type_1k/lv, collection: equipment, value: {id: alarm_k2, type: fire_alarm, circuit: c1, mount: {kind: ceiling, space: kitchen, at: [2730, 5200]}, spec: {sensor: heat}}}",
     );
-    expect(ids(get(level(doc), "equipment")).at(-1)).toBe("alarm_k");
+    expect(ids(get(level(doc), "equipment")).at(-1)).toBe("alarm_k2");
   });
 
   it("rejects a collection that is not an array (CHG-01)", () => {
@@ -140,8 +129,9 @@ describe("add (S100)", () => {
 
 describe("remove and replace", () => {
   it("removes the element from its array", () => {
-    const doc = ok("  - {op: remove, target: u203}");
-    expect(ids(get(doc, "buildings", 0, "units"))).toEqual(["u201", "u202"]);
+    const doc = ok("  - {op: remove, target: type_1k/alarm_w}");
+    const before = ids(get(level(baseData()), "equipment"));
+    expect(ids(get(level(doc), "equipment"))).toEqual(before.filter((id) => id !== "alarm_w"));
   });
 
   it("replaces the element in place, keeping its id", () => {

@@ -223,6 +223,61 @@ describe("check-exports", () => {
     expect(r).toEqual({ status: 0, stdout: "5 exports checked, none needless or dead\n", stderr: "" });
   });
 
+  it.each([
+    ["an indented export", ["  export const lonely = 1;"]],
+    ["an export after a comment", ["/* keep */ export const lonely = 1;"]],
+    ["an export after another statement", ["const x = 1; export const lonely = x;"]],
+  ])("reads %s (S20)", (_, lines) => {
+    const r = check({ ...CLEAN, "src/c.ts": lines });
+    expect(r).toEqual({ status: 1, stdout: "needless src/c.ts lonely\norphan src/c.ts\n", stderr: "" });
+  });
+
+  it("reads an import after another statement (S20)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/c.ts": ["export function lonely(): number {", "  return 1;", "}"],
+      "test/c.test.ts": ["const x = 1; import { lonely } from \"../src/c.ts\";", "lonely(x);"],
+    });
+    expect(r).toEqual({ status: 1, stdout: "dead src/c.ts lonely\norphan src/c.ts\n", stderr: "" });
+  });
+
+  it.each([
+    [
+      "a second name after a continuation line at column 0",
+      ["export const a = 1 +", "2, lonely = 3;"],
+      "src/c.ts: export declaration with more than one name: a",
+    ],
+    ["an indented export it cannot read", ["  export = value;"], "src/c.ts: cannot read: export = value;"],
+    [
+      "an import it cannot read after a statement",
+      ["const a = 1; import x = require(\"./a.ts\");"],
+      "src/c.ts: cannot read: import x = require(\"./a.ts\");",
+    ],
+  ])("exits 2 on %s (S20)", (_, lines, message) => {
+    expect(check({ ...CLEAN, "src/c.ts": lines })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("does not read import( or import.meta as statements (S20)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/index.ts": ["export { b } from \"../b.ts\";", "export const here = import.meta.dirname;"],
+      "scripts/load.ts": ["export const load = (url: string) => import(url);"],
+    });
+    expect(r).toEqual({ status: 0, stdout: "4 exports checked, none needless or dead\n", stderr: "" });
+  });
+
+  it.each([
+    [
+      "a template literal of a test",
+      "test/d.test.ts",
+      ["const sample = `", "import type { Lonely } from \"../src/d.ts\";", "`;", "console.log(sample);"],
+    ],
+    ["a comment of src/", "src/core/index.ts", ["export { b } from \"../b.ts\";", "// const { Lonely } = await import(\"../d.ts\");"]],
+  ])("does not count an import in %s as a use (S22)", (_, path, lines) => {
+    const r = check({ ...CLEAN, "src/d.ts": ["export type Lonely = number;"], [path]: lines });
+    expect(r).toEqual({ status: 1, stdout: "needless src/d.ts Lonely\norphan src/d.ts\n", stderr: "" });
+  });
+
   it("passes uses of a renamed re-export on to the original name (S23)", () => {
     const r = check({
       ...CLEAN,
@@ -247,6 +302,14 @@ describe("check-exports", () => {
       "scripts/c.ts": ["import \"../src/c.ts\";"],
     });
     expect(r).toEqual({ status: 1, stdout: "orphan src/c.ts\n", stderr: "" });
+  });
+
+  it.each([
+    ["export namespace", ["export namespace NS {", "  export const x = 1;", "}"], "src/c.ts: cannot read: export namespace NS {"],
+    ["export enum", ["export enum Color { Red }"], "src/c.ts: cannot read: export enum Color { Red }"],
+    ["export const enum", ["export const enum Color { Red }"], "src/c.ts: cannot read: export const enum Color { Red }"],
+  ])("exits 2 on %s (S26)", (_, lines, message) => {
+    expect(check({ ...CLEAN, "src/c.ts": lines })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
   });
 
   it("sets noUnusedLocals in tsconfig.json, so G-MD-TYPES fails on an unused import or local (S18)", () => {

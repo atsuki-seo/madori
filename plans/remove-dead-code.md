@@ -220,6 +220,9 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `e221a5b` on `main`; `bash scripts/gates.sh` passes with 16 gates, 2020 tests (2018 on `gate-hardening` plus 2 from the box index merged into `main`)
+- Phase gates:
+  - P1-G — push `8bf0d08`, CI run `50347740612` (success); 17 gates, 2020 tests
+- Changed outputs: none
 
 ---
 

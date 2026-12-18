@@ -164,7 +164,7 @@ npm run conformance -- --json --require
 The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
 With `--require`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
 
-Run the unit tests, or every goal of the plan in `plans/ts-conformant-impl.md`:
+Run the unit tests, or every goal in `scripts/gates.sh`:
 
 ```sh
 npm test
@@ -174,6 +174,7 @@ npm run gates
 `npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
 It needs the Python virtual environment described below at `.venv/`.
 To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
+To run every goal but some, name them after `--except`, for example `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`; the goals run in the usual order, and `--except` must come first.
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.
 It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETERMINISM`, `G-MD-PYYAML`, and `G-MD-EXPORTS`; of `scripts/test-conformance-runner.sh`, it checks only that a failed set-up fails it.
 `G-MD-EXPORTS` runs `scripts/check-exports.ts`, which fails on an export of `src/` that no file in `src/`, `scripts/`, or `test/` imports, other than the public API in `src/core/index.ts`, and on an exported value that only tests import and its own file does not use; `test/check-exports.test.ts` tests it.

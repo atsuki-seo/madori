@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Usage: bash scripts/gates.sh [<gate ID> ...]   (no ID runs every gate; an unknown or repeated ID exits 2
-# before any gate runs). scripts/test-gates.sh sources this file, so sourcing must not run the gates.
+# Usage: bash scripts/gates.sh [<gate ID> ...]   runs the named gates in the order given, or every gate
+#        bash scripts/gates.sh --except <gate ID> ...   runs every gate but the named ones, in the usual order
+# An unknown or repeated ID, an --except after an ID, or an --except that leaves no gate exits 2 before any gate
+# runs. scripts/test-gates.sh sources this file, so sourcing must not run the gates.
 set -uo pipefail
 export LC_ALL=C.UTF-8
 
@@ -243,10 +245,15 @@ GATES=(
 )
 
 select_gates() {
-  local id entry found seen=" "
+  local id entry found seen=" " except=
   if [ $# -eq 0 ]; then
     printf '%s\n' "${GATES[@]}"
     return 0
+  fi
+  if [ "$1" = --except ]; then
+    except=1
+    shift
+    [ $# -gt 0 ] || { echo "--except needs at least one gate ID" >&2; return 2; }
   fi
   for id in "$@"; do
     case $seen in *" $id "*) echo "gate named twice: $id" >&2; return 2 ;; esac
@@ -256,8 +263,14 @@ select_gates() {
       [ "${entry%% *}" = "$id" ] && found=$entry
     done
     [ -n "$found" ] || { echo "unknown gate: $id (known: ${GATES[*]%% *})" >&2; return 2; }
-    printf '%s\n' "$found"
+    [ -n "$except" ] || printf '%s\n' "$found"
   done
+  [ -n "$except" ] || return 0
+  found=
+  for entry in "${GATES[@]}"; do
+    case $seen in *" ${entry%% *} "*) ;; *) printf '%s\n' "$entry"; found=1 ;; esac
+  done
+  [ -n "$found" ] || { echo "--except leaves no gate to run" >&2; return 2; }
 }
 
 main() {

@@ -445,6 +445,22 @@ G-MD-FIXTURES-FRESH G-MD-MODEL-FRESH"
 record "S20 S5 the full run lists all 17 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$ids"
 
+read -ra all_ids <<<"$want"
+listed=$(cd "$COPY" && bash -c 'source scripts/gates.sh && select_gates --except G-MD-FIXTURES-FRESH' | cut -d' ' -f1 |
+  paste -sd' ')
+[ "$listed" = "$(tr ' ' '\n' <<<"$want" | grep -vxF G-MD-FIXTURES-FRESH | paste -sd' ')" ]
+record "CT-S9 --except of one gate lists every other gate in the usual order" "$([ $? -eq 0 ] && echo 1 || echo 0)" \
+  "$listed"
+mapfile -t rest < <(printf '%s\n' "${all_ids[@]}" | grep -vxE 'G-MD-LAYER|G-MD-EXACT' | sort -r)
+selection_case "CT-S9 --except of every gate but two runs those two in the usual order" 0 "G-MD-LAYER G-MD-EXACT" \
+  --except "${rest[@]}"
+selection_case "CT-S9 --except of an unknown ID exits 2 and runs nothing" 2 "" --except G-MD-LAYER G-MD-NO-SUCH
+selection_case "CT-S9 --except of a repeated ID exits 2 and runs nothing" 2 "" --except G-MD-LAYER G-MD-EXACT G-MD-LAYER
+selection_case "CT-S18 an ID before --except exits 2 and runs nothing" 2 "" G-MD-LAYER --except G-MD-EXACT
+selection_case "CT-S18 a second --except exits 2 and runs nothing" 2 "" --except G-MD-LAYER --except G-MD-EXACT
+selection_case "CT-S18 --except with no ID exits 2 and runs nothing" 2 "" --except
+selection_case "CT-S18 --except of every gate exits 2 and runs nothing" 2 "" --except "${all_ids[@]}"
+
 ! grep -nE 'REQUIRED_KINDS|\[ -f conformance/export|Report only until|Extended at each phase' "$COPY/scripts/gates.sh"
 record "S18 gates.sh has no stale comment, REQUIRED_KINDS, or [ -f ] branch" "$([ $? -eq 0 ] && echo 1 || echo 0)" ""
 ! grep -nE -- '--require[ =]?(all|expr|<)' "$COPY/README.md" "$COPY/conformance/FORMAT.md" "$COPY/test/readme.test.ts"
@@ -465,8 +481,8 @@ record "S19 no file of the working tree, ignored ones and node_modules included,
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$newer"
 
 # The S items of plans/gate-hardening.md §5.3 assigned to this script, plus S16, S18, S20, and S24, which it
-# also checks. S35 is the check below.
-expected="S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 S26 S27 S28 S29 S30 S31 \
+# also checks, and those of plans/ci-tidy.md §5.3 with the prefix CT-. S35 is the check below.
+expected="CT-S9 CT-S18 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 S26 S27 S28 S29 S30 S31 \
 S32 S33 S34 S35 S36 S37"
 got=$(printf '%s\n' "${covered[@]}" S35 | sort -V -u | paste -sd' ')
 [ "$got" = "$expected" ]

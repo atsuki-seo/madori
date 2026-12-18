@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse, stringify } from "yaml";
 import evaluateAdapter, { fileReader } from "../scripts/adapters/evaluate.ts";
 import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
@@ -372,6 +373,28 @@ describe("keys in added content (rules-fixes S1-S3, S10)", () => {
   });
 });
 
+// spec/examples/apartment.yaml after `edit`, with `rules` (YAML list items) appended. It has one building,
+// bldg, whose units u201, u202, u203 (room numbers 201-203) use type_1k on building floor bf2.
+type Yaml = { [k: string]: any };
+const APARTMENT = "spec/examples/apartment.yaml";
+const apartmentText = readFileSync(APARTMENT, "utf8");
+const apartment = (edit: (d: Yaml) => void, rules: string) => {
+  const d = parse(apartmentText) as Yaml;
+  edit(d);
+  return `${stringify(d)}rules:\n${rules}\n`;
+};
+const lightIn = (level: string) => (id: string, when: string) =>
+  `  - {id: ${id}, when: '${when}', add: [{level: ${level}, equipment: [{id: l_${id}, type: light, mount: {kind: space, space: room}}]}]}`;
+const aptLight = lightIn("lv");
+// A second written type, type_1k__b, a copy of type_1k, used by u203.
+const typeB = (d: Yaml) => {
+  const b = d.buildings[0];
+  b.unit_types.push({ ...structuredClone(b.unit_types[0]), id: "type_1k__b" });
+  b.units[2].type = "type_1k__b";
+};
+// typeB, and b and c both hit u201 (type_1k__b__c); c alone hits u203 (type_1k__b, so type_1k__b__c too).
+const typeBRules = [aptLight("b", '=unit.room_number == "201"'), aptLight("c", '=unit.room_number != "202"')].join("\n");
+
 describe("rule ids that would clash (rules-fixes S4-S6)", () => {
   it("rejects a rule id containing __ (EVL-12, S4)", () => {
     const rules = [light("a__b", "=unit.mirror"), light("a", "=not unit.mirror"), light("b", "=not unit.mirror")].join("\n");
@@ -394,6 +417,13 @@ describe("rule ids that would clash (rules-fixes S4-S6)", () => {
     const rules = ids.map((id, i) => light(id, "=unit.mirror").replace(`l_${id}`, `l_${i}`)).join("\n");
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-12", path });
   });
+
+  // Whether `units`, each with its own original type and set of rules, got distinct type ids.
+  const outcome = (r: EvalResult, units: readonly string[]) => {
+    if (!r.ok) return r.error.code;
+    const types = unitTypes(r.doc);
+    return new Set(units.map((u) => types[u])).size === units.length ? "distinct ids" : "a shared id";
+  };
 
   // Rule i matches the unit at index s of `units` exactly when bit i of s is set, so the units carry
   // every subset of the rules, the empty one included.
@@ -426,8 +456,77 @@ describe("rule ids that would clash (rules-fixes S4-S6)", () => {
     ["r, r", ["r", "r"]],
   ])("never lets two subsets of %s share a type id: it rejects the rules instead (S6)", (_name, ids) => {
     const { r, n } = subsets(ids);
-    const distinct = (doc: DataMap) => new Set(units.slice(0, n).map((u) => unitTypes(doc)[`u${u}`])).size === n;
-    const outcome = r.ok ? (distinct(r.doc) ? "distinct ids" : "a shared id") : r.error.code;
-    expect(["distinct ids", "EVL-12"]).toContain(outcome);
+    expect(["distinct ids", "EVL-12"]).toContain(outcome(r, units.slice(0, n).map((u) => `u${u}`)));
+  });
+
+  it("never lets two original types with their rules share a type id: it rejects the rules instead (S6, S9)", () => {
+    // u201 is (type_1k, b c), u202 (type_1k, none), u203 (type_1k__b, c).
+    const r = run(APARTMENT, apartment(typeB, typeBRules));
+    expect(["distinct ids", "EVL-12"]).toContain(outcome(r, ["u201", "u202", "u203"]));
+  });
+});
+
+describe("created type ids (rules-fixes S9, S11)", () => {
+  const clash = { code: "EVL-12", path: ["rules"] };
+  const result = (r: EvalResult) => (r.ok ? typeIds(r.doc) : { code: r.error.code, path: r.error.path });
+
+  it("rejects two original types whose rules join to one id, in one building (EVL-12, S9)", () => {
+    expect(result(run(APARTMENT, apartment(typeB, typeBRules)))).toEqual(clash);
+  });
+
+  it("rejects them across buildings, the document scope (EVL-12, S9)", () => {
+    // bldg_b is a copy of bldg whose units u301-u303 use type_1k__b, without external_ids (a registry id
+    // is on one element only, EXT-01); c hits u201 and u301, b only u201.
+    const second = (d: Yaml) => {
+      const b = structuredClone(d.buildings[0]);
+      b.id = "bldg_b";
+      b.floors[0].id = "bf3";
+      b.unit_types = [{ ...b.unit_types[0], id: "type_1k__b" }];
+      b.units = b.units.map(({ external_ids: _, ...u }: Yaml) => ({
+        ...u,
+        id: u.id.replace("u2", "u3"),
+        room_number: u.room_number.replace("2", "3"),
+        type: "type_1k__b",
+        placement: { ...u.placement, floor: "bf3" },
+      }));
+      d.buildings.push(b);
+    };
+    const rules = [aptLight("b", '=unit.room_number == "201"'), aptLight("c", '=unit.room_number == "201" or unit.room_number == "301"')];
+    const before = run(APARTMENT, apartment(second, aptLight("c", "=false")));
+    expect(before.ok && validate(before.doc).items.filter((i) => i.severity === "error")).toEqual([]);
+    expect(result(run(APARTMENT, apartment(second, rules.join("\n"))))).toEqual(clash);
+  });
+
+  it("accepts an original type id with __ when no other pair makes the same id (S9)", () => {
+    // c hits u201 (type_1k__c) and u203 (type_1k__b__c); b hits no unit.
+    const rules = [aptLight("b", "=false"), aptLight("c", '=unit.room_number != "202"')].join("\n");
+    const r = run(APARTMENT, apartment(typeB, rules));
+    expect(r.ok && unitTypes(r.doc)).toEqual({ u201: "type_1k__c", u202: "type_1k", u203: "type_1k__b__c" });
+  });
+
+  // The rule r hits u201 only and creates type_1k__r (type_a__r in the house).
+  const r201 = aptLight("r", '=unit.room_number == "201"');
+  it.each([
+    ["a unit", (d: Yaml) => void (d.buildings[0].units[2].id = "type_1k__r")],
+    ["a building", (d: Yaml) => void (d.buildings[0].id = "type_1k__r")],
+    [
+      "a building floor",
+      (d: Yaml) => {
+        d.buildings[0].floors[0].id = "type_1k__r";
+        for (const u of d.buildings[0].units) u.placement.floor = "type_1k__r";
+      },
+    ],
+  ])("rejects a created id equal to %s id, an id of the document scope (EVL-12, S11)", (_name, edit) => {
+    expect(result(run(APARTMENT, apartment(edit, r201)))).toEqual(clash);
+    expect(result(run(APARTMENT, apartment(edit, aptLight("r", "=false"))))).toEqual(["type_1k"]);
+  });
+
+  it.each([
+    ["the site", "  id: site\n", "  id: type_a__r\n"],
+    ["a parking", "  - id: parking_1\n", "  - id: type_a__r\n"],
+  ])("rejects a created id equal to %s id, an id of the document scope (EVL-12, S11)", (_name, from, to) => {
+    const rules = `  - {id: r, when: '=true', add: [{level: f1, equipment: []}]}`;
+    expect(result(run(HOUSE, house(rules).replace(from, to)))).toEqual(clash);
+    expect(result(run(HOUSE, house(rules)))).toEqual(["type_a__r"]);
   });
 });

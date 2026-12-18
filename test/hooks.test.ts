@@ -88,7 +88,7 @@ function gitDirState(): string {
   const dir = join(copy, ".git");
   const alternates = join(dir, "objects/info/alternates");
   return [
-    gitOk(["symbolic-ref", "HEAD"]),
+    readFileSync(join(dir, "HEAD"), "utf8"),
     head(),
     readFileSync(join(dir, "config"), "utf8"),
     ...readdirSync(join(dir, "info")).map((f) => `${f}: ${readFileSync(join(dir, "info", f), "utf8")}`),

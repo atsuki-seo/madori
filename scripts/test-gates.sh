@@ -458,7 +458,7 @@ after=$(snapshot)
 record "S19 the working tree is unchanged" "$([ $? -eq 0 ] && echo 1 || echo 0)" \
   "$(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
 # -H follows node_modules when it is a link, as in a git worktree that shares another checkout's.
-newer=$(find -H "$ROOT" "$ROOT/node_modules" -newer "$TMP/start" -not -path "$ROOT/.git/*" \
+newer=$(find -H "$ROOT" "$ROOT/node_modules" -newer "$TMP/start" -not -path "$ROOT/.git" -not -path "$ROOT/.git/*" \
   -not -path "$ROOT/.claude/worktrees/*" 2>&1)
 [ -z "$newer" ]
 record "S19 no file of the working tree, ignored ones and node_modules included, was written" \

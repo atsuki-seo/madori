@@ -182,7 +182,7 @@ A failing test is not loosened; the cause is investigated.
 | S26 | boundary | `hooks.test.ts`: `git commit -m` with a typed scissors line and Japanese below it → refused | always cut at the scissors | P1-4 |
 | S27 | boundary | `hooks.test.ts`: a locale name that does not exist → exit 2, for the commit-msg check and for `G-MD-ENGLISH` | drop the self-check | P1-4 |
 | S28 | real path | `hooks.test.ts`: `commit -a` and `commit -- <path>` with `Math.` → refused | unset the git variables before reading the index | P1-4 |
-| S29 | boundary | `hooks.test.ts`: `TMPDIR` that does not exist → refused; `HEAD`, config, `.git/info`, alternates unchanged | drop `set -e` | P1-4 |
+| S29 | boundary | `hooks.test.ts`: `TMPDIR` that does not exist → refused; `HEAD`, config, `.git/info`, alternates unchanged | drop `set -e` and the git-dir check (either alone still refuses) | P1-4 |
 | S30 | side effects | `hooks.test.ts` runs the hook with a copy of the index in `GIT_INDEX_FILE` and compares it after | drop the unset | P1-4 |
 | S31 | side effects | `hooks.test.ts` with `TMPDIR` under the test's directory: no `tmp.*` left after passing and failing commits | drop the trap | P1-4 |
 | S32 | normal | `hooks.test.ts` captures the throwaway repository's status | drop the `info/exclude` lines | P1-4 |
@@ -202,6 +202,7 @@ Findings of the coverage audit in P1-2 (9): a typed scissors line, a missing `C.
 
 Findings of the independent plan audit (24 items): taken into D4 (the index, not the working tree), §1's out-of-scope list (paths without hooks), S13–S25, the test set-up of §5.2, `G-CH-INSTALLED`, `G-CH-NO-TOOL`, and the Japanese in this plan, which `G-MD-ENGLISH` caught. Not taken:
 
+- A `-m` message that types a scissors line, comment lines, and a `diff --git ` line, in that order, hides the lines below it — it reproduces exactly what `git commit -v` writes, which nobody types by accident; and `git commit -v -m` with a typed scissors line is refused although git would cut it (the strict side).
 - Shift_JIS messages pass the check — git stores messages as UTF-8 unless `i18n.commitEncoding` says otherwise, which this repository does not set.
 - Untracked files outside the commit no longer affect it under D4, so the audit's note that they refuse unrelated commits no longer applies.
 - Breakages of the implementation are tried by hand and noted in commit messages — the maintainer's planning rules keep them there.
@@ -248,6 +249,10 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `c732495` on `main`; 17 gates pass; the six commit-time gates take 349 ms
+- Phase gates:
+  - P1-1 — push `522eb1a`, CI run `50363740901` (success)
+- Changed outputs: none
+- End: every goal passes on `main` after the merge: 17 gates, hooks installed by `npm ci --offline` (`core.hooksPath=.githooks`, `commit.cleanup=strip`), 29 hook tests; the six commit-time gates take about 0.5 s
 
 ---
 

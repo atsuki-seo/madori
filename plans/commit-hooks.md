@@ -27,7 +27,9 @@
 
 - **`G-MD-EXPORTS` and other fast gates at commit time**: the campaign fixed the pre-commit list (D3); adding gates is for the next review
 - **Push-time hooks and CI changes**: candidate C4
-- **Checking only the staged content**: D4
+- **Commits that git makes without pre-commit or commit-msg**: cherry-pick, rebase, revert, and autosquash run neither hook (measured by the plan audit); a merge runs commit-msg and `pre-merge-commit`, which this plan adds (S15). CI still runs every gate on what is pushed
+- **Worktrees on branches without `.githooks`**: `core.hooksPath` is relative, so each worktree uses its own branch's hooks; branches cut before this plan have none until they merge `main`
+- **`--cleanup=verbatim` on the command line**: it keeps `#` lines that the check skips; the hooks set `commit.cleanup=strip` as the default (S14), and a command-line override is the committer's choice
 
 ---
 
@@ -47,9 +49,9 @@
 
 ### D4. What pre-commit looks at [Decided]
 
-- **Decision:** the working tree, through `bash scripts/gates.sh <IDs>`, the same code CI runs. (2026-12-19, decided on the recommendation.)
-- Recommendation: one definition of each gate; the gates already read the working tree with untracked files, so a commit of part of the changes is checked against more than it commits, which can only fail more, never pass less.
-- Alternative: check out the index into a temporary tree; rejected because it duplicates the tree (MODEL-FRESH writes generated files) and costs more than the budget.
+- **Decision:** the index. The hook writes the index into a temporary tree (`git checkout-index -a --prefix=<tmp>/`), links `node_modules` and `.venv` into it, and runs that tree's `scripts/gates.sh <IDs>` with `GIT_WORK_TREE=<tmp>`, so the gates see exactly what the commit holds. (2026-12-19, decided on the recommendation, revised after the plan audit.)
+- Recommendation: the plan audit showed that checking the working tree lets a staged `Math.` through when the working tree was put back, and refuses a correctly regenerated, staged `src/core/generated` file. Writing the index out takes 32–54 ms (measured by the audit), so the six gates stay near 0.5–0.7 s.
+- Alternative (the first draft): the working tree; rejected for the two cases above.
 
 ### D5. Installing outside a git work tree [Decided]
 
@@ -74,11 +76,18 @@
 
 - **S1** After `npm ci` in a git work tree, `git config --get core.hooksPath` prints `.githooks`.
 - **S2** `bash scripts/install-hooks.sh` in a directory that is not a git work tree exits 0 and writes nothing.
-- **S3** `.githooks/pre-commit` and `.githooks/commit-msg` are tracked with the executable bit (`git ls-files -s` mode `100755`).
+- **S17** It changes nothing and exits 0 when the work tree's top level is not the package directory (a package inside another repository), so it never writes another repository's config.
+- **S25** It sets `commit.cleanup=strip` in the repository's own config (S14).
+- **S3** `.githooks/pre-commit`, `.githooks/pre-merge-commit`, and `.githooks/commit-msg` are tracked with mode `100755` and are executable when checked out.
 
 ### 4.2 pre-commit
 
-- **S4** pre-commit runs exactly the six gates of D3, through `bash scripts/gates.sh`, and fails the commit when any of them fails.
+- **S4** pre-commit runs exactly the six gates of D3, through `scripts/gates.sh` of the index's tree (D4), and fails the commit when any of them fails.
+- **S13** A banned token that is staged but removed from the working tree is refused; one that is only in the working tree, unstaged, does not stop the commit.
+- **S22** A commit that stages a correctly regenerated `src/core/generated` file passes `G-MD-MODEL-FRESH`.
+- **S15** `.githooks/pre-merge-commit` runs the same gates on a merge commit.
+- **S21** The hooks and `scripts/gates.sh` run with `LC_ALL=C.UTF-8`, so `G-MD-ENGLISH` finds Japanese under `LC_ALL=C` too.
+- **S24** The hooks run npm offline (`npm_config_offline=true`), so without `node_modules` the commit fails at `G-MD-TYPES` without a download.
 - **S5** A commit that adds a banned token (for example `Math.` under `src/core/num`) is refused, and the output names the gate (`FAIL G-MD-EXACT`).
 - **S6** A commit of a clean change succeeds.
 - **S7** pre-commit takes less than 2 seconds on the clean tree (best of 5 runs).
@@ -86,22 +95,28 @@
 ### 4.3 commit-msg
 
 - **S8** `scripts/check-commit-msg.sh <file>` exits 1 and prints the offending line when a line of the message, other than a `#` comment line, contains Han, Hiragana, or Katakana.
-- **S9** It exits 0 on an English message, including one whose `#` comment lines (git's template) contain Japanese.
+- **S9** It exits 0 on an English message, including one whose comment lines (git's template, which is localized) contain Japanese; comment lines are those `git stripspace --strip-comments` removes, so `core.commentChar` is honored.
+- **S23** It ignores everything below git's scissors line (`git commit -v`).
+- **S14** `git commit -m` with an English first line and a `#` line in Japanese stores no `#` line (with `commit.cleanup=strip`, S25), so a skipped comment line never reaches the history.
+- **S20** It exits 2 when its pattern search fails (a `grep` that exits 2), instead of passing.
 - **S10** It exits 2 when the file is missing or unreadable.
-- **S11** commit-msg runs it on git's message file, so `git commit -m '日本語'` is refused.
+- **S11** commit-msg runs it on git's message file, so `git commit -m` with a Japanese message is refused, in the main work tree and in a linked worktree.
 
 ### 4.4 Docs
 
-- **S12** `README.md` says that `npm ci` installs the hooks, which gates pre-commit runs, and that the message must be English.
+- **S12** `README.md` says, in prose (not in an `sh` block, which `test/readme.test.ts` would run), that `npm ci` installs the hooks, which gates pre-commit runs, and that a commit message must contain no Han, Hiragana, or Katakana.
 
 ### 4.5 What is added or changed
 
 | Kind | ID / path |
 | --- | --- |
-| Hooks | `.githooks/pre-commit`, `.githooks/commit-msg` |
+| Hooks | `.githooks/pre-commit`, `.githooks/pre-merge-commit`, `.githooks/commit-msg` |
 | Scripts | `scripts/install-hooks.sh`, `scripts/check-commit-msg.sh` |
 | npm script | `prepare` in `package.json` |
-| Tests | `test/hooks.test.ts` (new) |
+| Tests | `test/hooks.test.ts` (new), `test/readme.test.ts` |
+| Gate script | `scripts/gates.sh` (`LC_ALL=C.UTF-8`, S21) |
+
+Test sources and this plan write Japanese only as escapes (`\u65e5`, or `printf` bytes as `scripts/test-gates.sh:31` does), because `G-MD-ENGLISH` checks them.
 | Docs | `README.md` |
 
 ---
@@ -115,12 +130,13 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `c732495`.
 | ID | Command | Pass condition |
 | --- | --- | --- |
 | `G-CH-ALL` | `bash scripts/gates.sh` | exit 0, last line `All gates passed.`, 17 `PASS G-MD-*` lines |
-| `G-CH-INSTALLED` | `npm ci && git config --get core.hooksPath` | prints `.githooks` |
-| `G-CH-NO-SRC` | `git diff --exit-code c732495 -- src spec conformance` | no diff |
+| `G-CH-INSTALLED` | `git config --unset core.hooksPath; npm ci --offline && git config --get core.hooksPath` | prints `.githooks` |
+| `G-CH-NO-TOOL` | `git diff --exit-code c732495 -- package-lock.json .github` and a node comparison of `package.json` with `c732495` | no diff; `package.json` differs only in `scripts.prepare`; version 0.1.0 |
+| `G-CH-NO-SRC` | `git diff --exit-code c732495 -- src spec conformance scripts/test-gates.sh` | no diff |
 
 ### 5.2 Tests
 
-`test/hooks.test.ts` works in a temporary `git clone` of the working tree with its own `core.hooksPath=.githooks` and a throwaway identity (`-c user.name=… -c user.email=…`), and links `node_modules` and `.venv`. Expected outcomes are written by hand.
+`test/hooks.test.ts` works in a temporary `git clone` with the working tree's files laid over it (as `scripts/test-gates.sh` does, so uncommitted hook changes are what is tested), links `node_modules` and `.venv`, installs the hooks with `npm run prepare` in the clone (offline), and commits with a throwaway identity under an isolated environment (`HOME`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, no inherited `GIT_DIR` or `GIT_INDEX_FILE`). It checks that the main checkout's `git config --local --list` and `git status --porcelain --ignored` are unchanged afterwards. Expected outcomes are written by hand.
 
 | Test | What it checks | Task |
 | --- | --- | --- |
@@ -135,17 +151,27 @@ A failing test is not loosened; the cause is investigated.
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | real path | `hooks.test.ts`, `G-CH-INSTALLED` | drop `prepare` | P1-1 |
-| S2 | boundary | `hooks.test.ts` outside a work tree | call `git config` unconditionally | P1-1 |
-| S3 | data | `hooks.test.ts` reads `git ls-files -s .githooks` | commit the hook without `+x` | P1-1 |
+| S1 | real path | `hooks.test.ts` runs `npm run prepare` in the clone; `G-CH-INSTALLED` unsets first | drop `prepare` | P1-1 |
+| S13 | boundary | `hooks.test.ts`: staged `Math.`, working tree restored → refused; unstaged `Math.` only → passes | look at the working tree | P1-1 |
+| S14 | real path | `hooks.test.ts`: `git commit -m` with an English line and a Japanese `#` line; the stored message has no `#` line | leave `commit.cleanup` unset | P1-1 |
+| S15 | real path | `hooks.test.ts`: a merge that adds `Math.` is refused | delete `pre-merge-commit` | P1-1 |
+| S17 | boundary | `hooks.test.ts`: the script copied into a subdirectory of another repository leaves that repository's config unchanged | decide by `--is-inside-work-tree` only | P1-1 |
+| S20 | boundary | `hooks.test.ts`: a `grep` on `PATH` that exits 2 → exit 2 | use `if grep -q` | P1-1 |
+| S21 | boundary | `hooks.test.ts`: a Japanese line in a staged file under `LC_ALL=C` → `FAIL G-MD-ENGLISH` | drop the locale export | P1-1 |
+| S22 | normal | `hooks.test.ts`: stage a regenerated generated file → passes | look at the working tree | P1-1 |
+| S23 | boundary | `hooks.test.ts`: Japanese only below the scissors line → exit 0 | check below the scissors | P1-1 |
+| S24 | boundary | `hooks.test.ts`: a clone without `node_modules` → `FAIL G-MD-TYPES`, offline | drop `npm_config_offline` | P1-1 |
+| S25 | normal | `hooks.test.ts` reads `git config commit.cleanup` after `npm run prepare` | leave it unset | P1-1 |
+| S2 | boundary | `hooks.test.ts` copies the script into a plain temporary directory and runs it there | call `git config` unconditionally | P1-1 |
+| S3 | data | `hooks.test.ts` reads `git ls-files -s .githooks` and checks `X_OK` in the clone | commit a hook without `+x` | P1-1 |
 | S4 | normal | `hooks.test.ts` parses the hook's ID list | drop `G-MD-TYPES` from the hook | P1-1 |
 | S5 | real path | `hooks.test.ts` commits `Math.` under `src/core/num` | make the hook exit 0 | P1-1 |
 | S6 | normal | `hooks.test.ts` commits a clean change | make the hook exit 1 | P1-1 |
-| S7 | cost | `hooks.test.ts` times 5 runs | add `G-MD-TEST` to the hook | P1-1 |
+| S7 | cost | `hooks.test.ts` times 5 runs | add `sleep 3` to the hook | P1-1 |
 | S8 | normal | `hooks.test.ts` on a message with Japanese | invert the match | P1-1 |
-| S9 | boundary | `hooks.test.ts` on a message with a Japanese `#` line | check comment lines too | P1-1 |
+| S9 | boundary | `hooks.test.ts` on a message with Japanese `#` lines, and with `core.commentChar=;` | check comment lines too; strip only `#` | P1-1 |
 | S10 | boundary | `hooks.test.ts` on a missing file | treat missing as empty | P1-1 |
-| S11 | real path | `hooks.test.ts` `git commit -m` with Japanese in the clone | leave commit-msg out of `.githooks` | P1-1 |
+| S11 | real path | `hooks.test.ts` `git commit -m` with Japanese in the clone and in a linked worktree of it | leave commit-msg out of `.githooks` | P1-1 |
 | S12 | document | `test/readme.test.ts` checks the three statements | remove the README lines | P1-1 |
 
 Coverage check (empty output and 0):
@@ -156,7 +182,11 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/commit-hooks.md | grep -oE '\*\*S[0-9
 sed -n '/^## 8\./,/^## 9\./p' plans/commit-hooks.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (24 items): taken into D4 (the index, not the working tree), §1's out-of-scope list (paths without hooks), S13–S25, the test set-up of §5.2, `G-CH-INSTALLED`, `G-CH-NO-TOOL`, and the Japanese in this plan, which `G-MD-ENGLISH` caught. Not taken:
+
+- Shift_JIS messages pass the check — git stores messages as UTF-8 unless `i18n.commitEncoding` says otherwise, which this repository does not set.
+- Untracked files outside the commit no longer affect it under D4, so the audit's note that they refuse unrelated commits no longer applies.
+- Breakages of the implementation are tried by hand and noted in commit messages — the maintainer's planning rules keep them there.
 
 ---
 
@@ -173,7 +203,7 @@ Findings of the independent audit that were not taken, and why: none yet.
 
 | ID | Task | Done condition |
 | --- | --- | --- |
-| P1-1 | §4: hooks, scripts, `prepare`, tests, README | `npx vitest run test/hooks.test.ts test/readme.test.ts` passes with 0 skipped; `G-CH-ALL`; `G-CH-INSTALLED`; the §5.3 breakages fail the tests (noted in the commit message) |
+| P1-1 | §4: hooks, scripts, `prepare`, tests, README | `npx vitest run test/hooks.test.ts test/readme.test.ts` passes with 0 skipped; `G-CH-ALL`; `G-CH-INSTALLED`; `G-CH-NO-TOOL`; the §5.3 breakages fail the tests (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-3 | Merge into `main`, push, read the CI run of the push | `G-CH-ALL` on `main`; the run succeeds |
 
@@ -183,7 +213,7 @@ Findings of the independent audit that were not taken, and why: none yet.
 
 | ID | Depends on | Files |
 | --- | --- | --- |
-| P1-1 | P0-2 | `.githooks/*`, `scripts/install-hooks.sh`, `scripts/check-commit-msg.sh`, `package.json`, `package-lock.json` (if `prepare` changes it), `test/hooks.test.ts`, `test/readme.test.ts`, `README.md` |
+| P1-1 | P0-2 | `.githooks/*`, `scripts/install-hooks.sh`, `scripts/check-commit-msg.sh`, `scripts/gates.sh`, `package.json`, `test/hooks.test.ts`, `test/readme.test.ts`, `README.md` |
 | P1-2 | P1-1 | `plans/commit-hooks.md` |
 | P1-3 | P1-2 | — |
 
@@ -204,4 +234,4 @@ None. Every claim is decided by a command.
 ## 10. Risks
 
 - **R1. The hook slows commits past the budget on a slower machine**: S7 measures it on every test run, so growth shows as a failing test with the time.
-- **R2. A missing `.venv` blocks every commit**: `G-MD-MODEL-FRESH` needs `.venv/bin/python3`. The failure names the gate, and README says how to create the venv; `git commit --no-verify` remains git's own escape and is not wrapped.
+- **R2. A missing `.venv` blocks every commit** (the existing `.claude/worktrees/*` have none; subagent worktrees here link it): `G-MD-MODEL-FRESH` needs `.venv/bin/python3`. The failure names the gate, and README says how to create the venv; `git commit --no-verify` remains git's own escape and is not wrapped.

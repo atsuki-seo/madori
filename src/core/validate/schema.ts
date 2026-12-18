@@ -2,7 +2,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { type Data, type DataMap, put } from "../evaluate/data.ts";
 import schemas from "../generated/schemas.json" with { type: "json" };
 import { Rational } from "../num/rational.ts";
-import type { Issue } from "./issue.ts";
+import { type Issue, issue } from "./issue.ts";
 
 const MADORI_SCHEMA = "https://example.invalid/madori/1.0/madori.schema.json";
 
@@ -13,11 +13,9 @@ export function schemaIssues(doc: DataMap): Issue[] {
   const check = ajv.getSchema(MADORI_SCHEMA);
   if (check === undefined) throw new Error(`schema ${MADORI_SCHEMA} is not bundled`);
   if (check(jsonValue(doc))) return [];
-  return (check.errors ?? []).map((e) => ({
-    severity: "error",
-    code: "SCH-01",
-    message: `${e.instancePath === "" ? "/" : e.instancePath}: ${e.message ?? "does not match the schema"}`,
-  }));
+  return (check.errors ?? []).map((e) =>
+    issue("SCH-01", `${e.instancePath === "" ? "/" : e.instancePath}: ${e.message ?? "does not match the schema"}`),
+  );
 }
 
 // Ajv validates JSON numbers, so exact numbers become doubles here. The schemas test only types and

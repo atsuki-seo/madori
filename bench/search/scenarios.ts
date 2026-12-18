@@ -100,7 +100,7 @@ export const attributeQueries = (n: number): Query[] => [
     ),
   ),
   page("A7a-not-corner", not({ op: "is", field: "corner", value: true })),
-  page("A7b-known-not-corner", and({ op: "known", field: "corner" }, not({ op: "is", field: "corner", value: true }))),
+  page("A7b-not-corner-or-unknown", or(not({ op: "is", field: "corner", value: true }), not({ op: "known", field: "corner" }))),
   page("A8-deep-page", and(), { orderBy: { field: "floorAreaMm2", dir: "desc" }, offset: Math.floor(n / 2) }),
 ];
 

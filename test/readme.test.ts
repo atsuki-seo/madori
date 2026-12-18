@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, syml
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 const ROOT = resolve(".");
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
@@ -28,6 +29,7 @@ const NOT_RUN: { pattern: RegExp; why: string }[] = [
   { pattern: /^\.venv\/bin\/pip install -r conformance\/requirements\.txt$/, why: "G-MD-FIXTURES-FRESH runs the regeneration" },
   { pattern: /^\.venv\/bin\/python3 conformance\/export\.py$/, why: "G-MD-FIXTURES-FRESH runs it" },
   { pattern: /^\.venv\/bin\/python3 conformance\/export_model\.py$/, why: "G-MD-MODEL-FRESH runs it" },
+  { pattern: /^npm run conformance -- --json --require$/, why: "G-MD-CONFORMANCE runs it" },
 ];
 
 const skipped = (line: string) => NOT_RUN.some((s) => s.pattern.test(line));
@@ -55,20 +57,28 @@ afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-describe("README command examples (G-MD-README)", () => {
+describe("README command examples", () => {
   it("names a reason for every command it does not run, and each such command is in the README", () => {
     const lines = shBlocks.flatMap(commandLines);
     for (const s of NOT_RUN) expect(lines.some((l) => s.pattern.test(l)), s.pattern.source).toBe(true);
   });
 
-  it("runs the four CLI usages, the API example, and the conformance comparison", () => {
+  it("runs the four CLI usages and the API example", () => {
     const has = (re: RegExp) => runLines.some((l) => re.test(l));
     expect(has(/^npx madori evaluate (?!--changes)\S+.* --param \w+=/)).toBe(true);
     expect(has(/^npx madori evaluate --changes \S+/)).toBe(true);
     expect(has(/^npx madori validate \S+/)).toBe(true);
     expect(has(/^npx madori build \S+/)).toBe(true);
     expect(has(/^npx tsx example\.ts$/)).toBe(true);
-    expect(has(/^npm run conformance -- --json --require$/)).toBe(true);
+  });
+
+  it("leaves the conformance comparison to G-MD-CONFORMANCE, which runs the same script", () => {
+    const line = "npm run conformance -- --json --require";
+    expect(NOT_RUN.filter((s) => s.pattern.test(line)).map((s) => s.why)).toEqual(["G-MD-CONFORMANCE runs it"]);
+    expect(runLines).not.toContain(line);
+    const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> })
+      .scripts;
+    expect(scripts.conformance).toBe("tsx scripts/conformance.ts");
   });
 
   it("every code block succeeds, in README order, from the repository root", { timeout: 300_000 }, () => {
@@ -91,7 +101,7 @@ describe("README command examples (G-MD-README)", () => {
   });
 });
 
-describe("README contents (G-MD-README)", () => {
+describe("README contents", () => {
   it.each(["evaluate", "applyChanges", "validate", "build"])("documents the API function %s", (name) => {
     expect(README).toContain(`\`${name}(`);
   });
@@ -131,6 +141,38 @@ describe("README contents (G-MD-README)", () => {
     }
     const version = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
     expect(README).toContain(`The version is ${version}.`);
+  });
+
+  it("documents that CI runs on main and pull requests in two jobs", () => {
+    expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
+    expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");
+    expect(README).toContain("`gates` runs `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`");
+    expect(README).toContain("name them after `--except`");
+    const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
+    };
+    const pin = (action: string, key: string) =>
+      new Set(Object.values(ci.jobs).flatMap((j) => j.steps.filter((s) => s.uses?.startsWith(action)).map((s) => s.with?.[key])));
+    const node = [...pin("actions/setup-node@", "node-version")];
+    const python = [...pin("actions/setup-python@", "python-version")];
+    expect([node.length, python.length]).toEqual([1, 1]);
+    expect(README).toContain(`It pins Node ${node[0]} and Python ${python[0]}`);
+  });
+
+  it("runs the conformance script from no test file but this one", () => {
+    const r = spawnSync("git", ["grep", "-l", "--untracked", "-E", "conformance\\.ts|npm run conformance", "--", "test"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(r.stdout.trim().split("\n")).toEqual(["test/readme.test.ts"]);
+  });
+
+  it("leaves no tracked file outside plans/ naming the removed README gate", () => {
+    const r = spawnSync("git", ["grep", "-n", "--untracked", "G-MD-" + "README", "--", ":!plans"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(1);
   });
 
   it("documents the commit hooks in prose, outside the code blocks", () => {

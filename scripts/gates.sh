@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Usage: bash scripts/gates.sh [<gate ID> ...]   (no ID runs every gate; an unknown or repeated ID exits 2
-# before any gate runs). scripts/test-gates.sh sources this file, so sourcing must not run the gates.
+# Usage: bash scripts/gates.sh [<gate ID> ...]   runs the named gates in the order given, or every gate
+#        bash scripts/gates.sh --except <gate ID> ...   runs every gate but the named ones, in the usual order
+# An unknown or repeated ID, an --except after an ID, or an --except that leaves no gate exits 2 before any gate
+# runs. scripts/test-gates.sh sources this file, so sourcing must not run the gates.
 set -uo pipefail
 export LC_ALL=C.UTF-8
 
@@ -64,7 +66,11 @@ if (missing.length > 0) problems.push(`not in the report: ${missing.join(", ")}`
 if (extra.length > 0) problems.push(`not asked for: ${extra.join(", ")}`);
 for (const t of r.testResults) {
   if (t.status === "failed" && t.message) problems.push(`${relative(process.cwd(), t.name)}: ${t.message}`);
-  for (const a of t.assertionResults) if (a.status === "failed") problems.push(`failed: ${a.fullName}`);
+  for (const a of t.assertionResults) {
+    if (a.status !== "failed") continue;
+    const why = (a.failureMessages ?? []).join("\n").split("\n").slice(0, 12).map((l) => `    ${l}`).join("\n");
+    problems.push(`failed: ${a.fullName}` + (why ? `\n${why}` : ""));
+  }
 }
 console.log(`tests: ${r.numPassedTests} of ${r.numTotalTests} passed in ${got.size} files`);
 for (const p of problems) console.log(p);
@@ -132,10 +138,6 @@ gate_test() {
   local files
   mapfile -t files <<<"$list"
   vitest_gate .cache/vitest.json "${files[@]}"
-}
-
-gate_readme() {
-  vitest_gate .cache/vitest-readme.json test/readme.test.ts
 }
 
 gate_spec_unchanged() {
@@ -237,16 +239,20 @@ GATES=(
   "G-MD-LAYER gate_layer"
   "G-MD-EXACT gate_exact"
   "G-MD-ENGLISH gate_english"
-  "G-MD-README gate_readme"
   "G-MD-FIXTURES-FRESH gate_fixtures_fresh"
   "G-MD-MODEL-FRESH gate_model_fresh"
 )
 
 select_gates() {
-  local id entry found seen=" "
+  local id entry found seen=" " except=
   if [ $# -eq 0 ]; then
     printf '%s\n' "${GATES[@]}"
     return 0
+  fi
+  if [ "$1" = --except ]; then
+    except=1
+    shift
+    [ $# -gt 0 ] || { echo "--except needs at least one gate ID" >&2; return 2; }
   fi
   for id in "$@"; do
     case $seen in *" $id "*) echo "gate named twice: $id" >&2; return 2 ;; esac
@@ -256,8 +262,14 @@ select_gates() {
       [ "${entry%% *}" = "$id" ] && found=$entry
     done
     [ -n "$found" ] || { echo "unknown gate: $id (known: ${GATES[*]%% *})" >&2; return 2; }
-    printf '%s\n' "$found"
+    [ -n "$except" ] || printf '%s\n' "$found"
   done
+  [ -n "$except" ] || return 0
+  found=
+  for entry in "${GATES[@]}"; do
+    case $seen in *" ${entry%% *} "*) ;; *) printf '%s\n' "$entry"; found=1 ;; esac
+  done
+  [ -n "$found" ] || { echo "--except leaves no gate to run" >&2; return 2; }
 }
 
 main() {

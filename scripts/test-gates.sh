@@ -404,12 +404,13 @@ gate_case "S33 G-MD-CODES fails when rules.json has a code that rules.yaml lacks
   "not in rules.yaml: EVL-01"
 restore
 
+restore small
+copy_git checkout -q base -- test/readme.test.ts || setup_failed "restoring test/readme.test.ts"
+gate_case "S9 G-MD-TEST passes on the small copy with test/readme.test.ts" pass G-MD-TEST "in 3 files"
 sed -i 's/^describe("README/describe.skip("README/' "$COPY/test/readme.test.ts"
-gate_case "S9 G-MD-README fails when its tests are skipped" fail G-MD-README "numPendingTests="
-printf 'import { expect, it } from "vitest";\n\nit("passes", () => {\n  expect(1).toBe(1);\n});\n' \
-  > "$COPY/test/readme.test.ts"
-gate_case "S9 G-MD-README passes when test/readme.test.ts passes" pass G-MD-README
-restore
+gate_case "CT-S13 S9 G-MD-TEST fails when the tests of test/readme.test.ts are skipped" fail G-MD-TEST \
+  "numPendingTests="
+restore base
 
 rm "$COPY"/spec/examples/build/*
 gate_case "S27 G-MD-EXAMPLES fails with no example file to compare" fail G-MD-EXAMPLES "holds no files to compare"
@@ -439,11 +440,28 @@ selection_case "S37 a repeated ID exits 2 and runs nothing" 2 "" G-MD-LAYER G-MD
 
 ids=$(cd "$COPY" && bash -c 'source scripts/gates.sh && printf "%s\n" "${GATES[@]%% *}"' | paste -sd' ')
 want="G-MD-TYPES G-MD-TEST G-MD-RUNNER-SELFTEST G-MD-GATES-SELFTEST G-MD-CONFORMANCE G-MD-CODES G-MD-EXPORTS \
-G-MD-EXAMPLES G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH G-MD-README \
+G-MD-EXAMPLES G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH \
 G-MD-FIXTURES-FRESH G-MD-MODEL-FRESH"
 [ "$ids" = "$want" ]
-record "S20 S5 the full run lists all 17 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
+record "S20 S5 the full run lists all 16 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$ids"
+
+read -ra all_ids <<<"$want"
+listed=$(cd "$COPY" && bash -c 'source scripts/gates.sh && select_gates --except G-MD-FIXTURES-FRESH' | cut -d' ' -f1 |
+  paste -sd' ')
+[ "$listed" = "$(tr ' ' '\n' <<<"$want" | grep -vxF G-MD-FIXTURES-FRESH | paste -sd' ')" ]
+record "CT-S9 --except of one gate lists every other gate in the usual order" "$([ $? -eq 0 ] && echo 1 || echo 0)" \
+  "$listed"
+mapfile -t rest < <(printf '%s\n' "${all_ids[@]}" | grep -vxE 'G-MD-LAYER|G-MD-EXACT' | sort -r)
+selection_case "CT-S9 --except of every gate but two runs those two in the usual order" 0 "G-MD-LAYER G-MD-EXACT" \
+  --except "${rest[@]}"
+selection_case "CT-S10 the README gate, which G-MD-TEST replaced, is an unknown ID" 2 "" G-MD-READ""ME
+selection_case "CT-S9 --except of an unknown ID exits 2 and runs nothing" 2 "" --except G-MD-LAYER G-MD-NO-SUCH
+selection_case "CT-S9 --except of a repeated ID exits 2 and runs nothing" 2 "" --except G-MD-LAYER G-MD-EXACT G-MD-LAYER
+selection_case "CT-S18 an ID before --except exits 2 and runs nothing" 2 "" G-MD-LAYER --except G-MD-EXACT
+selection_case "CT-S18 a second --except exits 2 and runs nothing" 2 "" --except G-MD-LAYER --except G-MD-EXACT
+selection_case "CT-S18 --except with no ID exits 2 and runs nothing" 2 "" --except
+selection_case "CT-S18 --except of every gate exits 2 and runs nothing" 2 "" --except "${all_ids[@]}"
 
 ! grep -nE 'REQUIRED_KINDS|\[ -f conformance/export|Report only until|Extended at each phase' "$COPY/scripts/gates.sh"
 record "S18 gates.sh has no stale comment, REQUIRED_KINDS, or [ -f ] branch" "$([ $? -eq 0 ] && echo 1 || echo 0)" ""
@@ -465,9 +483,9 @@ record "S19 no file of the working tree, ignored ones and node_modules included,
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$newer"
 
 # The S items of plans/gate-hardening.md §5.3 assigned to this script, plus S16, S18, S20, and S24, which it
-# also checks. S35 is the check below.
-expected="S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 S26 S27 S28 S29 S30 S31 \
-S32 S33 S34 S35 S36 S37"
+# also checks, and those of plans/ci-tidy.md §5.3 with the prefix CT-. S35 is the check below.
+expected="CT-S9 CT-S10 CT-S13 CT-S18 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 \
+S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37"
 got=$(printf '%s\n' "${covered[@]}" S35 | sort -V -u | paste -sd' ')
 [ "$got" = "$expected" ]
 record "S35 the S items printed ok are exactly the list in this script" "$([ $? -eq 0 ] && echo 1 || echo 0)" \

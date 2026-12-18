@@ -47,9 +47,9 @@ describe("the CI workflow", () => {
     expect(workflow.permissions).toEqual({ contents: "read" });
   });
 
-  it("groups runs by ref and cancels in progress only for pull requests", () => {
+  it("groups runs by event and ref and cancels in progress only for pull requests", () => {
     expect(workflow.concurrency).toEqual({
-      group: "ci-${{ github.ref }}",
+      group: "ci-${{ github.event_name }}-${{ github.ref }}",
       "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
     });
   });

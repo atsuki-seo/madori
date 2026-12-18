@@ -148,6 +148,13 @@ describe("README contents", () => {
     }
   });
 
+  it("says that flat chains count toward the expression depth, and how the magnitude limit shows (S27)", () => {
+    expect(README).toContain("a chain such as `a + b + c` counting one per operator (`expressionDepth`)");
+    expect(README).toContain("Through rules it shows as `EVL-16`, and through a change document as `CHG-04`");
+    expect(README).toContain("each entry of its body's `include`");
+    expect(README).toContain("so that `validate` and `build` can read back what they write");
+  });
+
   it("documents readFile and the browser", () => {
     expect(README).toContain("`readFile(path)`");
     expect(README).toMatch(/runs in a browser/);

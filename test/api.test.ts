@@ -52,9 +52,13 @@ describe("files that cannot be read (S9-S11)", () => {
     throw new Error("disk on fire");
   };
   const notBytes = (() => "text") as unknown as ReadFile;
+  const otherViews = [
+    () => new Uint16Array(encoder.encode('madori: "1.0"\n').buffer),
+    () => new DataView(encoder.encode('madori: "1.0"\n').buffer),
+  ] as unknown as ReadFile[];
 
   it("returns EVL-09 when the entry is missing, is not bytes, or readFile throws", () => {
-    for (const readFile of [files({}), notBytes, throwing]) {
+    for (const readFile of [files({}), notBytes, throwing, ...otherViews]) {
       expect(error(evaluate("/d.yaml", { readFile }))).toEqual({ code: "EVL-09", path: [] });
     }
   });
@@ -69,6 +73,7 @@ describe("files that cannot be read (S9-S11)", () => {
       only(doc("lib.yaml"), (() => "madori_library: '1.0'") as unknown as ReadFile),
       only(doc("lib.yaml"), throwing),
       only(doc(dir), readFsOrUndefined),
+      ...otherViews.map((view) => only(doc("lib.yaml"), view)),
     ];
     for (const readFile of cases) {
       expect(error(evaluate("/d.yaml", { readFile }))).toEqual({ code: "EVL-09", path: ["imports", "mx"] });
@@ -80,7 +85,7 @@ describe("files that cannot be read (S9-S11)", () => {
     expect(error(applyChanges("/c.yaml", { readFile: throwing }))).toEqual({ code: "CHG-01", path: [] });
     const change = 'madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "00"}\nchanges: []\n';
     const only = (other: ReadFile): ReadFile => (p) => (p === "/c.yaml" ? encoder.encode(change) : other(p));
-    for (const readFile of [only(files({})), only(notBytes), only(throwing)]) {
+    for (const readFile of [only(files({})), only(notBytes), only(throwing), ...otherViews.map(only)]) {
       expect(error(applyChanges("/c.yaml", { readFile }))).toEqual({ code: "CHG-02", path: ["base"] });
     }
   });
@@ -363,6 +368,27 @@ describe("seeded structural mutations (S13)", () => {
         return p.startsWith("/libs/") ? new Uint8Array(readFileSync(`spec/examples${p}`)) : undefined;
       };
       const codes = runAll("evaluate", "/d.yaml", readFile);
+      for (const c of codes) expect(CODES, `mutant ${i}`).toContain(c);
+    }
+  }, 60_000);
+
+  // The change document's changes, and in some mutants the base too; the base's SHA-256 is kept matching.
+  it("gives only rule codes for 60 mutants of a change document through applyChanges", () => {
+    const changesText = readFileSync("spec/examples/apartment_reform.changes.yaml", "utf8");
+    const baseText = readFileSync("spec/examples/apartment.yaml", "utf8");
+    for (let i = 0; i < 60; i++) {
+      const changes = parse(changesText) as { changes: Node; base: { sha256: string } };
+      const base = parse(baseText) as Node;
+      const targets = [changes.changes, ...(i % 3 === 0 ? [base] : [])];
+      for (let m = 0; m < 1 + random(3); m++) {
+        const all = slots(targets[random(targets.length)]);
+        const [holder, key] = all[random(all.length)]!;
+        holder[key] = MUTATIONS[random(MUTATIONS.length)]!(holder[key]);
+      }
+      const baseOut = stringify(base, { aliasDuplicateObjects: false });
+      changes.base.sha256 = createHash("sha256").update(baseOut).digest("hex");
+      const readFile = files({ "/c.yaml": stringify(changes, { aliasDuplicateObjects: false }), "/apartment.yaml": baseOut });
+      const codes = runAll("changes", "/c.yaml", readFile);
       for (const c of codes) expect(CODES, `mutant ${i}`).toContain(c);
     }
   }, 60_000);

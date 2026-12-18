@@ -161,7 +161,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Limit | Value | Code |
 | --- | --- | --- |
 | Elements one document expands to (`elements`, SPEC 5.6) | 100,000 | `EVL-06` |
-| Operators, calls, and parentheses nested in one expression (`expressionDepth`) | 256 | `EVL-01` |
+| Operators, calls, and parentheses nested in one expression, a chain such as `a + b + c` counting one per operator (`expressionDepth`) | 256 | `EVL-01` |
 | Bits of the numerator or the denominator of a result of `+`, `-`, `*`, `/`, `//`, or `%` (`numberBits`) | 65,536 | `EVL-03` |
 | Width of a template format such as `{n:02}` (`templateWidth`) | 1,000 | `EVL-07` |
 | Characters one template gives (`templateLength`) | 1,000,000 | `EVL-07` |

@@ -1,3 +1,4 @@
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { EvalError, type Path } from "../expr/value.ts";
 import { type Data, type DataMap, isDataMap, put } from "../evaluate/data.ts";
 import { EVALUATOR } from "../evaluate/index.ts";
@@ -93,7 +94,11 @@ function parseChange(raw: Data, path: Path): Change {
       if (typeof p !== "string" && typeof p !== "bigint") {
         throw new EvalError("CHG-01", path, 'the change needs "path" as a string');
       }
-      return { op: "set", target: field("target"), path: String(p).split("."), value: value() };
+      const keys = String(p).split(".");
+      if (keys.length > LIMITS.changePathKeys) {
+        throw new EvalError("CHG-01", path, `"path" has more than ${LIMITS.changePathKeys} keys (${BEYOND_SPEC})`);
+      }
+      return { op: "set", target: field("target"), path: keys, value: value() };
     }
     case "add":
       return { op: "add", parent: field("parent"), collection: field("collection"), value: value() };

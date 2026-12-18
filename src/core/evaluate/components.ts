@@ -1,3 +1,4 @@
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
@@ -52,6 +53,9 @@ export function expandInclude(
   x: Expansion,
 ): DataMap {
   if (!(inc instanceof Map)) throw new EvalError("EVL-12", path, "an include entry is a table");
+  if (stack.length >= LIMITS.includeDepth) {
+    throw new EvalError("EVL-12", path, `includes nest more than ${LIMITS.includeDepth} deep (${BEYOND_SPEC})`);
+  }
   const field = (k: string, fallback: Source): Data => x.walk(inc.has(k) ? inc.get(k)! : fallback, env, [...path, k], k);
 
   const name = field("component", null);

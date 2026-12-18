@@ -175,7 +175,8 @@ npm run gates
 It needs the Python virtual environment described below at `.venv/`.
 To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.
-It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETERMINISM`, and `G-MD-PYYAML`; of `scripts/test-conformance-runner.sh`, it checks only that a failed set-up fails it.
+It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETERMINISM`, `G-MD-PYYAML`, and `G-MD-EXPORTS`; of `scripts/test-conformance-runner.sh`, it checks only that a failed set-up fails it.
+`G-MD-EXPORTS` runs `scripts/check-exports.ts`, which fails on an export of `src/` that no file in `src/`, `scripts/`, or `test/` imports, other than the public API in `src/core/index.ts`, and on an exported value that only tests import and its own file does not use; `test/check-exports.test.ts` tests it.
 To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python3 npm run gates`.
 
 ### Regenerate the fixtures

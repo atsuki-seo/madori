@@ -438,11 +438,11 @@ selection_case "S17 a known and an unknown ID exit 2 and run nothing" 2 "" G-MD-
 selection_case "S37 a repeated ID exits 2 and runs nothing" 2 "" G-MD-LAYER G-MD-EXACT G-MD-LAYER
 
 ids=$(cd "$COPY" && bash -c 'source scripts/gates.sh && printf "%s\n" "${GATES[@]%% *}"' | paste -sd' ')
-want="G-MD-TYPES G-MD-TEST G-MD-RUNNER-SELFTEST G-MD-GATES-SELFTEST G-MD-CONFORMANCE G-MD-CODES G-MD-EXAMPLES \
-G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH G-MD-README G-MD-FIXTURES-FRESH \
-G-MD-MODEL-FRESH"
+want="G-MD-TYPES G-MD-TEST G-MD-RUNNER-SELFTEST G-MD-GATES-SELFTEST G-MD-CONFORMANCE G-MD-CODES G-MD-EXPORTS \
+G-MD-EXAMPLES G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH G-MD-README \
+G-MD-FIXTURES-FRESH G-MD-MODEL-FRESH"
 [ "$ids" = "$want" ]
-record "S20 S5 the full run lists all 16 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
+record "S20 S5 the full run lists all 17 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$ids"
 
 ! grep -nE 'REQUIRED_KINDS|\[ -f conformance/export|Report only until|Extended at each phase' "$COPY/scripts/gates.sh"

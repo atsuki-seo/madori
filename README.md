@@ -179,6 +179,13 @@ It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETER
 `G-MD-EXPORTS` runs `scripts/check-exports.ts`, which fails on an export of `src/` that no file in `src/`, `scripts/`, or `test/` imports, other than the public API in `src/core/index.ts`, and on an exported value that only tests import and its own file does not use; `test/check-exports.test.ts` tests it.
 To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python3 npm run gates`.
 
+### Commit hooks
+
+`npm ci` also installs the git hooks in `.githooks/`: its `prepare` script sets `core.hooksPath` to `.githooks` and `commit.cleanup` to `strip` in the repository's config.
+The pre-commit hook, and the pre-merge-commit hook for merges, run `G-MD-SPEC-UNCHANGED`, `G-MD-EXACT`, `G-MD-LAYER`, `G-MD-ENGLISH`, `G-MD-MODEL-FRESH`, and `G-MD-TYPES` on the staged files, not on the working tree.
+They need `node_modules/` and the `.venv/` described below, and they run npm offline.
+The commit-msg hook runs `scripts/check-commit-msg.sh`: a commit message must contain no Han, Hiragana, or Katakana, except in comment lines and below the scissors line of `git commit -v`.
+
 ### Regenerate the fixtures
 
 The fixtures and the definition data in `src/core/generated/` are generated, and committed.

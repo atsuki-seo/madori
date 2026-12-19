@@ -464,3 +464,50 @@ cases:
                               - when: =big
                                 then: {w: 1}
                               - else: {w: 2}
+  - name: default_template_order
+    claims: [S21, S30]
+    title: a default written as the template {b} reads b, declared after it (SPEC 5.5, 5.9)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            pt:
+              params:
+                a: {default: "{b}"}
+                b: {default: 7}
+              nodes:
+                "p{a}": [0, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]
+  - name: default_cases_order
+    claims: [S21, S28, S30]
+    title: a default written as cases reads b in its condition, declared after it (SPEC 5.5, 5.9)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            pt:
+              params:
+                a:
+                  default:
+                    cases:
+                      - when: =b > 0
+                        then: 1
+                      - else: 2
+                b: {default: 5}
+              nodes:
+                p: [=a, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]

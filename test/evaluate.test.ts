@@ -758,6 +758,14 @@ describe("cases before include (evaluate-fixes S10, S11)", () => {
     expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-include_entry_cases")))).toEqual(included);
   });
 
+  it("expands the include cases choose as the whole value of floors (S20)", () => {
+    expect((ok(fixtureSource("evaluate/case-evaluate-floors_value_cases_include")) as Out).buildings[0]!.floors).toEqual([
+      { id: "f1", nodes: { c_p: [0n, 0n] } },
+    ]);
+    const floors = (big: boolean) => `${top.replace("big: true", `big: ${big}`)}buildings: [{id: b, floors: {cases: [{when: =big, then: [{id: f1}]}, {else: [{id: f2, include: [{component: pt, as: d}]}]}]}}]\n`;
+    expect((ok(floors(false)) as Out).buildings[0]!.floors).toEqual([{ id: "f2", nodes: { d_p: [0n, 0n] } }]);
+  });
+
   it("ignores include in a branch that is not chosen, even of a missing component (S11)", () => {
     expect(levelsOf(ok(levels("cases: [{when: =big, then: {id: lv}}, {else: {id: lv, include: [{component: nope, as: c}]}}]")))).toEqual([
       { id: "lv" },
@@ -780,6 +788,10 @@ describe("cases before include (evaluate-fixes S10, S11)", () => {
     expect(fail(levels("{id: lv, include: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, component: pt, as: c}}, {else: {component: pt, as: d}}]}]}"))).toEqual({
       code: "EVL-12",
       path: [...LEVEL, "include", 0, "cases", 0, "then", "repeat"],
+    });
+    expect(fail(levels("{id: lv, include: [{cases: [{when: =big, then: {component: pt, as: c, when: false}}, {else: {component: pt, as: d}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "include", 0, "cases", 0, "then", "when"],
     });
     expect(fail(doc("params: {big: true}\nlisting: {title: a, remarks: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, line: 'r{i}'}}, {else: {line: x}}]}]}"))).toEqual({
       code: "EVL-12",
@@ -804,6 +816,10 @@ describe("cases before include (evaluate-fixes S10, S11)", () => {
 
   it("rejects a branch that is not a table with EVL-12", () => {
     expect(fail(levels("cases: [{else: 1}]"))).toEqual({ code: "EVL-12", path: LEVEL });
+  });
+
+  it("evaluates a branch that is not a table before rejecting it, so =1/0 there is EVL-03 where it is written", () => {
+    expect(fail(levels("cases: [{else: '=1/0'}]"))).toEqual({ code: "EVL-03", path: [...LEVEL, "cases", 0, "else"] });
   });
 });
 
@@ -839,6 +855,12 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
   ])("keeps the code of an end that parses but does not evaluate: %s is %s (S13)", (r, code) => {
     expect(range(r)).toEqual({ code, path: repeatPath });
   });
+  it("keeps EVL-01 for an end that parses by SPEC but nests past this implementation's depth limit", () => {
+    const deep = `${"(".repeat(300)}1${")".repeat(300)}`;
+    expect(range(`1..${deep}`)).toEqual({ code: "EVL-01", path: repeatPath });
+    expect(range(`${deep}..2`)).toEqual({ code: "EVL-01", path: repeatPath });
+  });
+
 
   it("checks the form of both ends before evaluating either (S12)", () => {
     expect(range("zz..(2")).toEqual({ code: "EVL-06", path: repeatPath });

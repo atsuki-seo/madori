@@ -791,3 +791,21 @@ cases:
                     - id: lv
                       nodes: {ext: [=m, 0], p: [0, 0]}
                       spaces: [{id: s, ceiling: {heights: {ext: =m, p: 2400}}}]
+  - name: floors_value_cases_include
+    claims: [S28]
+    title: floors written as cases expands the include of the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              floors:
+                cases:
+                  - when: =big
+                    then: [{id: f1, include: [{component: pt, as: c}]}]
+                  - else: []

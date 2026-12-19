@@ -479,6 +479,31 @@ describe("the order of component defaults (evaluate-fixes, SPEC 5.5)", () => {
     expect(level(ok(caseFiles("evaluate/case-components-default_order"))).nodes).toEqual({ c_p: [10n, 500n] });
   });
 
+  it.each([
+    ["a template", `{a: {default: "{b}"}, b: {default: 7}}`, `{b: {default: 7}, a: {default: "{b}"}}`, { c_p: ["7", 0n] }],
+    [
+      "cases",
+      "{a: {default: {cases: [{when: =b > 0, then: 1}, {else: 2}]}}, b: {default: 5}}",
+      "{b: {default: 5}, a: {default: {cases: [{when: =b > 0, then: 1}, {else: 2}]}}}",
+      { c_p: [1n, 0n] },
+    ],
+  ])("reads b in a default written as %s, in either declaration order", (_form, before, after, nodes) => {
+    expect(levelOf(comp(before), "include: [{component: pt, as: c}]").nodes).toEqual(nodes);
+    expect(levelOf(comp(after), "include: [{component: pt, as: c}]").nodes).toEqual(nodes);
+  });
+
+  it("reads b, declared later, in a template default and a cases default, where the reference reports EVL-02", () => {
+    expect(level(ok(caseFiles("evaluate/case-components-default_template_order"))).nodes).toEqual({ c_p7: [0n, 0n] });
+    expect(level(ok(caseFiles("evaluate/case-components-default_cases_order"))).nodes).toEqual({ c_p: [1n, 0n] });
+  });
+
+  it("reports a default that does not parse with EVL-01 where it is written", () => {
+    expect(fail({ "doc.yaml": src(comp("{a: {default: '=1 +'}}"), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-01",
+      path: ["components", "pt", "params", "a"],
+    });
+  });
+
   it("reads a given parameter declared after the default that uses it", () => {
     expect(levelOf(comp("{a: {default: =b + 1}, b: {}}"), "include: [{component: pt, as: c, params: {b: 2}}]").nodes).toEqual({ c_p: [3n, 0n] });
   });

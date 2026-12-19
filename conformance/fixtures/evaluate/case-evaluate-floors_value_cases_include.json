@@ -1,0 +1,32 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "floors written as cases expands the include of the list chosen (SPEC 6.2)",
+ "claims": [
+  "S28"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {big: true}\ncomponents:\n  pt:\n    nodes: {p: [0, 0]}\nbuildings:\n  - id: b\n    floors:\n      cases:\n        - when: =big\n          then: [{id: f1, include: [{component: pt, as: c}]}]\n        - else: []\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-12",
+   "path": [
+    "buildings",
+    0,
+    "floors",
+    "cases",
+    0,
+    "then",
+    0,
+    "include"
+   ],
+   "message": "include はレベルと部品の本体にだけ書けます"
+  }
+ }
+}

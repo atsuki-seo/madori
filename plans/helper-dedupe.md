@@ -22,11 +22,12 @@
 - `src/core/data/numbers.ts` (new): `nearestDouble`, `toDouble`
 - `src/core/data/paths.ts` (new): `resolvePath(fromFile, rel)`, used by imports and change documents
 - `build/issues.ts` keeps only the build issues (`BuildIssue`, `drv`)
+- Copies found by the plan audit: `gcd` (`num/rational.ts:7`, `geom/exact.ts:19`), `sign` (`geom/exact.ts:44`, `geom/surd.ts:1`), `cross` and `qCmp` (`geom/cover.ts:22,28`, `geom/exact.ts:48,38`), `coplanar` (`validate/building.ts:267`, `validate/heights.ts:140`), `validate/ids.ts`' `elements` (a `list`), `build/ruleset.ts`' `real` (through `toDouble`), and `bitLength` moving with `nearestDouble`
 - No behavior change, no version change
 
 ### Out of scope (with reasons)
 
-- **Other helpers that look alike but differ** (for example `geom`'s own point readers): they read geometry, not document tables; not copies
+- **Helpers that look alike but differ**: `cover.ts`' `q` (it does not reduce, `exact.ts`' does), `validate/plane.ts`' box helpers (other types than `geom/box.ts`), and the two `namesIn` (different results); inline `(x.key ?? []) as readonly DataMap[]` reads in validate (same result, a style the next review may take up)
 
 ---
 
@@ -54,7 +55,7 @@
 
 - `field` three times, `list` twice (§1). `build/issues.ts` is imported by `exterior.ts`, `facing.ts`, `features.ts`, `index.ts`, `layout.ts`, `spaces.ts`, `unit.ts`.
 - `nearestDouble` is exported by `validate/schema.ts` and imported by `build/issues.ts` and `build/ruleset.ts`.
-- `evaluate/imports.ts:21` `normalize` and `changes/index.ts:43` `resolvePath` give the same result for the paths they receive today (both drop `.` and empty parts, fold `..` against a preceding name, keep leading `..` of a relative path, drop `..` at the root of an absolute path).
+- `evaluate/imports.ts:21` `normalize` and `changes/index.ts:43` `resolvePath` give the same result for every input (both drop `.` and empty parts, fold `..` against a preceding name, keep leading `..` of a relative path, drop `..` at the root of an absolute path); the plan audit compared 335,241 combinations and found none that differ, and their callers take the directory the same way. SPEC 5.10 says an import is relative to the document; SPEC 7 does not say what a base path is relative to (this implementation and README say the change document), a question for the spec's author.
 - Behavior is pinned by `test/changes.test.ts`, `test/evaluate.components.test.ts`, `test/build.test.ts`, the fixtures, and the examples.
 
 ---
@@ -64,8 +65,10 @@
 - **S1** `field` and `list` are defined once, in `src/core/data/access.ts`; `git grep -nE 'function (field|list)\b' -- src/core` lists only that file.
 - **S2** `nearestDouble` and `toDouble` are defined once, in `src/core/data/numbers.ts`; nothing under `src/core` imports `nearestDouble` from `validate/schema.ts`.
 - **S3** One `resolvePath` in `src/core/data/paths.ts` resolves a relative path against a file for both an import and a change document's base; `normalize` in `imports.ts` and `resolvePath` in `changes/index.ts` are gone.
-- **S4** `resolvePath` gives, for a table of cases written by hand (`a/b.yaml` + `c.yaml`, `../c.yaml`, `./c.yaml`, `x//y`, `../../c.yaml` from a shallow file, an absolute `rel`, `/../c.yaml`, `a/../../c.yaml`), the POSIX result.
-- **S5** An import and a change document's base that name the same relative path from the same file read the same file (one test through `evaluate` and `applyChanges`).
+- **S4** `resolvePath` folds the path by its text (no file system): for a table written by hand (`a/b.yaml` + `c.yaml`, `../c.yaml`, `./c.yaml`, `x//y`, `../../c.yaml` from a shallow file, an absolute `rel`, `/../c.yaml`, `a/../../c.yaml`, `d.yaml` + `x/..` giving `""`, `/d.yaml` + `../c.yaml` giving `/c.yaml`, a trailing `/` dropped) it gives the listed result; node's `path.posix` differs on the empty and trailing cases, so it is not the oracle.
+- **S5** An import and a change document's base that name the same relative path from the same file ask `readFile` for the same path (the test records the requested paths through `evaluate` and `applyChanges`).
+- **S8** `gcd` is defined once (in `num/rational.ts`), `sign`, `cross`, and `qCmp` once (in `geom/exact.ts`), and `coplanar` once in validate.
+- **S9** `validate/ids.ts` uses `list` (no `elements`), and `build/ruleset.ts`' `real` converts through `toDouble`.
 - **S6** `build/issues.ts` exports only build-issue things (`BuildIssue`, `drv`).
 - **S7** No behavior changes: all tests, fixtures, examples, determinism give the same results as at `1ddc315`.
 
@@ -87,7 +90,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `1ddc315`.
 | `G-HD-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
 | `G-HD-PR` | the pull request's run | both jobs succeed |
 | `G-HD-MAIN` | the push run of `main` after the merge | one run, success |
-| `G-HD-ONCE` | `git grep -nE 'function (field|list|nearestDouble|toDouble|normalize|resolvePath)\b' -- src/core` | each name once, in `src/core/data/` |
+| `G-HD-ONCE` | `git grep -nE 'function (field|list|nearestDouble|toDouble|normalize|resolvePath|bitLength|gcd|sign|coplanar)\b' -- src/core`; `git grep -nE 'Object\.hasOwn\(\w+, \w+\) \? \w+\[\w+\]' -- src/core`; `git grep -nE 'split\("/"\)|lastIndexOf\("/"\)' -- src/core` | `field`, `list`, `nearestDouble`, `toDouble`, `resolvePath`, `bitLength` once each in `src/core/data/`, `normalize` none, `gcd`, `sign`, `coplanar` once each; the `hasOwn` read once (in `data/access.ts`); path splitting only in `data/paths.ts` |
 | `G-HD-SAME` | `git diff --exit-code 1ddc315 -- spec conformance src/core/generated` | no diff |
 
 ### 5.2 Tests
@@ -104,10 +107,12 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `1ddc315`.
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
 | S1 | normal | `G-HD-ONCE` | keep `field` in `heights.ts` | P1-1 |
-| S2 | normal | `G-HD-ONCE`; a grep that no file imports `nearestDouble` from `validate/schema.ts` | re-export it from `schema.ts` | P1-1 |
+| S2 | normal | `G-HD-ONCE`; a test that `validate/schema.ts` imports `nearestDouble` from `../data/numbers.ts` and no file imports it from `schema.ts` | re-export it from `schema.ts` and import it from there in `ruleset.ts` | P1-1 |
 | S3 | normal | `G-HD-ONCE` | keep `normalize` in `imports.ts` | P1-1 |
-| S4 | boundary | `test/paths.test.ts` | stop keeping leading `..` of a relative path | P1-1 |
-| S5 | real path | `test/changes.test.ts` an import and a base through `../` | resolve the base with a different rule | P1-1 |
+| S4 | boundary | `test/paths.test.ts` | stop keeping leading `..` of a relative path; return `"."` for an empty result | P1-1 |
+| S5 | real path | `test/changes.test.ts` the paths `readFile` is asked for, an import and a base through `../` | resolve the base with a different rule | P1-1 |
+| S8 | normal | `G-HD-ONCE` | keep `sign` in `surd.ts` | P1-1 |
+| S9 | normal | `G-HD-ONCE`-style grep for `function elements`; `real` calls `toDouble` | bring `elements` back; inline `nearestDouble` in `real` | P1-1 |
 | S6 | normal | the export test | export `field` from `issues.ts` again | P1-1 |
 | S7 | side effects | the suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
@@ -119,7 +124,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/helper-dedupe.md | grep -oE '\*\*S[0-
 sed -n '/^## 8\./,/^## 9\./p' plans/helper-dedupe.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-HD-ONCE`'s contradiction about `normalize` and its blind spots (arrow functions, other names), the further copies (S8, S9), the path rules' equality for all inputs (§3), S4's text-folding rule, S5 as recorded requests (the existing tests already cover `../` for each side), S2's breakage, and `bitLength` were taken. Not taken: placing `resolvePath` in `evaluate/load.ts` instead of `data/` (both are allowed by the module order; `data/` keeps the helpers together).
 
 ---
 
@@ -161,4 +166,4 @@ None. Every claim is decided by a command.
 
 ## 10. Risks
 
-- **R1. The two path rules differ on an input no test has**: S4's table covers each branch of both functions; if they differ on a case, the change-document rule wins only if a test shows the import rule wrong, and the difference is recorded here.
+- **R1. A path folded by text differs from the file system's resolution through symbolic links**: both rules always did this; it stays, and README's "resolves relative paths with `/`" says so.

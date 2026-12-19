@@ -276,6 +276,6 @@ Each such fixture carries a `float_check` record, and the comparison accepts the
 
 ## Version
 
-The version is 0.1.5.
+The version is 0.1.6.
 `package.json` sets `"private": true`, and the package is not published to npm.
 Use it from a clone of this repository.

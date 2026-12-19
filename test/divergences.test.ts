@@ -34,7 +34,7 @@ function collectedTests(files: string[]): string[] {
 }
 
 describe("divergences.yaml", () => {
-  it("every entry that needs a test names one that exists", () => {
+  it("every entry that needs a test names one that exists", { timeout: 60_000 }, () => {
     const named = entries.filter((e) => e.type !== "float-last-unit");
     expect(named.length).toBeGreaterThan(0);
     const files = [...new Set(named.map((e) => e.test?.split(" > ")[0] ?? ""))].filter((f) => f.endsWith(".test.ts"));

@@ -130,6 +130,7 @@ describe("README contents", () => {
       elements: "`EVL-06`",
       expressionDepth: "`EVL-01`",
       numberBits: "`EVL-03`",
+      decimalExponent: "`EVL-12`",
       templateWidth: "`EVL-07`",
       templateLength: "`EVL-07`",
       includeDepth: "`EVL-12`",
@@ -146,6 +147,12 @@ describe("README contents", () => {
       const [, , shown, code] = row!.split("|").map((c) => c.trim());
       expect([Number(shown!.replaceAll(",", "")), code], key).toEqual([value, codes[key as keyof typeof LIMITS]]);
     }
+  });
+
+  it("says that numbers are read exactly from their text, and how the exponent limit counts (exact-literals S10)", () => {
+    expect(README).toContain("Every YAML file and `--param` value is read with its numbers exact: each number is the rational its text denotes");
+    expect(README).toContain("The exponent limit counts the exponent as written, so `0.001e4002` is past it");
+    expect(README).toContain("A change document reports it as `CHG-01` and its base as `CHG-04`.");
   });
 
   it("says that flat chains count toward the expression depth, and how the magnitude limit shows (S27)", () => {

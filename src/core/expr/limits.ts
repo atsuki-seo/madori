@@ -4,6 +4,7 @@ export const LIMITS = {
   elements: 100_000,
   expressionDepth: 256,
   numberBits: 65_536,
+  decimalExponent: 4_000,
   templateWidth: 1_000,
   templateLength: 1_000_000,
   includeDepth: 64,

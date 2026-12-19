@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { type Data, type DataMap, evaluate, type EvalResult } from "../src/core/index.ts";
+import { applyChanges, type Data, type DataMap, evaluate, type EvalResult } from "../src/core/index.ts";
+import { BEYOND_SPEC } from "../src/core/expr/limits.ts";
 import type { Source } from "../src/core/evaluate/load.ts";
 import { evalParams } from "../src/core/evaluate/params.ts";
 import { Rational } from "../src/core/num/rational.ts";
@@ -135,6 +136,55 @@ describe("the size of numbers (S3)", () => {
     const r = rejected(`${H}params:\n${squares}`);
     expect(r.code).toBe("EVL-03");
     expect(r.path).toEqual(["params", "q16"]);
+  });
+});
+
+// A written exponent of 4,000 is read; one of 4,001 is the reader's EVL-12, which a change document
+// reports as CHG-01 and its base as CHG-04. The bound keeps 10^exponent cheap to compute.
+describe("decimal exponents (exact-literals S4)", () => {
+  const files = (all: Record<string, string>) => (p: string) => (Object.hasOwn(all, p) ? encoder.encode(all[p]!) : undefined);
+  const error = (r: EvalResult) => {
+    if (r.ok) throw new Error("expected an error, got ok");
+    expect(r.error.message).toContain("is beyond ±4000");
+    expect(r.error.message).toContain(BEYOND_SPEC);
+    return { code: r.error.code, path: r.error.path };
+  };
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  it("reads exponents of ±4,000 in a document and a --param value", () => {
+    expect(ok(`${H}site: {v: 1e4000, w: -1.5E-4000}\n`).site).toEqual({ v: 10n ** 4000n, w: Rational.of(-15n, 10n ** 4001n) });
+    const r = evaluate("/d.yaml", { readFile: files({ "/d.yaml": `${H}params: {p: 0}\nsite: {v: =p}\n` }), params: { p: "1e-4000" } });
+    expect(r.ok && (r.doc.site as DataMap).v).toEqual(Rational.of(1n, 10n ** 4000n));
+  });
+
+  it.each(["1e4001", "1e-4001", "-2.5e+4001"])("rejects %s in a document with EVL-12", (text) => {
+    expect(error(run(`${H}site: {v: ${text}}\n`))).toEqual({ code: "EVL-12", path: [] });
+  });
+
+  it("rejects an exponent of 4,001 in a --param value at the parameter", () => {
+    const r = evaluate("/d.yaml", { readFile: files({ "/d.yaml": `${H}params: {p: 0}\n` }), params: { p: "1e4001" } });
+    expect(error(r)).toEqual({ code: "EVL-12", path: ["params", "p"] });
+  });
+
+  it("rejects an exponent of 4,001 in a library at its import", () => {
+    const lib = 'madori_library: "1.0"\ncomponents:\n  c: {nodes: {p: [1e4001, 0]}}\n';
+    const doc = `${H}imports:\n  lx: {path: lib.yaml, sha256: "${sha(lib)}"}\n`;
+    expect(error(run(doc, { "/lib.yaml": lib }))).toEqual({ code: "EVL-12", path: ["imports", "lx"] });
+  });
+
+  it("rejects an exponent of 4,001 in a change document with CHG-01 and in its base with CHG-04", () => {
+    const base = `${H}site: {v: 1e4001}\n`;
+    const changes = (b: string, value: string) =>
+      `madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "${sha(b)}"}\nchanges:\n  - {op: set, target: x, path: v, value: ${value}}\n`;
+    const plainBase = `${H}site: {v: 1}\n`;
+    expect(error(applyChanges("/c.yaml", { readFile: files({ "/c.yaml": changes(plainBase, "1e4001"), "/b.yaml": plainBase }) }))).toEqual({
+      code: "CHG-01",
+      path: [],
+    });
+    expect(error(applyChanges("/c.yaml", { readFile: files({ "/c.yaml": changes(base, "1"), "/b.yaml": base }) }))).toEqual({
+      code: "CHG-04",
+      path: ["base"],
+    });
   });
 });
 

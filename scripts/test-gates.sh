@@ -290,6 +290,28 @@ sed -i '0,/text: /s/text: /text: changed /' "$COPY/spec/definitions/rules.yaml"
 gate_case "S4 G-MD-MODEL-FRESH fails when the export changes rules.json" fail G-MD-MODEL-FRESH \
   "src/core/generated/rules.json"
 restore
+sed -i '0,/stage: validate/s/stage: validate/stage: schema/' "$COPY/spec/definitions/rules.yaml"
+gate_case "S4 G-MD-MODEL-FRESH fails when a rule's stage changes rule-codes.ts" fail G-MD-MODEL-FRESH \
+  "src/core/generated/rule-codes.ts"
+restore
+# export_stop_case <name> <message of the export>: the export stops before it writes any output.
+export_stop_case() {
+  gate_case "$1" fail G-MD-MODEL-FRESH "$2"
+  local out
+  out=$(copy_git status --porcelain --untracked-files=all -- src/core/generated)
+  record "$1, and writes nothing" "$([ $? -eq 0 ] && [ -z "$out" ] && echo 1 || echo 0)" "$out"
+  restore
+}
+sed -i '/{code: DRV-05,/p' "$COPY/spec/definitions/rules.yaml"
+export_stop_case "RC-S10 G-MD-MODEL-FRESH fails on a code listed twice in one stage" \
+  "rules.yaml: code DRV-05 is listed twice"
+sed -i 's/{code: DRV-05, stage: derive/{code: EVL-01, stage: derive/' "$COPY/spec/definitions/rules.yaml"
+export_stop_case "RC-S10 G-MD-MODEL-FRESH fails on a code listed in two stages" \
+  "rules.yaml: code EVL-01 is listed twice"
+sed -i 's/{code: DRV-05, stage: derive, severity: warning/{code: DRV-05, stage: derive, severity: warn/' \
+  "$COPY/spec/definitions/rules.yaml"
+export_stop_case "RC-S10 G-MD-MODEL-FRESH fails on a misspelled severity" \
+  "rules.yaml: unknown severity warn of DRV-05"
 rm "$COPY/conformance/export_model.py"
 gate_case "S5 G-MD-MODEL-FRESH fails when its export script is missing" fail G-MD-MODEL-FRESH
 restore
@@ -493,9 +515,9 @@ record "S19 no file of the working tree, ignored ones and node_modules included,
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$newer"
 
 # The S items of plans/gate-hardening.md §5.3 assigned to this script, plus S16, S18, S20, and S24, which it
-# also checks, those of plans/ci-tidy.md §5.3 with the prefix CT-, and those of plans/layer-order.md §5.3 with
-# the prefix LO-. S35 is the check below.
-expected="CT-S9 CT-S10 CT-S13 CT-S18 LO-S7 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 \
+# also checks, those of plans/ci-tidy.md §5.3 with the prefix CT-, those of plans/layer-order.md §5.3 with
+# the prefix LO-, and those of plans/rule-code-type.md §5.3 with the prefix RC-. S35 is the check below.
+expected="CT-S9 CT-S10 CT-S13 CT-S18 LO-S7 RC-S10 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 \
 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37"
 got=$(printf '%s\n' "${covered[@]}" S35 | sort -V -u | paste -sd' ')
 [ "$got" = "$expected" ]

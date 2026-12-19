@@ -1,3 +1,4 @@
+import type { ChangeCode, EvaluateCode, SchemaCode } from "../generated/rule-codes.ts";
 import { Rational } from "../num/rational.ts";
 
 export type Path = readonly (string | number)[];
@@ -11,7 +12,7 @@ export type Env = ValueMap;
 
 export class EvalError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: EvaluateCode | SchemaCode | ChangeCode,
     readonly path: Path,
     message: string,
   ) {

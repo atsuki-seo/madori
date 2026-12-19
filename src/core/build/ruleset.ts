@@ -1,5 +1,6 @@
 import bundled from "../generated/ruleset-jp-fair-display.json" with { type: "json" };
 import { Rational } from "../num/rational.ts";
+import { nearestDouble } from "../validate/schema.ts";
 
 export type Ruleset = Record<string, unknown>;
 
@@ -36,7 +37,7 @@ function integer(v: unknown, what: string): bigint {
 function real(v: unknown, what: string): number {
   if (typeof v === "number") return v;
   if (typeof v === "bigint") return Number(v);
-  if (v instanceof Rational) return Number(v.num) / Number(v.den);
+  if (v instanceof Rational) return nearestDouble(v);
   throw new RulesetError(`ruleset ${what}: expected a number`);
 }
 

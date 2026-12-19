@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import toJsonAdapter from "../scripts/adapters/to_json.ts";
 import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { joTenths, tsuboHundredths } from "../src/core/num/area.ts";
-import { decimalString, parseDecimal, rationalFromYaml } from "../src/core/num/decimal.ts";
+import { parseSourceText, type SourceMap } from "../src/core/evaluate/load.ts";
+import { BEYOND_SPEC } from "../src/core/expr/limits.ts";
+import { EvalError } from "../src/core/expr/value.ts";
+import { decimalString, parseDecimal } from "../src/core/num/decimal.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
 const q = (text: string): Rational => {
@@ -66,25 +69,134 @@ describe("Rational", () => {
   });
 });
 
-describe("rationalFromYaml (S2)", () => {
-  it("reads decimals by their shortest text", () => {
-    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].forEach((x, i) => {
-      expect(rationalFromYaml(x), String(x)).toEqual(Rational.of(BigInt(i + 1), 10n));
-    });
-    expect(rationalFromYaml(1e21)).toEqual(Rational.of(10n ** 21n));
-    expect(rationalFromYaml(1.5e-7)).toEqual(Rational.of(15n, 10n ** 8n));
-    expect(rationalFromYaml(-2.25)).toEqual(q("-9/4"));
-    expect(rationalFromYaml(-0)).toEqual(Rational.ZERO);
+// Expected values are written by hand from the decimal text.
+describe("the YAML reader reads numbers from their text (exact-literals S1-S4, S13)", () => {
+  const read = (text: string): unknown => (parseSourceText(`v: ${text}\n`, []) as SourceMap).get("v");
+  const rejection = (text: string): { code: string; message: string } => {
+    try {
+      parseSourceText(text, []);
+    } catch (e) {
+      if (e instanceof EvalError) return { code: e.code, message: e.message };
+      throw e;
+    }
+    throw new Error(`${JSON.stringify(text)} was read`);
+  };
+
+  it("reads decimals that a double cannot hold (S1)", () => {
+    expect(read("12345678901234567890.5")).toEqual(q("24691357802469135781/2"));
+    expect(read("0.30000000000000001")).toEqual(q("30000000000000001/100000000000000000"));
+    expect(read("12345678901234567.89")).toEqual(q("1234567890123456789/100"));
+  });
+
+  it.each<[string, bigint | string]>([
+    ["0.1", "1/10"],
+    ["1e3", 1000n],
+    ["1.5e-3", "3/2000"],
+    ["-0.0", 0n],
+    ["+5", 5n],
+    ["0o17", 15n],
+    ["0x1F", 31n],
+    [".5", "1/2"],
+    ["5.", 5n],
+    ["+.5", "1/2"],
+    ["-.5", "-1/2"],
+    ["+1.5", "3/2"],
+    ["1E3", 1000n],
+    ["1e+3", 1000n],
+    ["5.e3", 5000n],
+    [".5e-3", "1/2000"],
+    ["1.e5", 100000n],
+    ["00.5", "1/2"],
+    ["1e00001", 10n],
+    ["12.0", 12n],
+  ])("reads %s, a number of the YAML 1.2 core schema (S2)", (text, want) => {
+    expect(read(text)).toEqual(typeof want === "bigint" ? want : q(want));
   });
 
   it("keeps integers above 2^53", () => {
-    expect(rationalFromYaml(9007199254740993n)).toEqual(q("9007199254740993"));
-    expect(rationalFromYaml(-(2n ** 80n))).toEqual(Rational.of(-(2n ** 80n)));
+    expect(read("9007199254740993")).toBe(9007199254740993n);
+    expect(read("-1208925819614629174706176")).toBe(-(2n ** 80n));
   });
 
-  it("rejects non-finite numbers", () => {
-    expect(() => rationalFromYaml(Number.NaN)).toThrow(RangeError);
-    expect(() => rationalFromYaml(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  it.each(["1_000", "0b101", "1:30", "1_000.5", '"0.1"', "'1e400'"])("reads %s as a string (S3)", (text) => {
+    expect(read(text)).toBe(text.replace(/^["']|["']$/g, ""));
+  });
+
+  it("reads a plain scalar over two lines, and numbers of YAML 1.1 under a %YAML 1.1 directive, as strings (S3)", () => {
+    expect(read("1\n  .5")).toBe("1 .5");
+    const doc = parseSourceText("%YAML 1.1\n---\nv: [1:30, 1_000.5, 0b101]\n", []) as SourceMap;
+    expect(doc.get("v")).toEqual(["1:30", "1_000.5", "0b101"]);
+  });
+
+  it.each<[string, bigint | Rational]>([
+    ["1e4000", 10n ** 4000n],
+    ["-1e4000", -(10n ** 4000n)],
+    ["1e-4000", Rational.of(1n, 10n ** 4000n)],
+    ["1E+04000", 10n ** 4000n],
+    ["0.001e4000", 10n ** 3997n],
+  ])("reads %s, whose exponent is within ±4,000 (S4)", (text, want) => {
+    expect(read(text)).toEqual(want);
+  });
+
+  // The bound counts the exponent as written, so 0.001e4002 (10^3999) and 1000e-4001 (10^-3998) are
+  // beyond it too, and it is checked before 10^exponent is computed.
+  it.each(["1e4001", "-1e4001", "1e-4001", "1e+004001", "1e010000", "0.001e4002", "1000e-4001", "1e1000000000", "1e100000000"])(
+    "rejects %s, whose exponent is beyond ±4,000, with EVL-12 (S4)",
+    (text) => {
+      const r = rejection(`site: {v: ${text}}\n`);
+      expect(r.code).toBe("EVL-12");
+      expect(r.message).toContain(`the exponent of ${text} at line 1, column 11 is beyond ±4000`);
+      expect(r.message).toContain(BEYOND_SPEC);
+    },
+  );
+
+  it("rejects a huge exponent before computing the power: 1e100000000 within 200 ms (S4)", () => {
+    const start = performance.now();
+    expect(rejection("site: {v: 1e100000000}\n").code).toBe("EVL-12");
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
+  it("rejects !!float 1e100000000 for its tag (S4)", () => {
+    expect(rejection("v: !!float 1e100000000\n")).toEqual({
+      code: "EVL-12",
+      message: "documents use no anchors, aliases, or tags (found tag tag:yaml.org,2002:float)",
+    });
+  });
+
+  it("reads exponents beyond a double's range exactly (S13)", () => {
+    expect(read("1e400")).toBe(10n ** 400n);
+    expect(read("1e-400")).toEqual(Rational.of(1n, 10n ** 400n));
+    expect(read("2.5e-324")).toEqual(Rational.of(1n, 4n * 10n ** 323n));
+  });
+
+  it("leaves .inf, -.inf, and .nan as the doubles the evaluator rejects (S13)", () => {
+    expect(read(".inf")).toBe(Number.POSITIVE_INFINITY);
+    expect(read("-.inf")).toBe(Number.NEGATIVE_INFINITY);
+    expect(read(".nan")).toBeNaN();
+  });
+
+  // digits * 10^(places - exponent) is the integer the digits make; Rational arithmetic, not the reader,
+  // computes the check.
+  it("reads seeded random decimals exactly (S1, S2)", () => {
+    let seed = 20261219;
+    const next = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    const digits = (n: number) => Array.from({ length: n }, () => String(next(10))).join("");
+    for (let i = 0; i < 500; i++) {
+      const sign = ["", "-", "+"][next(3)]!;
+      const int = digits(1 + next(25));
+      const frac = digits(next(25));
+      const exponent = next(3) === 0 ? 0 : next(81) - 40;
+      const text = `${sign}${int}.${frac}${exponent === 0 ? "" : `${["e", "E"][next(2)]}${exponent}`}`;
+      const v = read(text);
+      expect(typeof v === "bigint" || (v instanceof Rational && !v.isInteger()), text).toBe(true);
+      const r = typeof v === "bigint" ? Rational.of(v) : (v as Rational);
+      const k = frac.length - exponent;
+      const scaled = k >= 0 ? r.mul(Rational.of(10n ** BigInt(k))) : r.div(Rational.of(10n ** BigInt(-k)));
+      expect(scaled, text).toEqual(Rational.of(BigInt(sign + int + frac)));
+    }
   });
 });
 

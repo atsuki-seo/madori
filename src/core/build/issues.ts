@@ -2,6 +2,7 @@ import type { Data, DataMap } from "../evaluate/data.ts";
 import { Rational } from "../num/rational.ts";
 import type { Severity } from "../validate/issue.ts";
 import { issue } from "../validate/issue.ts";
+import { nearestDouble } from "../validate/schema.ts";
 
 export interface BuildIssue {
   readonly code: string;
@@ -27,6 +28,6 @@ export function list(d: DataMap | undefined, key: string): readonly DataMap[] {
 
 export function toDouble(v: Data | undefined): number | undefined {
   if (typeof v === "bigint") return Number(v);
-  if (v instanceof Rational) return Number(v.num) / Number(v.den);
+  if (v instanceof Rational) return nearestDouble(v);
   return undefined;
 }

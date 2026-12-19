@@ -409,3 +409,15 @@
   reference: "counts the building floor bf1 itself and its space bf1 as bf1/bf1: CHG-01 at changes/0, the target is not unique"
   ts: "scope/id names an element inside the scope (7), so bf1/bf1 is the space alone and its name becomes Z"
   test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > reads scope/id as an element inside the scope, never the scope element itself (S8)"
+- case: evaluate/case-evaluate-decimal_beyond_double.json
+  type: spec-governs
+  spec: "5.2, 3.1"
+  reference: "reads a decimal through a double (Fraction(repr(v))): 12345678901234567890.5 becomes 12345678901234567000, 0.30000000000000001 becomes 0.3, and 12345678901234567.89 becomes 12345678901234568"
+  ts: "reads each decimal from its text as the rational it denotes: 24691357802469135781/2, 30000000000000001/100000000000000000, and 1234567890123456789/100"
+  test: "test/evaluate.test.ts > exact decimals (exact-literals S1, S5, S6, S8, S11-S13) > reads decimals that a double cannot hold from their text"
+- case: changes/case-changes-set_decimal_beyond_double.json
+  type: spec-governs
+  spec: "5.2, 3.1"
+  reference: "reads the set value 0.30000000000000001 through a double, so the room's ext holds 0.3"
+  ts: "reads the value from its text, so the room's ext holds 30000000000000001/100000000000000000"
+  test: "test/evaluate.test.ts > exact decimals (exact-literals S1, S5, S6, S8, S11-S13) > reads a decimal in a change document and in its base from the text (S5)"

@@ -4,7 +4,7 @@ import buildAdapter, { rulesetWith } from "../scripts/adapters/build.ts";
 import { toData } from "../scripts/adapters/validate.ts";
 import { compareResult, type Fixture, parseDivergences, parseFixture, type ValueObject } from "../scripts/lib/fixtures.ts";
 import type { Data } from "../src/core/evaluate/data.ts";
-import { type BuildOutput, build, type Ruleset } from "../src/core/index.ts";
+import { type BuildOutput, build, evaluate, type Ruleset } from "../src/core/index.ts";
 import bundled from "../src/core/generated/ruleset-jp-fair-display.json" with { type: "json" };
 
 const DIR = "conformance/fixtures/build";
@@ -345,5 +345,24 @@ describe("non-conformant documents (S82)", () => {
 
   it("builds a document with only warnings and keeps them in the issues", () => {
     expect(codes(built("case-build-build_with_warning_only"))).toContain("EDG-02");
+  });
+});
+
+describe("numbers beyond a double reach build exactly (exact-literals S5)", () => {
+  // Numerator and denominator both exceed 2^1024, so dividing their doubles would give NaN.
+  const longThird = `0.${"3".repeat(320)}`;
+  const built = (northDeg: string) => {
+    const text = readFileSync("spec/examples/minimal_1k.yaml", "utf8").replace("north_deg: 0, corner: true", `north_deg: ${northDeg}, corner: true`);
+    const r = evaluate("m.yaml", { readFile: (p) => (p === "m.yaml" ? new TextEncoder().encode(text) : undefined) });
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    const b = build(r.doc);
+    if (!b.ok) throw new Error(JSON.stringify(b.items));
+    return JSON.stringify(b.result, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  };
+
+  it("derives finite values from a north_deg whose rational exceeds the double range, as from its nearest double", () => {
+    const exact = built(longThird);
+    expect(exact).not.toContain("NaN");
+    expect(exact).toBe(built("0.3333333333333333"));
   });
 });

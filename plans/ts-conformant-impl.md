@@ -1,4 +1,5 @@
 # Implementation plan: a conformant TypeScript implementation of madori 1.0 (ts-conformant-impl)
+Status: complete; README describes the current layout.
 
 - Created: 2026-12-18
 - Source: the madori 1.0 spec bundle (`spec/`, extracted from `madori-spec-1.0.zip` and imported in commit `b6ef7b1`). It contains the spec document `spec/SPEC.md` (normative) and the Python reference implementation `spec/tools/*.py` (about 3,000 lines; depends on PyYAML, shapely, jsonschema, and referencing). The bundle names no author and no license (D2). Investigation used a temporary venv outside the repository (not added to the repository)

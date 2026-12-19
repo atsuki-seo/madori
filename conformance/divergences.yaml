@@ -177,16 +177,16 @@
   test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)"
 - case: evaluate/case-evaluate-heights_key_template_clash.json
   type: spec-governs
-  spec: "5.4, 3.5"
+  spec: "5.4"
   reference: "the key p{k} with k = 1 overwrites p1: the height of p1 is 2600"
-  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table"
+  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table. EVL-17's text is about node ids; applying it to a height table's keys is this implementation's reading"
   test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)"
 - case: evaluate/case-evaluate-repeat_variable_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.6"
-  reference: "walks the values of a repeat variable under the variable's name, so label and size keep \"=2*m\" as text: line is \"=2*m/1820\""
+  reference: "walks the values of a repeat variable under the variable's name, so label, a text field, keeps \"=2*m\" as text while size does not: line is \"=2*m/1820\""
   ts: "text is a property of fields, not of variable names (3.5): both values are 1820, line is \"1820/1820\""
-  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates repeat variables label and size given =2*m, where the reference keeps the text (S7)"
+  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates the repeat variable label given =2*m, as it does size, where the reference keeps label's text (S7)"
 - case: evaluate/case-evaluate-node_id_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.8"
@@ -262,13 +262,13 @@
 - case: evaluate/case-evaluate-repeat_range_name_open_paren.json
   type: spec-governs
   spec: "5.6"
-  reference: "parses the end \"(2\" as an expression: EVL-01 at the repeat"
+  reference: "evaluates the start zz before parsing the end \"(2\": EVL-02 at the repeat"
   ts: "both ends are parsed before either is evaluated, and a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
-  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > checks the form of both ends before evaluating either (S12)"
 - case: evaluate/case-components-param_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.9"
-  reference: "walks a given parameter under its name, so name keeps \"=2*m\" as text, and crashes with an uncaught TypeError transforming the node"
+  reference: "walks a given parameter under its name, so name, a text field, keeps \"=2*m\" as text while size does not, and crashes with an uncaught TypeError transforming the node"
   ts: "text is a property of fields, not of parameter names (3.5): the node c_p is at [1820, 1820]"
   test: "test/evaluate.components.test.ts > component parameters named like text fields (evaluate-fixes S6, S8) > evaluates parameters name and size given =2*m, where the reference crashes"
 - case: evaluate/case-components-default_named_like_text.json
@@ -283,3 +283,33 @@
   reference: "evaluates defaults in the order declared, so age reads the document's as_of and x the document's w: c_p at [7, 1]"
   ts: "defaults are evaluated in the order their references set (5.5), reading the component's as_of and w: c_p at [10, 500]"
   test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads the component's own as_of and w declared after the defaults that use them"
+- case: evaluate/case-evaluate-node_named_ext.json
+  type: spec-governs
+  spec: "5.1, 3.5"
+  reference: "skips every key named ext, a node id included: the node ext stays at [\"=m\", 0] and its height \"=m\""
+  ts: "only the extension field ext is copied unevaluated (5.1); a node id is not a field (3.5): the node ext is at [910, 0] and its height is 910"
+  test: "test/evaluate.test.ts > a node named ext (evaluate-fixes S21) > evaluates the point and the height of a node named ext, where the reference keeps the text (S21)"
+- case: evaluate/case-evaluate-floors_value_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen list of building floors as a value, where include is not allowed: EVL-12 at the floor's include"
+  ts: "cases is resolved first and the list chosen holds the building floors (6.2): the floor holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose as the whole value of floors (S20)"
+- case: evaluate/case-components-include_params_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "reads the cases table as the parameters given, so cases is a parameter the component does not have: EVL-08 at params.cases"
+  ts: "cases is resolved first and the branch chosen is the parameters given (6.2): w is 1, c_p at [1, 0]"
+  test: "test/evaluate.components.test.ts > params written as cases (evaluate-fixes S22) > gives the parameters of the branch chosen, where the reference reports EVL-08"
+- case: evaluate/case-components-default_template_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so the template {b} of a reads b before b has a value: EVL-02 at params.a"
+  ts: "defaults are evaluated in the order their references set (5.5), the parts of a template included: the node c_p7"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads b, declared later, in a template default and a cases default, where the reference reports EVL-02"
+- case: evaluate/case-components-default_cases_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so the condition of a's cases reads b before b has a value: EVL-02 at its when"
+  ts: "defaults are evaluated in the order their references set (5.5), the conditions of cases included: a is 1, c_p at [1, 0]"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads b, declared later, in a template default and a cases default, where the reference reports EVL-02"

@@ -373,6 +373,16 @@ describe("keys in added content (rules-fixes S1-S3, S10)", () => {
     expect(fail(MANSION, mansion(rules))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
   });
 
+  it.each(["nodes", "heights"])("reads = under a %s id named like a text field or ext as an expression (EVL-13)", (field) => {
+    for (const id of ["name", "ext"]) {
+      const rules = light("f", "=unit.corner", `, spec: {${field}: {${id}: '=unit.floor'}}`);
+      expect(fail(MANSION, mansion(rules)), id).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+    }
+    expect(lastAdded(light("f", "=unit.corner", `, spec: {${field}: {name: =w / 91, ext: =w / 91}}`)).spec).toEqual({
+      [field]: { name: 40n, ext: 40n },
+    });
+  });
+
   it.each(["nodes", "heights"])("expands a %s key that reads parameters (S3)", (field) => {
     expect(lastAdded(light("f", "=unit.corner", `, spec: {${field}: {'n{top}': 1}}`)).spec).toEqual({ [field]: { n10: 1n } });
   });

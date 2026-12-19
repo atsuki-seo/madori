@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a default written as cases reads b in its condition, declared after it (SPEC 5.5, 5.9)",
+ "claims": [
+  "S21",
+  "S28",
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  pt:\n    params:\n      a:\n        default:\n          cases:\n            - when: =b > 0\n              then: 1\n            - else: 2\n      b: {default: 5}\n    nodes:\n      p: [=a, 0]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: pt, as: c}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [
+    "components",
+    "pt",
+    "params",
+    "a",
+    "cases",
+    0,
+    "when"
+   ],
+   "message": "名前「b」が定義されていません"
+  }
+ }
+}

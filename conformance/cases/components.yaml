@@ -371,7 +371,7 @@ cases:
                   include: [{component: c, as: k, at: [10, 10]}]
   - name: param_named_like_text
     claims: [S30]
-    title: component parameters named name and size take =2*m as an expression (SPEC 3.5)
+    title: a component parameter named name, a text field, takes =2*m as an expression, as size does (SPEC 3.5)
     evaluate:
       files:
         case.src.yaml: |
@@ -429,6 +429,81 @@ cases:
                 w: {default: 500}
               nodes:
                 p: [=age, =x]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]
+  - name: include_params_cases
+    claims: [S28, S30]
+    title: an include entry's params written as cases gives the parameters of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              params:
+                w: {}
+              nodes:
+                p: [=w, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        - component: pt
+                          as: c
+                          params:
+                            cases:
+                              - when: =big
+                                then: {w: 1}
+                              - else: {w: 2}
+  - name: default_template_order
+    claims: [S21, S30]
+    title: a default written as the template {b} reads b, declared after it (SPEC 5.5, 5.9)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            pt:
+              params:
+                a: {default: "{b}"}
+                b: {default: 7}
+              nodes:
+                "p{a}": [0, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]
+  - name: default_cases_order
+    claims: [S21, S28, S30]
+    title: a default written as cases reads b in its condition, declared after it (SPEC 5.5, 5.9)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          components:
+            pt:
+              params:
+                a:
+                  default:
+                    cases:
+                      - when: =b > 0
+                        then: 1
+                      - else: 2
+                b: {default: 5}
+              nodes:
+                p: [=a, 0]
           buildings:
             - id: b
               unit_types:

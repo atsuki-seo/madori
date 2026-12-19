@@ -50,6 +50,7 @@ console.log("expr/" + file);') || setup_failed "picking an expr case"
 # (messages, issue order and repetition, build.generator, provenance.evaluator, key order).
 # FAKE_CR=rounded answers with the float_check.correctly_rounded values in place of the reference's;
 # FAKE_CR=other answers with a value there that equals neither.
+# FAKE_SHAPE=bad answers with a result that has neither the ok nor the error shape.
 cat > "$TMP/adapters/_fake.ts" <<EOF
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -103,6 +104,7 @@ export function fake(kind: string): (input: Value) => unknown {
   return (input) => {
     const hit = cases.find((c) => valuesEqual(c.input, input));
     if (hit === undefined) throw new Error("no oracle case for this input");
+    if (process.env.FAKE_SHAPE === "bad") return { ok: 1, error: {} };
     return withCorrectlyRounded(perturb(kind, hit.expect), hit.correctlyRounded);
   };
 }
@@ -157,6 +159,13 @@ change_expect() {
     fs.writeFileSync(f, JSON.stringify(j));' "$TMP/fixtures/$EXPR_OK"
 }
 
+change_input() {
+  node -e '
+    const fs = require("fs"), f = process.argv[1], j = JSON.parse(fs.readFileSync(f, "utf8"));
+    j.input.src = "(" + j.input.src + ") + 0";
+    fs.writeFileSync(f, JSON.stringify(j));' "$TMP/fixtures/$EXPR_OK"
+}
+
 restore() {
   cp "$TMP/oracle/$EXPR_OK" "$TMP/fixtures/$EXPR_OK"
   printf '[]\n' > "$TMP/divergences.yaml"
@@ -184,6 +193,24 @@ divergence "$EXPR_OK" partial
 run "4a divergence missing a field is incomplete" 1 "r.incomplete === 1 && r.stale === 0 && r.failed === 0" --require
 divergence "$EXPR_OK" full
 run "4b completing it accepts the changed case" 0 "r.incomplete === 0 && r.failed === 0 && r.divergences === 1" --require
+cat "$TMP/divergences.yaml" "$TMP/divergences.yaml" > "$TMP/twice.yaml" && mv "$TMP/twice.yaml" "$TMP/divergences.yaml"
+run "4c a second entry for the same case is incomplete" 1 \
+  "r.incomplete === 1 && r.diverged === 1 && r.failed === 0 && r.divergences === 2" --require
+divergence "$EXPR_OK" partial
+run "4d an incomplete entry still accepts its case, and passes without --require" 0 \
+  "r.incomplete === 1 && r.diverged === 1 && r.failed === 0"
+restore
+
+change_input
+divergence "$EXPR_OK" full
+run "4e a listed case whose adapter threw fails" 1 "r.failed === 1 && r.diverged === 0 && r.stale === 0" --require
+restore
+divergence "$EXPR_OK" full
+run "4f a listed case whose kind has no adapter fails" 1 \
+  "r.unimplemented === $EXPR_CASES && r.diverged === 0 && r.stale === 0" \
+  --fixtures "$TMP/expr-only" --adapters "$TMP/no-adapters" --require
+FAKE_SHAPE=bad run "4g a listed case whose adapter result is malformed is diverged" 1 \
+  "r.diverged === 1 && r.failed === $CASES - 1 && r.stale === 0" --require
 restore
 
 run "5a kind with no adapter is unimplemented" 1 "r.checked === $EXPR_CASES && r.unimplemented === $EXPR_CASES" \

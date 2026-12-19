@@ -1,5 +1,4 @@
-import type { RuleCode, SchemaCode, ValidateCode } from "../generated/rule-codes.ts";
-import rules from "../generated/rules.json" with { type: "json" };
+import { type RuleCode, type SchemaCode, SEVERITIES, type ValidateCode } from "../generated/rule-codes.ts";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -9,13 +8,9 @@ export interface Issue {
   message: string;
 }
 
-const SEVERITY: ReadonlyMap<string, Severity> = new Map(rules.map((r) => [r.code, r.severity as Severity]));
-
 // The severity always comes from rules.yaml (S52).
 export function severityOf(code: RuleCode): Severity {
-  const severity = SEVERITY.get(code);
-  if (severity === undefined) throw new Error(`unknown rule code ${code}`);
-  return severity;
+  return SEVERITIES[code];
 }
 
 export function issue(code: Issue["code"], message: string): Issue {

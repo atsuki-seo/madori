@@ -15,12 +15,8 @@ sys.path.insert(0, str(SPEC / "definitions"))
 import model  # noqa: E402
 
 
-def write_text(name, text):
-    (OUT / name).write_text(text, encoding="utf-8", newline="\n")
-
-
-def write_json(name, data):
-    write_text(name, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+def json_text(data):
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
 def read_json(path):
@@ -47,12 +43,21 @@ def schemas():
     return {d["$id"]: d for d in sorted(docs, key=lambda d: d["$id"])}
 
 
+SEVERITIES = ("error", "warning", "info")
+
+
 def rules():
     entries = read_yaml(SPEC / "definitions" / "rules.yaml")
     fields = ["code", "stage", "severity", "text"]
+    seen = set()
     for r in entries:
         if sorted(r) != sorted(fields):
             sys.exit(f"rules.yaml: unexpected fields in {r}")
+        if r["code"] in seen:
+            sys.exit(f"rules.yaml: code {r['code']} is listed twice")
+        seen.add(r["code"])
+        if r["severity"] not in SEVERITIES:
+            sys.exit(f"rules.yaml: unknown severity {r['severity']} of {r['code']}")
     return [{k: r[k] for k in fields} for r in entries]
 
 
@@ -73,17 +78,24 @@ def rule_codes_ts(entries):
         lines += [f"export const {s.upper()}_CODES = [", *(f"  {json.dumps(c)}," for c in codes), "] as const;", ""]
     lines += [f"export type {s.capitalize()}Code = (typeof {s.upper()}_CODES)[number];" for s in STAGES]
     lines.append(f"export type RuleCode = {' | '.join(f'{s.capitalize()}Code' for s in STAGES)};")
+    severities = (f"  {json.dumps(r['code'])}: {json.dumps(r['severity'])}," for r in entries)
+    lines += ["", "export const SEVERITIES = {", *severities, "} as const;"]
     return "\n".join(lines) + "\n"
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    write_json("model.json", model_data())
-    write_json("schemas.json", schemas())
+    # Every output is built before any is written, so a stop leaves the directory as it was.
     entries = rules()
-    write_json("rules.json", entries)
-    write_text("rule-codes.ts", rule_codes_ts(entries))
-    write_json("ruleset-jp-fair-display.json", read_yaml(SPEC / "rulesets" / "jp-fair-display.yaml"))
+    outputs = {
+        "model.json": json_text(model_data()),
+        "schemas.json": json_text(schemas()),
+        "rules.json": json_text(entries),
+        "rule-codes.ts": rule_codes_ts(entries),
+        "ruleset-jp-fair-display.json": json_text(read_yaml(SPEC / "rulesets" / "jp-fair-display.yaml")),
+    }
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, text in outputs.items():
+        (OUT / name).write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

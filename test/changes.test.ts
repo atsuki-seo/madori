@@ -308,3 +308,159 @@ describe("provenance (S48)", () => {
     expect(get(out, "provenance")).toEqual({ evaluator: { name: "x", version: "1" }, changes: ["a".repeat(64), "b".repeat(64)] });
   });
 });
+
+describe("targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10)", () => {
+  const fixtureFiles = (id: string): Record<string, string> =>
+    (JSON.parse(readFileSync(join("conformance/fixtures", `${id}.json`), "utf8")) as { input: { files: Record<string, string> } }).input
+      .files;
+  const fromFiles = (files: Record<string, string>): EvalResult =>
+    applyChanges("case.changes.yaml", { readFile: (p) => (Object.hasOwn(files, p) ? encoder.encode(files[p]!) : undefined) });
+  const fromFixture = (id: string) => fromFiles(fixtureFiles(id));
+  const baseOf = (id: string, file: string) => fixtureFiles(id)[file]!;
+
+  const EXT_BASE = baseOf("changes/case-changes-remove_target_in_ext", "ext_base.yaml");
+  const SCOPES_BASE = baseOf("changes/case-changes-scope_lists_in_ext", "ext_scopes_base.yaml");
+  const PROVENANCE_BASE = baseOf("changes/case-changes-remove_target_in_provenance", "provenance_base.yaml");
+
+  const onBase = (base: string, changes: string): EvalResult =>
+    fromFiles({
+      "case.changes.yaml": `madori_changes: "1.0"\nbase: {path: b.yaml, sha256: "${sha256(base)}"}\nchanges:\n${changes}`,
+      "b.yaml": base,
+    });
+  const swap = (base: string, from: string, to: string) => {
+    expect(base).toContain(from);
+    return base.replace(from, to);
+  };
+  const errorOf = (r: EvalResult) => (r.ok ? "applied" : { code: r.error.code, path: [...r.error.path], message: r.error.message });
+  const docOf = (r: EvalResult): DataMap => {
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    return r.doc;
+  };
+  const notFound = (address: string) => ({
+    code: "CHG-01",
+    path: ["changes", 0],
+    message: expect.stringContaining(`"${address}" does not exist`),
+  });
+  const parsed = (text: string) => sourceToData(parseSource(encoder.encode(text), []), []) as DataMap;
+  const room = (doc: DataMap) => byId(get(level(doc), "spaces"), "room");
+  const SET_ROOM = "  - {op: set, target: type_1k/room, path: floor_finish, value: tatami}";
+  const SET_U101 = '  - {op: set, target: u101, path: room_number, value: "101A"}';
+
+  it("rejects remove, replace, and set of an id that exists only inside ext, and changes nothing (S1)", () => {
+    for (const id of [
+      "changes/case-changes-remove_target_in_ext",
+      "changes/case-changes-replace_target_in_ext",
+      "changes/case-changes-set_target_in_ext",
+    ]) {
+      expect(errorOf(fromFixture(id)), id).toEqual(notFound("ghost"));
+    }
+    for (const change of [
+      "{op: remove, target: type_1k/ghost_s}",
+      "{op: replace, target: type_1k/ghost_s, value: {id: ghost_s}}",
+      "{op: set, target: type_1k/ghost_s, path: note, value: y}",
+    ]) {
+      expect(errorOf(onBase(EXT_BASE, `  - ${change}`)), change).toEqual(notFound("type_1k/ghost_s"));
+    }
+    expect(errorOf(fromFixture("changes/case-changes-remove_scoped_target_in_ext"))).toEqual(notFound("type_1k/ghost_s"));
+
+    const base = parsed(EXT_BASE);
+    for (const change of [
+      { op: "remove", target: "ghost" },
+      { op: "replace", target: "ghost", value: { id: "ghost", note: "y" } },
+      { op: "set", target: "ghost", path: "note", value: "y" },
+      { op: "set", target: "type_1k/ghost_s", path: "note", value: "y" },
+    ]) {
+      expect(() => applyChangeList(base, [change], "0".repeat(64), schemaIssues)).toThrow(
+        expect.objectContaining({ code: "CHG-01" }),
+      );
+    }
+    expect(base).toEqual(parsed(EXT_BASE));
+    expect(get(base, "buildings", 0, "ext")).toEqual({ "com.acme": { id: "ghost", note: "x" }, "org.example": { id: "u101" } });
+  });
+
+  it("finds an element whose id also sits in ext tables, scoped at two depths and in the document scope (S2)", () => {
+    const doc = docOf(fromFixture("changes/case-changes-target_id_also_in_ext"));
+    expect(room(doc)).toMatchObject({ id: "room", floor_finish: "tatami", ext: { "com.acme": { id: "room" } } });
+    expect(get(level(doc), "ext")).toEqual({ "com.acme": { rooms: [{ id: "room", note: "deep" }], probe: { id: "ghost_s" } } });
+
+    const ownExtOnly = swap(EXT_BASE, "rooms: [{id: room, note: deep}], ", "");
+    const levelExtOnly = swap(EXT_BASE, ", ext: {com.acme: {id: room}}}", "}");
+    for (const base of [ownExtOnly, levelExtOnly]) {
+      const replace = "  - {op: replace, target: type_1k/room, value: {id: room, kind: japanese, boundary: [a, b, c, d]}}";
+      expect(room(docOf(onBase(base, replace)))).toEqual({ id: "room", kind: "japanese", boundary: ["a", "b", "c", "d"] });
+      expect(get(room(docOf(onBase(base, SET_ROOM))), "floor_finish")).toBe("tatami");
+    }
+
+    const unit = docOf(fromFixture("changes/case-changes-document_target_id_also_in_ext"));
+    expect(get(unit, "buildings", 0, "units", 0, "room_number")).toBe("101A");
+    expect(get(unit, "buildings", 0, "ext", "org.example")).toEqual({ id: "u101" });
+    const deeper = swap(EXT_BASE, "org.example: {id: u101}", "org.example: {list: [{deeper: {id: u101}}]}");
+    expect(get(docOf(onBase(deeper, SET_U101)), "buildings", 0, "units", 0, "room_number")).toBe("101A");
+  });
+
+  it("rejects an add whose parent exists only inside ext (S3)", () => {
+    expect(errorOf(fromFixture("changes/case-changes-add_parent_in_ext"))).toEqual(notFound("ghost"));
+    expect(errorOf(onBase(EXT_BASE, "  - {op: add, parent: type_1k/ghost_s, collection: items, value: {id: z}}"))).toEqual(
+      notFound("type_1k/ghost_s"),
+    );
+    const add =
+      "  - {op: add, parent: type_1k/lv, collection: equipment, value: {id: light1, type: light, mount: {kind: ceiling, space: room, at: [1820, 1820]}, spec: {kind: ceiling_socket}}}";
+    expect(ids(get(level(docOf(onBase(EXT_BASE, add))), "equipment"))).toEqual(["light1"]);
+  });
+
+  it("sets the found element's whole ext through path ext; a path cannot name a domain-form ext key (S4)", () => {
+    const doc = docOf(onBase(EXT_BASE, "  - {op: set, target: type_1k/room, path: ext, value: {com.acme: {id: room, x: 1}}}"));
+    expect(get(room(doc), "ext")).toEqual({ "com.acme": { id: "room", x: 1n } });
+    const dotted = onBase(EXT_BASE, "  - {op: set, target: type_1k/room, path: ext.com.acme.x, value: 1}");
+    expect(errorOf(dotted)).toMatchObject({ code: "CHG-04", path: [], message: expect.stringContaining("SCH-01") });
+  });
+
+  it("rejects a target or parent that exists only under provenance, and finds an element also named there (S7)", () => {
+    expect(errorOf(fromFixture("changes/case-changes-remove_target_in_provenance"))).toEqual(notFound("pghost"));
+    expect(errorOf(onBase(PROVENANCE_BASE, "  - {op: add, parent: pghost, collection: items, value: {id: z}}"))).toEqual(
+      notFound("pghost"),
+    );
+    const params = {
+      p: [{ id: "u101" }, { id: "pghost" }],
+      q: { unit_types: [{ id: "type_1k", levels: [{ id: "lv", spaces: [{ id: "room" }] }] }] },
+    };
+    expect(get(parsed(PROVENANCE_BASE), "provenance", "params")).toEqual(params);
+
+    const unit = docOf(fromFixture("changes/case-changes-target_id_also_in_provenance"));
+    expect(get(unit, "buildings", 0, "units", 0, "room_number")).toBe("101A");
+    expect(get(unit, "provenance", "params")).toEqual(params);
+    const scoped = docOf(fromFixture("changes/case-changes-scope_lists_in_provenance"));
+    expect(get(room(scoped), "floor_finish")).toBe("tatami");
+    expect(get(scoped, "provenance", "params")).toEqual(params);
+  });
+
+  it("reads scope/id as an element inside the scope, never the scope element itself (S8)", () => {
+    expect(errorOf(fromFixture("changes/case-changes-scope_address_names_scope_unit_type"))).toEqual(notFound("type_1k/type_1k"));
+    expect(errorOf(fromFixture("changes/case-changes-scope_address_names_scope_floor"))).toEqual(notFound("bf2/bf2"));
+
+    const inUnitType = docOf(fromFixture("changes/case-changes-scope_address_inner_unit_type"));
+    const unitType = get(inUnitType, "buildings", 0, "unit_types", 0);
+    expect(get(unitType, "status")).toBeUndefined();
+    expect(get(unitType, "equipment")).toEqual([
+      { id: "type_1k", type: "ventilation_24h", mount: { kind: "unit" }, status: "optional" },
+    ]);
+
+    const inFloor = docOf(fromFixture("changes/case-changes-scope_address_inner_floor"));
+    const floor = get(inFloor, "buildings", 0, "floors", 0);
+    expect(get(floor, "name")).toBeUndefined();
+    expect(get(byId(get(floor, "spaces"), "bf1"), "name")).toBe("Z");
+  });
+
+  it("finds a circuit inside an equipment's spec (S9)", () => {
+    const doc = ok("  - {op: set, target: type_1k/c1, path: ampere, value: 20}");
+    expect(get(equipment(doc, "board"), "spec", "circuits", 0)).toMatchObject({ id: "c1", ampere: 20n });
+  });
+
+  it("makes no scope and no hit of unit_types or floors inside ext (S10)", () => {
+    expect(get(room(docOf(fromFixture("changes/case-changes-scope_lists_in_ext"))), "floor_finish")).toBe("tatami");
+    expect(errorOf(fromFixture("changes/case-changes-remove_scope_element_in_ext"))).toEqual(notFound("ghost_t"));
+    const floors = swap(SCOPES_BASE, "{com.acme: {unit_types:", "{com.acme: {floors:");
+    expect(get(room(docOf(onBase(floors, SET_ROOM))), "floor_finish")).toBe("tatami");
+    expect(errorOf(onBase(floors, "  - {op: remove, target: ghost_t}"))).toEqual(notFound("ghost_t"));
+  });
+});

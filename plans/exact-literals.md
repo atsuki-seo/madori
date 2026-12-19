@@ -50,7 +50,8 @@
 
 ### D5. Exponent bound [Decided]
 
-- **Decision:** a decimal literal whose exponent exceeds 10,000 in absolute value is rejected with EVL-03 as a limit of this implementation (`BEYOND_SPEC`), alongside the limits of `src/core/expr/limits.ts`; README's limit table lists it. (2026-12-19, decided on the recommendation: 10^10000 needs about 33,000 bits, under the 65,536-bit limit on computed numbers, and no floor plan writes such a number.)
+- **Decision:** a decimal literal whose written exponent exceeds 4,000 in absolute value is rejected with EVL-12 as a limit of this implementation (`BEYOND_SPEC`), like the reader's other limits; in a change document it becomes CHG-01 and in its base CHG-04, as the reader's errors do there. The bound is checked before the power is computed. README's limit table lists it. (2026-12-19, decided on the recommendation, revised after the plan audit: 10^4000 has 4,001 digits, under Python's 4,300-digit limit for reading an integer, so the reference can still read every output; the first draft's 10,000 let a short literal make an output PyYAML refuses.)
+- A long fraction without an exponent is not bounded by the reader; its denominator meets the 65,536-bit limit at the first arithmetic.
 
 ---
 
@@ -68,19 +69,23 @@
 
 - **S1** `12345678901234567890.5` reads as 24691357802469135781/2, and `0.30000000000000001` as 30000000000000001/100000000000000000.
 - **S2** `0.1` reads as 1/10, `1e3` as 1000, `1.5e-3` as 3/2000, `-0.0` as 0, `+5` as 5, `0o17` as 15, `0x1F` as 31 (the forms the package resolves as numbers).
-- **S3** A literal that YAML 1.2 reads as a string (`1_000`, `0b101`, `1:30`) stays a string.
-- **S4** A decimal exponent beyond ±10,000 is EVL-03 with the limit note; ±10,000 itself is read.
-- **S5** The same reading applies to every YAML the core reads: a document, a library, a change document, its base, a `--param` value, and the CLI's `validate` and `build` input.
+- **S14** Every YAML 1.2 core float form reads exactly: `.5` 1/2, `5.` 5, `+.5` 1/2, `-.5` -1/2, `+1.5` 3/2, `1E3` 1000, `1e+3` 1000, `5.e3` 5000, `.5e-3` 1/2000, `1.e5` 100000, `00.5` 1/2, `1e00001` 10.
+- **S3** A literal that YAML 1.2 reads as a string stays a string: `1_000`, `0b101`, `1:30` (with a `%YAML 1.1` directive too), quoted `"0.1"` and `'1e400'`, and the multi-line plain scalar `1\n  .5`. A number written as a key stays EVL-12, with the key's text in the message.
+- **S4** A written exponent beyond ±4,000 is EVL-12 with the limit note (CHG-01 in a change document, CHG-04 in its base, at `["params", k]` for `--param`); ±4,000 is read, and so is `1e04000`. `1e1000000000` fails with the limit, not a RangeError, and returns at once; `!!float 1e100000000` is the tag's EVL-12.
+- **S11** A YAML number equals an expression's number with the same text: with `p: 0.30000000000000001`, `=p == 0.30000000000000001` is true and `=p == 0.3` false, through `--param` too.
+- **S12** Values that a double would have made equal no longer are: `--param p=0.10000000000000001` against `choices: [0.1, 0.2]` is EVL-14; `offset_mm: 400.0000000000000001` is SCH-01 in validation; an include's `at: [100.00000000000000001, 0]` is EVL-03.
+- **S13** Numbers outside the double range read exactly: `1e400` is 10^400 (SCH-01 in validation outside `ext`, 401 digits inside it), `1e-400` is 1/10^400, `2.5e-324` keeps its value; `.inf` and `.nan` stay EVL-12.
+- **S5** The same reading applies to every YAML the core reads and to every conversion of a read value: a document's body, its parameters and their `choices`, `ext`, a library, a change document, its base, a `--param` value, and the CLI's `validate` and `build` input.
 
 ### 4.2 Round trip and output
 
 - **S6** Evaluating `rt/cottage_bigarea.yaml`, then evaluating its output again, gives the same document (SPEC 6.4).
-- **S7** Every example under `spec/examples/` still evaluates and builds to the same output as before (no example holds such a decimal), and the determinism gate is unchanged.
-- **S8** An integer-valued decimal is written as an integer (`12`), as before.
+- **S7** Every example under `spec/examples/` still evaluates and builds to the same output as before (none of the 1,851 decimals in `spec/` changes in a double), and the determinism gate is unchanged. `G-MD-EXAMPLES` and `G-MD-PYYAML` compare through doubles and so cannot see this change; the tests of §5.2 do.
+- **S8** An integer-valued decimal is an integer in the result (`12.0` and `1e3` are `bigint`), written as `12`, and passes integer fields in validation (`offset_mm: 400.0`, `at: [100.0, 0]`, `rotation_deg: 90.0`).
 
 ### 4.3 Conformance
 
-- **S9** Each fixture whose expected value the reference rounded gets a divergence entry with a test that reads it; if no existing fixture differs, at least one hand-written case (the `prec.yaml` values) records the difference; `G-MD-CONFORMANCE` reports 66 plus the new entries, with 0 stale.
+- **S9** No existing fixture changes (none of the 82 decimals in the fixtures' inputs changes in a double, counted by the plan audit). Hand-written cases with `d.d` decimals only (other forms differ in PyYAML for other reasons) record the difference from the reference, each with a divergence entry and a test that reads it; `G-MD-CONFORMANCE` reports 66 plus the new entries, with 0 stale.
 
 ### 4.4 Version and docs
 
@@ -127,12 +132,16 @@ Expected rationals are written by hand from the decimal text.
 | S1 | normal | `num.test.ts`, `evaluate.test.ts` the two long decimals | convert through `Number` | P1-1 |
 | S2 | normal | `num.test.ts` each form | drop the exponent | P1-1 |
 | S3 | boundary | `num.test.ts` `1_000`, `0b101`, `1:30` | accept YAML 1.1 forms | P1-1 |
-| S4 | boundary | `limits.test.ts` exponent 10,000 and 10,001, both signs | drop the bound | P1-1 |
-| S5 | real path | `evaluate.test.ts` a long decimal through a library, a change document, its base, `--param`, and `validate` | parse only the entry document from text | P1-1 |
-| S6 | real path | `evaluate.test.ts` evaluate twice | — (the round trip is the point) | P1-1 |
+| S4 | boundary | `limits.test.ts` exponent 4,000 and 4,001, both signs, `1e04000`, `1e1000000000`, the change-document and base codes | compute before checking; compare the exponent's text length | P1-1 |
+| S5 | real path | `evaluate.test.ts` a long decimal through parameters, `choices`, `ext`, a library, a change document, its base, `--param`, and `validate` | fix only `parseSource`, not `parseSourceText` | P1-1 |
+| S6 | real path | `evaluate.test.ts` evaluate twice (the document is embedded in the test) | convert through `Number` | P1-1 |
 | S7 | side effects | `G-MD-EXAMPLES`, `G-MD-DETERMINISM` | — (no output is meant to change) | P1-1 |
-| S8 | effects not wanted | `evaluate.test.ts` `12.0` writes `12` | keep the decimal text | P1-1 |
+| S8 | effects not wanted | `evaluate.test.ts` `12.0` and `1e3` are `bigint`; validation passes the integer fields | keep integer-valued decimals as rationals | P1-1 |
 | S9 | data | `test/divergences.test.ts`, `G-MD-CONFORMANCE` | drop an entry | P1-1 |
+| S11 | normal | `evaluate.test.ts` the comparison, also through `--param` | fix only the YAML side or only the expression side | P1-1 |
+| S12 | real path | `evaluate.test.ts`, `api.test.ts` choices, `offset_mm`, `at` | convert through `Number` | P1-1 |
+| S13 | boundary | `num.test.ts`, `evaluate.test.ts` `1e400`, `1e-400`, `2.5e-324`, `.inf` | check finiteness of the text's value | P1-1 |
+| S14 | boundary | `num.test.ts` each form | read with `decimal.ts`'s pattern | P1-1 |
 | S10 | document | `test/readme.test.ts`, `G-EL-VERSION` | bump only `package.json`; drop the limit row | P1-1 |
 
 Coverage check (empty output and 0):
@@ -143,7 +152,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/exact-literals.md | grep -oE '\*\*S[0
 sed -n '/^## 8\./,/^## 9\./p' plans/exact-literals.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the core float forms (S14), equality with expression numbers (S11), choices and validation outcomes that change (S12), numbers outside the double range (S13), the exponent bound's value, code, and order of checking (D5, S4), the integer type of integer-valued decimals (S8), all the read paths (S5), that no fixture changes (S9), string forms and numeric keys (S3), and the embedded round-trip document (S6) were taken. Not taken: `G-MD-EXAMPLES` and `G-MD-PYYAML` compare through doubles (S7 says so; making them exact is beyond this candidate); `build`'s ruleset option converts numbers through doubles, but it is a JavaScript object, not YAML.
 
 ---
 
@@ -186,4 +195,4 @@ None. Every claim is decided by a command.
 ## 10. Risks
 
 - **R1. The `yaml` package does not expose a scalar's source text where the numbers are resolved**: `Parser` tokens keep the source, and `Composer` nodes keep `srcToken`; if neither reaches the resolved value, compose with a custom tag for `tag:yaml.org,2002:float` and `int` whose `resolve` gets the source string, as the package's custom tags do.
-- **R2. A fixture's input holds a decimal a double cannot hold and many fixtures diverge**: each is a real difference from the reference (U1); if more than 20 appear, they share one cause and the entries name it.
+- **R2. A custom tag hides duplicate numeric keys**: the plan audit saw a custom float tag stop the package's duplicate-key check; S3 keeps numeric keys EVL-12 with their text.

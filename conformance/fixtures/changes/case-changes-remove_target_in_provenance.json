@@ -1,0 +1,160 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "a target whose id exists only in provenance.params is CHG-01",
+ "claims": [
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: provenance_base.yaml, sha256: \"5ec8977364875b710c7fcccd7c1cfecc3fb557c66d198bfc6269dca2183a9372\"}\nchanges:\n  - {op: remove, target: pghost}\n",
+   "provenance_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 2\n    built: 2015-04\n    unit_types:\n      - id: type_1k\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, floor: 1, north_deg: 0}\nprovenance:\n  evaluator: {name: madori-ts-evaluator, version: 0.1.3}\n  params:\n    p: [{id: u101}, {id: pghost}]\n    q: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}]}\n"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "bldg",
+     "name": "Wakaba",
+     "kind": "apartment",
+     "structure": "w",
+     "floors_above": 2,
+     "built": "2015-04",
+     "unit_types": [
+      {
+       "id": "type_1k",
+       "levels": [
+        {
+         "id": "lv",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           3640,
+           0
+          ],
+          "c": [
+           3640,
+           3640
+          ],
+          "d": [
+           0,
+           3640
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_da",
+           "from": "d",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "boundary": [
+            "a",
+            "b",
+            "c",
+            "d"
+           ],
+           "floor_finish": "flooring"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u101",
+       "room_number": "101",
+       "type": "type_1k",
+       "mirror": false,
+       "floor": 1,
+       "north_deg": 0
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-ts-evaluator",
+     "version": "0.1.3"
+    },
+    "params": {
+     "p": [
+      {
+       "id": "u101"
+      }
+     ],
+     "q": {
+      "unit_types": [
+       {
+        "id": "type_1k",
+        "levels": [
+         {
+          "id": "lv",
+          "spaces": [
+           {
+            "id": "room"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "changes": [
+     "8c82a0c8f651b0ad8035df6eebd7f91c4f3f609c0e17222f5273998f48dd5997"
+    ]
+   }
+  }
+ }
+}

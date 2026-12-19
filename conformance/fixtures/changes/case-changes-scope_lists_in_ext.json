@@ -1,0 +1,27 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "unit_types inside ext make no scope",
+ "claims": [
+  "S46",
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: ext_scopes_base.yaml, sha256: \"8cd9800ad0a528416ecbdd0f9248eced10adaff2fbfd46fcc2d8589047eb4327\"}\nchanges:\n  - {op: set, target: type_1k/room, path: floor_finish, value: tatami}\n",
+   "ext_scopes_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    ext: {com.acme: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}, {id: ghost_t}]}}\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 2\n    built: 2015-04\n    unit_types:\n      - id: type_1k\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, floor: 1, north_deg: 0}\n"
+  }
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "CHG-01",
+   "path": [
+    "changes",
+    0
+   ],
+   "message": "変更の対象「type_1k/room」が1つに決まりません"
+  }
+ }
+}

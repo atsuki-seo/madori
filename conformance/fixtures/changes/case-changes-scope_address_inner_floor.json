@@ -1,0 +1,27 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "bf1/bf1 names the space bf1 inside the building floor",
+ "claims": [
+  "S46",
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: scope_self_base.yaml, sha256: \"5c7553e7ce71283747877763b63ce55f333bf342ac602fa5623c8b0a0f749b76\"}\nchanges:\n  - {op: set, target: bf1/bf1, path: name, value: Z}\n",
+   "scope_self_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 1\n    built: 2015-04\n    north_deg: 0\n    floors:\n      - id: bf1\n        number: 1\n        elevation_mm: 0\n        nodes: {p: [0, 3640], q: [3640, 3640], r: [3640, 5460], s: [0, 5460]}\n        edges:\n          - {id: bf1_pq, from: p, to: q, kind: virtual}\n          - {id: bf1_qr, from: q, to: r, kind: railing, railing: {height_mm: 1100, type: handrail}}\n          - {id: bf1_rs, from: r, to: s, kind: railing, railing: {height_mm: 1100, type: handrail}}\n          - {id: bf1_sp, from: s, to: p, kind: railing, railing: {height_mm: 1100, type: handrail}}\n        spaces:\n          - {id: bf1, kind: common_corridor, boundary: [p, q, r, s]}\n    unit_types:\n      - id: type_1k\n        equipment:\n          - {id: type_1k, type: ventilation_24h, mount: {kind: unit}}\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, placement: {floor: bf1, origin: [0, 0], rotation_deg: 0}}\n"
+  }
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "CHG-01",
+   "path": [
+    "changes",
+    0
+   ],
+   "message": "変更の対象「bf1/bf1」が1つに決まりません"
+  }
+ }
+}

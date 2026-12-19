@@ -1052,3 +1052,11 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
     });
   });
 });
+
+describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
+  const sourceOf = (file: string) => readFileSync(join("src/core/evaluate", file), "utf8");
+
+  it("builds NOT_EXPANDED from TOP_LEVEL_ONLY and provenance (S4)", () => {
+    expect(/const NOT_EXPANDED = (.*);/.exec(sourceOf("index.ts"))?.[1]).toBe('new Set([...TOP_LEVEL_ONLY, "provenance"])');
+  });
+});

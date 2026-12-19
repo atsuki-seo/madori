@@ -11,7 +11,7 @@ import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
-const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
+export const TOP_LEVEL_ONLY: ReadonlySet<string> = new Set(["params", "components", "imports", "rules"]);
 const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
 
 interface RepeatVar {

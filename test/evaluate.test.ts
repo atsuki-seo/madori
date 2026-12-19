@@ -716,3 +716,79 @@ describe("text is a property of fields, not of variable names or node ids (evalu
     });
   });
 });
+
+describe("cases before include (evaluate-fixes S10, S11)", () => {
+  const top = 'madori: "1.0"\nparams: {big: true}\ncomponents:\n  pt:\n    nodes: {p: [0, 0]}\n';
+  const levels = (lv: string) => `${top}buildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - ${lv}\n`;
+  const LEVEL = ["buildings", 0, "unit_types", 0, "levels", 0];
+  type Out = { buildings: { unit_types?: { levels: Plain[] }[]; floors?: Plain[] }[] };
+  const levelsOf = (d: { [key: string]: Plain }) => (d as Out).buildings[0]!.unit_types![0]!.levels;
+  const withoutProvenance = (d: { [key: string]: Plain }) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== "provenance"));
+  const included = [{ id: "lv", nodes: { c_p: [0n, 0n] } }];
+
+  it("applies include in the chosen branch as if written in the level (S10)", () => {
+    const viaCases = ok(levels("cases: [{when: =big, then: {id: lv, include: [{component: pt, as: c}]}}, {else: {id: lv}}]"));
+    const plainLevel = ok(levels("{id: lv, include: [{component: pt, as: c}]}"));
+    expect(withoutProvenance(viaCases)).toEqual(withoutProvenance(plainLevel));
+    expect(levelsOf(viaCases)).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-level_cases_include")))).toEqual(included);
+  });
+
+  it("expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)", () => {
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-levels_value_cases_include")))).toEqual(included);
+    expect((ok(fixtureSource("evaluate/case-evaluate-floors_cases_include")) as Out).buildings[0]!.floors).toEqual([
+      { id: "f1", nodes: { c_p: [0n, 0n] } },
+    ]);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-level_nested_cases_include")))).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-include_value_cases")))).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-include_entry_cases")))).toEqual(included);
+  });
+
+  it("ignores include in a branch that is not chosen, even of a missing component (S11)", () => {
+    expect(levelsOf(ok(levels("cases: [{when: =big, then: {id: lv}}, {else: {id: lv, include: [{component: nope, as: c}]}}]")))).toEqual([
+      { id: "lv" },
+    ]);
+    expect(fail(levels("cases: [{when: =big, then: {id: lv, include: [{component: nope, as: c}]}}, {else: {id: lv}}]"))).toEqual({
+      code: "EVL-08",
+      path: [...LEVEL, "cases", 0, "then", "include", 0],
+    });
+    expect(levelsOf(ok(levels("{id: lv, include: [{cases: [{when: =big, then: {component: pt, as: c}}, {else: {component: nope, as: d}}]}]}")))).toEqual(
+      included,
+    );
+    expect(levelsOf(ok(levels("{id: lv, include: {cases: [{when: =big, then: []}, {else: [{component: nope, as: d}]}]}}")))).toEqual([{ id: "lv" }]);
+  });
+
+  it("keeps repeat and when on array elements only, also in a chosen branch (EVL-12)", () => {
+    expect(fail(levels("cases: [{when: =big, then: {repeat: {i: '1..2'}, id: lv}}, {else: {id: lv}}]"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "cases", 0, "then", "repeat"],
+    });
+    expect(fail(levels("{id: lv, include: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, component: pt, as: c}}, {else: {component: pt, as: d}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "include", 0, "cases", 0, "then", "repeat"],
+    });
+    expect(fail(doc("params: {big: true}\nlisting: {title: a, remarks: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, line: 'r{i}'}}, {else: {line: x}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: ["listing", "remarks", 0, "cases", 0, "then", "repeat"],
+    });
+  });
+
+  it("resolves cases after repeat and when on the same element", () => {
+    expect(levelsOf(ok(levels("repeat: {i: '1..2'}\n            cases: [{when: =i == 1, then: {id: lv1}}, {else: {id: lv2}}]")))).toEqual([
+      { id: "lv1" },
+      { id: "lv2" },
+    ]);
+    expect(ok(doc("params: {big: true}\nlisting: {title: a, remarks: [{when: =big, cases: [{when: =big, then: {line: y}}, {else: {line: x}}]}]}")).listing).toEqual({
+      title: "a",
+      remarks: [{ line: "y" }],
+    });
+  });
+
+  it("rejects include next to cases with EVL-12, since cases stands alone (SPEC 5.7)", () => {
+    expect(fail(levels("{cases: [{else: {id: lv}}], include: [{component: pt, as: c}]}"))).toEqual({ code: "EVL-12", path: LEVEL });
+  });
+
+  it("rejects a branch that is not a table with EVL-12", () => {
+    expect(fail(levels("cases: [{else: 1}]"))).toEqual({ code: "EVL-12", path: LEVEL });
+  });
+});

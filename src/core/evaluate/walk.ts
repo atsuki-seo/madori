@@ -49,20 +49,28 @@ export class Expander implements Expansion {
   }
 
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap {
-    const includes = node.get("include") ?? [];
-    const body = new Map([...node].filter(([k]) => k !== "include"));
+    const [plane, at] = this.resolve(node, env, path);
+    if (!(plane instanceof Map)) {
+      this.walk(plane, env, at, undefined);
+      throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
+    }
+    const body = new Map([...plane].filter(([k]) => k !== "include"));
     if (stack.length > 0) {
-      this.markIncluded(includes);
+      this.markIncluded(plane.get("include"));
       for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
     }
-    const walked = this.walkMap(body, env, path, undefined, true);
+    const walked = this.walkMap(body, env, at, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
     const out = walked as MutableDataMap;
-    if (Array.isArray(out.nodes)) put(out, "nodes", nodesFromList(out.nodes, [...path, "nodes"]));
-    if (!Array.isArray(includes)) throw new EvalError("EVL-12", [...path, "include"], "include is a list");
-    for (const [inc, e, p] of this.items(includes, env, [...path, "include"])) {
-      const fragment = expandInclude(inc, e, p, stack, this.components, this);
-      mergeFragment(out, fragment, p);
+    if (Array.isArray(out.nodes)) put(out, "nodes", nodesFromList(out.nodes, [...at, "nodes"]));
+    const [includes, includesAt] = this.resolve(plane.get("include") ?? [], env, [...at, "include"]);
+    if (!Array.isArray(includes)) throw new EvalError("EVL-12", includesAt, "include is a list");
+    for (const [item, e, itemAt] of this.items(includes, env, includesAt)) {
+      const [inc, p] = this.resolve(item, e, itemAt);
+      for (const k of ["repeat", "when"]) {
+        if (inc instanceof Map && inc.has(k)) throw new EvalError("EVL-12", [...p, k], `${k} is allowed only on an array element`);
+      }
+      mergeFragment(out, expandInclude(inc, e, p, stack, this.components, this), p);
     }
     return out;
   }
@@ -90,8 +98,8 @@ export class Expander implements Expansion {
 
   private walkMap(node: SourceMap, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
     if (node.has("cases")) {
-      if (node.size !== 1) throw new EvalError("EVL-12", path, "cases stands alone in its table");
-      return this.cases(node.get("cases")!, env, path, key);
+      const [branch, at] = this.resolve(node, env, path);
+      return this.walk(branch, env, at, key);
     }
     if (this.included.has(node)) this.countElements(node.size, path);
     for (const k of node.keys()) {
@@ -121,9 +129,14 @@ export class Expander implements Expansion {
         put(out, id, this.walk(v, env, [...path, k], undefined));
         continue;
       }
-      if ((k === "levels" || k === "floors") && Array.isArray(v)) {
+      if (k === "levels" || k === "floors") {
+        const [list, at] = this.resolve(v, env, [...path, k]);
+        if (!Array.isArray(list)) {
+          put(out, k, this.walk(list, env, at, k));
+          continue;
+        }
         const planes: Data[] = [];
-        for (const [x, e, p] of this.items(v, env, [...path, k])) {
+        for (const [x, e, p] of this.items(list, env, at)) {
           planes.push(x instanceof Map ? this.walkPlane(x, e, p, []) : this.walk(x, e, p, k));
         }
         put(out, k, planes);
@@ -134,7 +147,18 @@ export class Expander implements Expansion {
     return out;
   }
 
-  private cases(list: Source, env: Env, path: Path, key: string | undefined): Data {
+  // SPEC 6.2 step 4: a table of cases alone is the branch it chooses before anything else reads it, so a
+  // level, a level list, or an include written as cases expands the include of the branch chosen.
+  private resolve(node: Source, env: Env, path: Path): [Source, Path] {
+    let [cur, at] = [node, path];
+    while (cur instanceof Map && cur.has("cases")) {
+      if (cur.size !== 1) throw new EvalError("EVL-12", at, "cases stands alone in its table");
+      [cur, at] = this.choose(cur.get("cases")!, env, at);
+    }
+    return [cur, at];
+  }
+
+  private choose(list: Source, env: Env, path: Path): [Source, Path] {
     const isElse = (c: Source | undefined) => c instanceof Map && c.has("else");
     if (!Array.isArray(list) || list.length === 0 || !isElse(list.at(-1)) || list.slice(0, -1).some(isElse)) {
       throw new EvalError("EVL-05", path, "cases lists {when, then} entries and ends with exactly one {else}");
@@ -148,9 +172,9 @@ export class Expander implements Expansion {
       }
       const w = this.walk(c.get("when")!, env, [...at, "when"], "when");
       if (typeof w !== "boolean") throw new EvalError("EVL-03", [...at, "when"], "when must be a boolean");
-      if (w) return this.walk(c.get("then")!, env, [...at, "then"], key);
+      if (w) return [c.get("then")!, [...at, "then"]];
     }
-    return this.walk((list[last] as SourceMap).get("else")!, env, [...path, "cases", last, "else"], key);
+    return [(list[last] as SourceMap).get("else")!, [...path, "cases", last, "else"]];
   }
 
   private *items(list: readonly Source[], env: Env, path: Path): Generator<Item> {

@@ -199,6 +199,42 @@
   reference: "walks a height under its node id, so the height of the node named name keeps \"=m\" as text"
   ts: "a node id is not a field (3.5): the height of name is 2400"
   test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates = values under node ids named like text fields, in node and height tables"
+- case: evaluate/case-evaluate-level_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen branch as a value, where include is not allowed: EVL-12 at the branch's include"
+  ts: "cases is resolved first and the branch is the level, include and all (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > applies include in the chosen branch as if written in the level (S10)"
+- case: evaluate/case-evaluate-levels_value_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen list of levels as a value, where include is not allowed: EVL-12 at the level's include"
+  ts: "cases is resolved first and the list chosen holds the levels (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-floors_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen branch as a value, where include is not allowed: EVL-12 at the branch's include"
+  ts: "cases is resolved first and the branch is the building floor (6.2): the floor holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-level_nested_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the branch chosen by the inner cases as a value, where include is not allowed: EVL-12 at its include"
+  ts: "nested cases are resolved first and the branch chosen is the level (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-include_value_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "crashes with an uncaught TypeError, reading the cases table as the list of include entries"
+  ts: "cases is resolved first and the list chosen is the include list (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-include_entry_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "crashes with an uncaught KeyError, reading the cases table as an include entry without component"
+  ts: "cases is resolved first and the branch chosen is the include entry (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
 - case: evaluate/case-components-param_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.9"

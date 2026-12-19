@@ -605,3 +605,129 @@ cases:
           madori: "1.0"
           params: {m: 2400}
           buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]
+  - name: level_cases_include
+    claims: [S28]
+    title: a level written as cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - cases:
+                        - when: =big
+                          then: {id: lv, include: [{component: pt, as: c}]}
+                        - else: {id: lv}
+  - name: levels_value_cases_include
+    claims: [S28]
+    title: levels written as cases expands the include of the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    cases:
+                      - when: =big
+                        then: [{id: lv, include: [{component: pt, as: c}]}]
+                      - else: []
+  - name: floors_cases_include
+    claims: [S28]
+    title: a building floor written as cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              floors:
+                - cases:
+                    - when: =big
+                      then: {id: f1, include: [{component: pt, as: c}]}
+                    - else: {id: f1}
+  - name: level_nested_cases_include
+    claims: [S28]
+    title: a level written as cases inside cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true, small: false}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - cases:
+                        - when: =big
+                          then:
+                            cases:
+                              - when: =small
+                                then: {id: lv}
+                              - else: {id: lv, include: [{component: pt, as: c}]}
+                        - else: {id: lv}
+  - name: include_value_cases
+    claims: [S28]
+    title: an include list written as cases expands the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        cases:
+                          - when: =big
+                            then: [{component: pt, as: c}]
+                          - else: []
+  - name: include_entry_cases
+    claims: [S28]
+    title: an include entry written as cases expands the entry chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        - cases:
+                            - when: =big
+                              then: {component: pt, as: c}
+                            - else: {component: pt, as: d}

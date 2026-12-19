@@ -189,6 +189,7 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `bb9a675` on `main`; 16 gates pass; 66 divergences
+- Changed outputs: no existing fixture or example; 2 hand-written cases added (`evaluate/case-evaluate-decimal_beyond_double`, `changes/case-changes-set_decimal_beyond_double`) with divergence entries (68 in all). `--param` cannot be a fixture (the export records the reference's parsed value), so `test/evaluate.test.ts` checks it
 
 ---
 

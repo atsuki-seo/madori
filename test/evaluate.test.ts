@@ -598,3 +598,274 @@ describe("evaluate fixtures (S92)", () => {
   it("exist", () => expect(files.length).toBeGreaterThan(0));
   it.each(files)("%s", (file) => check("evaluate", file, evaluateAdapter));
 });
+
+describe("as_of and the date functions (evaluate-fixes S1-S3)", () => {
+  // 2019-12 to 2026-12-14 is seven full years (SPEC 5.3). Parameters are tried in name order (S91), so
+  // age comes before as_of and zage after it.
+  it.each(["age", "zage"])("evaluates %s, which calls years_since, after as_of (S1)", (name) => {
+    expect(site(`params: {${name}: '=years_since("2019-12")', as_of: "2026-12-14"}\nsite: {v: =${name}, t: "{${name}}"}`)).toEqual({
+      v: 7n,
+      t: "7",
+    });
+  });
+
+  it("evaluates age after as_of where the reference reports EVL-11 (S1)", () => {
+    expect(ok(fixtureSource("evaluate/case-evaluate-params_date_function_before_as_of")).site).toEqual({ v: 7n });
+  });
+
+  it("reads as_of through a parameter that calls years_since (S1)", () => {
+    expect(site(`params: {a: =age + 1, age: '=years_since("2019-12")', as_of: "2026-12-14"}\nsite: {v: =a}`)).toEqual({ v: 8n });
+  });
+
+  it("is still EVL-11 without as_of (S2)", () => {
+    expect(fail(doc(`params: {age: '=years_since("2019-12")'}`))).toEqual({ code: "EVL-11", path: ["params", "age"] });
+  });
+
+  it("adds the dependency only for a call of a date function: as_of may be an expression (S2)", () => {
+    expect(site(`params: {as_of: =d, d: '=if(1 > 0, "2026-12-14", "x")'}\nsite: {v: =as_of}`)).toEqual({ v: "2026-12-14" });
+  });
+
+  it("is EVL-04 when as_of depends on a date function (S3)", () => {
+    expect(fail(doc(`params: {as_of: '=years_since("2019-12")'}`))).toEqual({ code: "EVL-04", path: ["params", "as_of"] });
+    const through = `params: {as_of: =d, d: '=if(years_since("2019-12") > 0, "2026-12-14", "2026-12-15")'}`;
+    expect(fail(doc(through))).toEqual({ code: "EVL-04", path: ["params", "as_of"] });
+  });
+
+  it("reads a repeat variable named as_of inside its element, which hides the parameter (SPEC 5.6)", () => {
+    const src = `params: {as_of: "2026-12-14"}\nsite: {xs: [{repeat: {as_of: ["2030-01-01"]}, v: '=years_since("2020-01")'}], y: '=years_since("2020-01")'}`;
+    expect(site(src)).toEqual({ xs: [{ v: 10n }], y: 6n });
+  });
+});
+
+describe("ids a template makes equal (evaluate-fixes S4, S5)", () => {
+  const level = (body: string) => doc(`params: {k: 1}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, ${body}}]}]}]`);
+  const levelPath = ["buildings", 0, "unit_types", 0, "levels", 0];
+  const nodesPath = [...levelPath, "nodes"];
+  const heightsPath = [...levelPath, "spaces", 0, "ceiling", "heights"];
+  const levelOf = (body: string) =>
+    (ok(level(body)) as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+
+  it("rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)", () => {
+    expect(fail(level("nodes: {p1: [0, 0], 'p{k}': [5, 5]}"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect(fail(level("nodes: {'p{k}': [0, 0], 'p{k * 1}': [5, 5]}"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-node_key_template_clash"))).toEqual({ code: "EVL-17", path: nodesPath });
+  });
+
+  it("rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)", () => {
+    expect(fail(level("spaces: [{id: s, ceiling: {heights: {p1: 2400, 'p{k}': 2600}}}]"))).toEqual({ code: "EVL-17", path: heightsPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-heights_key_template_clash"))).toEqual({ code: "EVL-17", path: heightsPath });
+  });
+
+  it("keeps distinct ids (S4)", () => {
+    expect(levelOf("nodes: {p1: [0, 0], 'p{k + 1}': [5, 5]}, spaces: [{id: s, ceiling: {heights: {p1: 2400, 'p{k + 1}': 2600}}}]")).toEqual({
+      id: "lv",
+      nodes: { p1: [0n, 0n], p2: [5n, 5n] },
+      spaces: [{ id: "s", ceiling: { heights: { p1: 2400n, p2: 2600n } } }],
+    });
+  });
+
+  it("rejects an id a repeat in the array form makes twice with EVL-17 (S5)", () => {
+    expect(fail(level("nodes: [{id: p2, at: [0, 0]}, {repeat: {i: '1..3'}, id: 'p{i}', at: [=i, 0]}]"))).toEqual({
+      code: "EVL-17",
+      path: nodesPath,
+    });
+    expect(fail(level("nodes: [{repeat: {i: '1..2'}, id: 'p{k}', at: [=i, 0]}]"))).toEqual({ code: "EVL-17", path: nodesPath });
+    expect((levelOf("nodes: [{id: p0, at: [0, 0]}, {repeat: {i: '1..2'}, id: 'p{i}', at: [=i, 0]}]") as { nodes: Plain }).nodes).toEqual({
+      p0: [0n, 0n],
+      p1: [1n, 0n],
+      p2: [2n, 0n],
+    });
+  });
+});
+
+describe("text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8)", () => {
+  it.each(["line", "name", "label"])("evaluates = values of a repeat variable named %s (S7)", (name) => {
+    expect(site(`params: {m: 910}\nsite: {xs: [{repeat: {${name}: ['=2*m', 3]}, v: =${name}}]}`)).toEqual({
+      xs: [{ v: 1820n }, { v: 3n }],
+    });
+  });
+
+  it("evaluates the repeat variable label given =2*m, as it does size, where the reference keeps label's text (S7)", () => {
+    expect(ok(fixtureSource("evaluate/case-evaluate-repeat_variable_named_like_text")).listing).toEqual({
+      title: "a",
+      remarks: [{ line: "1820/1820" }],
+    });
+  });
+
+  it("keeps = in a text field inside a repeat (S8)", () => {
+    expect(site("params: {m: 910}\nsite: {xs: [{repeat: {i: ['=2*m']}, name: =i, v: =i}]}")).toEqual({ xs: [{ name: "=i", v: 1820n }] });
+  });
+
+  it("evaluates = values under node ids named like text fields, in node and height tables", () => {
+    const src = doc(
+      "params: {m: 910}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {name: ['=2*m', 0], line: [0, =m]}, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]",
+    );
+    const levelOf = (d: { [key: string]: Plain }) => (d as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+    expect(levelOf(ok(src))).toEqual({
+      id: "lv",
+      nodes: { name: [1820n, 0n], line: [0n, 910n] },
+      spaces: [{ id: "s", ceiling: { heights: { name: 910n, line: 2400n } } }],
+    });
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-node_id_named_like_text")))).toEqual({
+      id: "lv",
+      nodes: { line: [1820n, 0n], p: [0n, 0n] },
+    });
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-heights_id_named_like_text")))).toEqual({
+      id: "lv",
+      spaces: [{ id: "s", ceiling: { heights: { name: 2400n, line: 2400n } } }],
+    });
+  });
+});
+
+describe("a node named ext (evaluate-fixes S21)", () => {
+  const levelOf = (d: { [key: string]: Plain }) => (d as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+
+  it("evaluates the point and the height of a node named ext, where the reference keeps the text (S21)", () => {
+    const expected = { id: "lv", nodes: { ext: [910n, 0n], p: [0n, 0n] }, spaces: [{ id: "s", ceiling: { heights: { ext: 910n, p: 2400n } } }] };
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-node_named_ext")))).toEqual(expected);
+  });
+
+  it("keeps the ext field of a level unevaluated beside a node named ext (S21)", () => {
+    const src = doc("params: {m: 910}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {ext: [0, =m]}, ext: {v: =m, nodes: {p: =m}}}]}]}]");
+    expect(levelOf(ok(src))).toEqual({ id: "lv", nodes: { ext: [0n, 910n] }, ext: { v: "=m", nodes: { p: "=m" } } });
+  });
+});
+
+describe("cases before include (evaluate-fixes S10, S11)", () => {
+  const top = 'madori: "1.0"\nparams: {big: true}\ncomponents:\n  pt:\n    nodes: {p: [0, 0]}\n';
+  const levels = (lv: string) => `${top}buildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - ${lv}\n`;
+  const LEVEL = ["buildings", 0, "unit_types", 0, "levels", 0];
+  type Out = { buildings: { unit_types?: { levels: Plain[] }[]; floors?: Plain[] }[] };
+  const levelsOf = (d: { [key: string]: Plain }) => (d as Out).buildings[0]!.unit_types![0]!.levels;
+  const withoutProvenance = (d: { [key: string]: Plain }) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== "provenance"));
+  const included = [{ id: "lv", nodes: { c_p: [0n, 0n] } }];
+
+  it("applies include in the chosen branch as if written in the level (S10)", () => {
+    const viaCases = ok(levels("cases: [{when: =big, then: {id: lv, include: [{component: pt, as: c}]}}, {else: {id: lv}}]"));
+    const plainLevel = ok(levels("{id: lv, include: [{component: pt, as: c}]}"));
+    expect(withoutProvenance(viaCases)).toEqual(withoutProvenance(plainLevel));
+    expect(levelsOf(viaCases)).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-level_cases_include")))).toEqual(included);
+  });
+
+  it("expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)", () => {
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-levels_value_cases_include")))).toEqual(included);
+    expect((ok(fixtureSource("evaluate/case-evaluate-floors_cases_include")) as Out).buildings[0]!.floors).toEqual([
+      { id: "f1", nodes: { c_p: [0n, 0n] } },
+    ]);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-level_nested_cases_include")))).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-include_value_cases")))).toEqual(included);
+    expect(levelsOf(ok(fixtureSource("evaluate/case-evaluate-include_entry_cases")))).toEqual(included);
+  });
+
+  it("expands the include cases choose as the whole value of floors (S20)", () => {
+    expect((ok(fixtureSource("evaluate/case-evaluate-floors_value_cases_include")) as Out).buildings[0]!.floors).toEqual([
+      { id: "f1", nodes: { c_p: [0n, 0n] } },
+    ]);
+    const floors = (big: boolean) => `${top.replace("big: true", `big: ${big}`)}buildings: [{id: b, floors: {cases: [{when: =big, then: [{id: f1}]}, {else: [{id: f2, include: [{component: pt, as: d}]}]}]}}]\n`;
+    expect((ok(floors(false)) as Out).buildings[0]!.floors).toEqual([{ id: "f2", nodes: { d_p: [0n, 0n] } }]);
+  });
+
+  it("ignores include in a branch that is not chosen, even of a missing component (S11)", () => {
+    expect(levelsOf(ok(levels("cases: [{when: =big, then: {id: lv}}, {else: {id: lv, include: [{component: nope, as: c}]}}]")))).toEqual([
+      { id: "lv" },
+    ]);
+    expect(fail(levels("cases: [{when: =big, then: {id: lv, include: [{component: nope, as: c}]}}, {else: {id: lv}}]"))).toEqual({
+      code: "EVL-08",
+      path: [...LEVEL, "cases", 0, "then", "include", 0],
+    });
+    expect(levelsOf(ok(levels("{id: lv, include: [{cases: [{when: =big, then: {component: pt, as: c}}, {else: {component: nope, as: d}}]}]}")))).toEqual(
+      included,
+    );
+    expect(levelsOf(ok(levels("{id: lv, include: {cases: [{when: =big, then: []}, {else: [{component: nope, as: d}]}]}}")))).toEqual([{ id: "lv" }]);
+  });
+
+  it("keeps repeat and when on array elements only, also in a chosen branch (EVL-12)", () => {
+    expect(fail(levels("cases: [{when: =big, then: {repeat: {i: '1..2'}, id: lv}}, {else: {id: lv}}]"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "cases", 0, "then", "repeat"],
+    });
+    expect(fail(levels("{id: lv, include: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, component: pt, as: c}}, {else: {component: pt, as: d}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "include", 0, "cases", 0, "then", "repeat"],
+    });
+    expect(fail(levels("{id: lv, include: [{cases: [{when: =big, then: {component: pt, as: c, when: false}}, {else: {component: pt, as: d}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: [...LEVEL, "include", 0, "cases", 0, "then", "when"],
+    });
+    expect(fail(doc("params: {big: true}\nlisting: {title: a, remarks: [{cases: [{when: =big, then: {repeat: {i: '1..2'}, line: 'r{i}'}}, {else: {line: x}}]}]}"))).toEqual({
+      code: "EVL-12",
+      path: ["listing", "remarks", 0, "cases", 0, "then", "repeat"],
+    });
+  });
+
+  it("resolves cases after repeat and when on the same element", () => {
+    expect(levelsOf(ok(levels("repeat: {i: '1..2'}\n            cases: [{when: =i == 1, then: {id: lv1}}, {else: {id: lv2}}]")))).toEqual([
+      { id: "lv1" },
+      { id: "lv2" },
+    ]);
+    expect(ok(doc("params: {big: true}\nlisting: {title: a, remarks: [{when: =big, cases: [{when: =big, then: {line: y}}, {else: {line: x}}]}]}")).listing).toEqual({
+      title: "a",
+      remarks: [{ line: "y" }],
+    });
+  });
+
+  it("rejects include next to cases with EVL-12, since cases stands alone (SPEC 5.7)", () => {
+    expect(fail(levels("{cases: [{else: {id: lv}}], include: [{component: pt, as: c}]}"))).toEqual({ code: "EVL-12", path: LEVEL });
+  });
+
+  it("rejects a branch that is not a table with EVL-12", () => {
+    expect(fail(levels("cases: [{else: 1}]"))).toEqual({ code: "EVL-12", path: LEVEL });
+  });
+
+  it("evaluates a branch that is not a table before rejecting it, so =1/0 there is EVL-03 where it is written", () => {
+    expect(fail(levels("cases: [{else: '=1/0'}]"))).toEqual({ code: "EVL-03", path: [...LEVEL, "cases", 0, "else"] });
+  });
+});
+
+describe("the form of a range (evaluate-fixes S12-S14)", () => {
+  const repeatPath = ["site", "xs", 0, "repeat"];
+  const range = (r: string) => fail(doc(`params: {n: 1}\nsite: {xs: [{repeat: {i: '${r}'}, v: =i}]}`));
+
+  it.each(["1...3", "1..", "..3", "1..(2", "(1..2", "1..2..3", "=1..3", "n..(2", ""])("rejects '%s' with EVL-06 at the repeat (S12)", (r) => {
+    expect(range(r)).toEqual({ code: "EVL-06", path: repeatPath });
+  });
+
+  it("is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)", () => {
+    for (const id of [
+      "evaluate/case-evaluate-repeat_range_three_dots",
+      "evaluate/case-evaluate-repeat_range_open_paren",
+      "evaluate/case-evaluate-repeat_range_equals",
+      "evaluate/case-evaluate-repeat_range_two_ranges",
+    ]) {
+      expect(fail(fixtureSource(id)), id).toEqual({
+        code: "EVL-06",
+        path: ["listing", "remarks", 0, "repeat"],
+      });
+    }
+  });
+
+  it.each([
+    ["1..m", "EVL-02"],
+    ["1..1/0", "EVL-03"],
+    ['1..years_since("2020-01")', "EVL-11"],
+    ["1..min()", "EVL-01"],
+    ["1..2.5", "EVL-06"],
+  ])("keeps the code of an end that parses but does not evaluate: %s is %s (S13)", (r, code) => {
+    expect(range(r)).toEqual({ code, path: repeatPath });
+  });
+
+  it("keeps EVL-01 for an end that parses by SPEC but nests past this implementation's depth limit", () => {
+    const deep = `${"(".repeat(300)}1${")".repeat(300)}`;
+    expect(range(`1..${deep}`)).toEqual({ code: "EVL-01", path: repeatPath });
+    expect(range(`${deep}..2`)).toEqual({ code: "EVL-01", path: repeatPath });
+  });
+
+  it("checks the form of both ends before evaluating either (S12)", () => {
+    expect(range("zz..(2")).toEqual({ code: "EVL-06", path: repeatPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-repeat_range_name_open_paren"))).toEqual({
+      code: "EVL-06",
+      path: ["listing", "remarks", 0, "repeat"],
+    });
+  });
+});

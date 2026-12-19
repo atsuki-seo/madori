@@ -163,3 +163,153 @@
   reference: "evaluates a document with madori \"2.0\" and copies the version (only validation reports SCH-01)"
   ts: "a reader rejects a major version it does not know (11): EVL-12 at madori"
   test: "test/evaluate.test.ts > the document version (SPEC 11) > rejects madori: \"2.0\", a major version it does not know (EVL-12)"
+- case: evaluate/case-evaluate-params_date_function_before_as_of.json
+  type: spec-governs
+  spec: "5.5, 5.3"
+  reference: "evaluates parameters in name order with only the names they write as dependencies, so age, sorting before as_of, calls years_since without it: EVL-11 at params.age"
+  ts: "an expression that calls a date function depends on as_of, which the function reads (5.3, 5.5): age is 7"
+  test: "test/evaluate.test.ts > as_of and the date functions (evaluate-fixes S1-S3) > evaluates age after as_of where the reference reports EVL-11 (S1)"
+- case: evaluate/case-evaluate-node_key_template_clash.json
+  type: spec-governs
+  spec: "5.4, 5.8"
+  reference: "the key p{k} with k = 1 overwrites p1: one node p1 at [5, 5]"
+  ts: "node ids made by expansion are distinct (EVL-17): EVL-17 at the node table"
+  test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)"
+- case: evaluate/case-evaluate-heights_key_template_clash.json
+  type: spec-governs
+  spec: "5.4"
+  reference: "the key p{k} with k = 1 overwrites p1: the height of p1 is 2600"
+  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table. EVL-17's text is about node ids; applying it to a height table's keys is this implementation's reading"
+  test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)"
+- case: evaluate/case-evaluate-repeat_variable_named_like_text.json
+  type: spec-governs
+  spec: "3.5, 5.6"
+  reference: "walks the values of a repeat variable under the variable's name, so label, a text field, keeps \"=2*m\" as text while size does not: line is \"=2*m/1820\""
+  ts: "text is a property of fields, not of variable names (3.5): both values are 1820, line is \"1820/1820\""
+  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates the repeat variable label given =2*m, as it does size, where the reference keeps label's text (S7)"
+- case: evaluate/case-evaluate-node_id_named_like_text.json
+  type: spec-governs
+  spec: "3.5, 5.8"
+  reference: "walks a node's point under its id, so the node named line keeps \"=2*m\" as text"
+  ts: "a node id is not a field (3.5): the node line is at [1820, 0]"
+  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates = values under node ids named like text fields, in node and height tables"
+- case: evaluate/case-evaluate-heights_id_named_like_text.json
+  type: spec-governs
+  spec: "3.5"
+  reference: "walks a height under its node id, so the height of the node named name keeps \"=m\" as text"
+  ts: "a node id is not a field (3.5): the height of name is 2400"
+  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates = values under node ids named like text fields, in node and height tables"
+- case: evaluate/case-evaluate-level_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen branch as a value, where include is not allowed: EVL-12 at the branch's include"
+  ts: "cases is resolved first and the branch is the level, include and all (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > applies include in the chosen branch as if written in the level (S10)"
+- case: evaluate/case-evaluate-levels_value_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen list of levels as a value, where include is not allowed: EVL-12 at the level's include"
+  ts: "cases is resolved first and the list chosen holds the levels (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-floors_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen branch as a value, where include is not allowed: EVL-12 at the branch's include"
+  ts: "cases is resolved first and the branch is the building floor (6.2): the floor holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-level_nested_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the branch chosen by the inner cases as a value, where include is not allowed: EVL-12 at its include"
+  ts: "nested cases are resolved first and the branch chosen is the level (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-include_value_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "crashes with an uncaught TypeError, reading the cases table as the list of include entries"
+  ts: "cases is resolved first and the list chosen is the include list (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-include_entry_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "crashes with an uncaught KeyError, reading the cases table as an include entry without component"
+  ts: "cases is resolved first and the branch chosen is the include entry (6.2): the level holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose in a level list, a building floor, nested cases, an include list, and an include entry (S10)"
+- case: evaluate/case-evaluate-repeat_range_three_dots.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "splits \"1...3\" at the first two dots and parses the end \".3\" as an expression: EVL-01 at the repeat"
+  ts: "a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+- case: evaluate/case-evaluate-repeat_range_open_paren.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "parses the end \"(2\" as an expression: EVL-01 at the repeat"
+  ts: "a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+- case: evaluate/case-evaluate-repeat_range_equals.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "parses the start \"=1\" as an expression: EVL-01 at the repeat"
+  ts: "a range whose start does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+- case: evaluate/case-evaluate-repeat_range_two_ranges.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "parses the end \"2..3\" as an expression: EVL-01 at the repeat"
+  ts: "a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+- case: evaluate/case-evaluate-repeat_range_name_open_paren.json
+  type: spec-governs
+  spec: "5.6"
+  reference: "evaluates the start zz before parsing the end \"(2\": EVL-02 at the repeat"
+  ts: "both ends are parsed before either is evaluated, and a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > checks the form of both ends before evaluating either (S12)"
+- case: evaluate/case-components-param_named_like_text.json
+  type: spec-governs
+  spec: "3.5, 5.9"
+  reference: "walks a given parameter under its name, so name, a text field, keeps \"=2*m\" as text while size does not, and crashes with an uncaught TypeError transforming the node"
+  ts: "text is a property of fields, not of parameter names (3.5): the node c_p is at [1820, 1820]"
+  test: "test/evaluate.components.test.ts > component parameters named like text fields (evaluate-fixes S6, S8) > evaluates parameters name and size given =2*m, where the reference crashes"
+- case: evaluate/case-components-default_named_like_text.json
+  type: spec-governs
+  spec: "3.5, 5.9"
+  reference: "walks a default under the parameter's name, so name keeps \"=2*m\" as text, and crashes with an uncaught TypeError transforming the node"
+  ts: "text is a property of fields, not of parameter names (3.5): the node c_p is at [1820, 0]"
+  test: "test/evaluate.components.test.ts > component parameters named like text fields (evaluate-fixes S6, S8) > evaluates the default =2*m of a parameter named name or line, where the reference crashes"
+- case: evaluate/case-components-default_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so age reads the document's as_of and x the document's w: c_p at [7, 1]"
+  ts: "defaults are evaluated in the order their references set (5.5), reading the component's as_of and w: c_p at [10, 500]"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads the component's own as_of and w declared after the defaults that use them"
+- case: evaluate/case-evaluate-node_named_ext.json
+  type: spec-governs
+  spec: "5.1, 3.5"
+  reference: "skips every key named ext, a node id included: the node ext stays at [\"=m\", 0] and its height \"=m\""
+  ts: "only the extension field ext is copied unevaluated (5.1); a node id is not a field (3.5): the node ext is at [910, 0] and its height is 910"
+  test: "test/evaluate.test.ts > a node named ext (evaluate-fixes S21) > evaluates the point and the height of a node named ext, where the reference keeps the text (S21)"
+- case: evaluate/case-evaluate-floors_value_cases_include.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "walks the chosen list of building floors as a value, where include is not allowed: EVL-12 at the floor's include"
+  ts: "cases is resolved first and the list chosen holds the building floors (6.2): the floor holds c_p"
+  test: "test/evaluate.test.ts > cases before include (evaluate-fixes S10, S11) > expands the include cases choose as the whole value of floors (S20)"
+- case: evaluate/case-components-include_params_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "reads the cases table as the parameters given, so cases is a parameter the component does not have: EVL-08 at params.cases"
+  ts: "cases is resolved first and the branch chosen is the parameters given (6.2): w is 1, c_p at [1, 0]"
+  test: "test/evaluate.components.test.ts > params written as cases (evaluate-fixes S22) > gives the parameters of the branch chosen, where the reference reports EVL-08"
+- case: evaluate/case-components-default_template_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so the template {b} of a reads b before b has a value: EVL-02 at params.a"
+  ts: "defaults are evaluated in the order their references set (5.5), the parts of a template included: the node c_p7"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads b, declared later, in a template default and a cases default, where the reference reports EVL-02"
+- case: evaluate/case-components-default_cases_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so the condition of a's cases reads b before b has a value: EVL-02 at its when"
+  ts: "defaults are evaluated in the order their references set (5.5), the conditions of cases included: a is 1, c_p at [1, 0]"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads b, declared later, in a template default and a cases default, where the reference reports EVL-02"

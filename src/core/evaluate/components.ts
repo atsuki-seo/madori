@@ -2,10 +2,13 @@ import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
+import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
 import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
+import { inDependencyOrder, namesIn } from "./params.ts";
+import { expressionsIn } from "./rules.ts";
 import type { Expansion, IncludeFrame, IncludeStack } from "./seam.ts";
 
 interface Component {
@@ -105,23 +108,46 @@ export function expandInclude(
 function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: SourceMap, env: Env, path: Path, x: Expansion): Env {
   const declared = def.get("params") ?? new Map();
   if (!(declared instanceof Map)) throw new EvalError("EVL-12", ["components", name, "params"], "params is a table");
-  const given = inc.get("params") ?? new Map();
-  if (!(given instanceof Map)) throw new EvalError("EVL-12", [...path, "params"], "params is a table");
+  // SPEC 6.2 step 4: params written as cases is the table its branch chooses, under the including scope.
+  const [given, givenAt] = x.resolve(inc.get("params") ?? new Map(), env, [...path, "params"]);
+  if (!(given instanceof Map)) throw new EvalError("EVL-12", givenAt, "params is a table");
   for (const k of given.keys()) {
     if (!declared.has(k)) {
-      throw new EvalError("EVL-08", [...path, "params", String(k)], `component "${name}" has no parameter "${String(k)}"`);
+      throw new EvalError("EVL-08", [...givenAt, String(k)], `component "${name}" has no parameter "${String(k)}"`);
     }
   }
-  const cenv: { [key: string]: Value } = seesDocument ? { ...x.params } : {};
-  for (const [key, decl] of declared) {
-    const k = sourceKey(key, ["components", name, "params"]);
-    let value: Data;
-    if (given.has(k)) value = x.walk(given.get(k)!, env, [...path, "params", k], k);
-    else if (decl instanceof Map && decl.has("default")) {
-      value = x.walk(decl.get("default")!, cenv, ["components", name, "params", k], k);
-    } else throw new EvalError("EVL-08", [...path, "params"], `component "${name}" needs parameter "${k}"`);
-    put(cenv, k, dataToValue(value));
+  const decls = new Map<string, Source>();
+  for (const [key, decl] of declared) decls.set(sourceKey(key, ["components", name, "params"]), decl);
+  const defaultOf = (k: string): Source | undefined => {
+    const decl = decls.get(k);
+    return !given.has(k) && decl instanceof Map && decl.has("default") ? decl.get("default") : undefined;
+  };
+  // SPEC 5.5 as for the document's parameters: a default reads the other parameters of its component
+  // whatever order they are declared in. An expression that does not parse adds no name here; the walk
+  // reports it where it is written.
+  const deps = new Map<string, string[]>();
+  for (const k of decls.keys()) {
+    const names = new Set<string>();
+    const d = defaultOf(k);
+    for (const src of d === undefined ? [] : expressionsIn(d, undefined)) {
+      try {
+        namesIn(parseExpr(src, []), names);
+      } catch {
+        continue;
+      }
+    }
+    deps.set(k, [...names].filter((n) => decls.has(n)).sort());
   }
+  const cenv: { [key: string]: Value } = seesDocument ? { ...x.params } : {};
+  inDependencyOrder([...decls.keys()], deps, ["components", name, "params"], (k) => {
+    let value: Data;
+    const d = defaultOf(k);
+    // A parameter is not a field (SPEC 3.5), so its value is walked under none, whatever its name.
+    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], undefined);
+    else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], undefined);
+    else throw new EvalError("EVL-08", givenAt, `component "${name}" needs parameter "${k}"`);
+    put(cenv, k, dataToValue(value));
+  });
   return cenv;
 }
 

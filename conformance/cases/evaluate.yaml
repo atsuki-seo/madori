@@ -274,6 +274,49 @@ cases:
           madori: "1.0"
           params: {n: 2}
           site: {xs: [{repeat: {i: " n - 1 .. n * 2 "}, v: =i}]}
+  - name: repeat_range_three_dots
+    claims: [S26]
+    title: a range written with three dots, 1...3, is not of the form start..end (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          listing: {title: a, remarks: [{repeat: {i: "1...3"}, x: 1}]}
+  - name: repeat_range_open_paren
+    claims: [S26]
+    title: a range whose end (2 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "1..(2"}, x: 1}]}
+  - name: repeat_range_equals
+    claims: [S26]
+    title: a range written =1..3, whose start =1 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "=1..3"}, x: 1}]}
+  - name: repeat_range_two_ranges
+    claims: [S26]
+    title: a range written 1..2..3, whose end 2..3 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "1..2..3"}, x: 1}]}
+  - name: repeat_range_name_open_paren
+    claims: [S26]
+    title: a range whose start zz is undefined and whose end (2 does not parse, so only parsing first gives EVL-06 (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          listing: {title: a, remarks: [{repeat: {i: "zz..(2"}, x: 1}]}
   - name: repeat_limit_exact_filtered
     claims: [S26]
     title: a range of exactly 100,000 values filtered by when to one element
@@ -551,3 +594,217 @@ cases:
         case.src.yaml: |
           madori: "2.0"
           site: {a: 1}
+  - name: params_date_function_before_as_of
+    claims: [S21]
+    title: a parameter named age, sorting before as_of, calls years_since (SPEC 5.5, 5.3)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {age: '=years_since("2019-12")', as_of: "2026-12-14"}
+          site: {v: =age}
+  - name: node_key_template_clash
+    claims: [S19, S29]
+    title: the node table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: 1}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {p1: [0, 0], "p{k}": [5, 5]}}]}]}]
+  - name: heights_key_template_clash
+    claims: [S19]
+    title: the height table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {k: 1}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {p1: 2400, "p{k}": 2600}}}]}]}]}]
+  - name: repeat_variable_named_like_text
+    claims: [S16, S25]
+    title: a repeat variable named label, a text field, takes =2*m as an expression, as size does (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          listing: {title: a, remarks: [{repeat: [{label: ["=2*m"]}, {size: ["=2*m"]}], line: "{label}/{size}"}]}
+  - name: node_id_named_like_text
+    claims: [S16, S19]
+    title: a node named line has =2*m as an expression in its point (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {line: [=2*m, 0], p: [0, 0]}}]}]}]
+  - name: heights_id_named_like_text
+    claims: [S16, S19]
+    title: the height of a node named name is the expression =m (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 2400}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]
+  - name: level_cases_include
+    claims: [S28]
+    title: a level written as cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - cases:
+                        - when: =big
+                          then: {id: lv, include: [{component: pt, as: c}]}
+                        - else: {id: lv}
+  - name: levels_value_cases_include
+    claims: [S28]
+    title: levels written as cases expands the include of the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    cases:
+                      - when: =big
+                        then: [{id: lv, include: [{component: pt, as: c}]}]
+                      - else: []
+  - name: floors_cases_include
+    claims: [S28]
+    title: a building floor written as cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              floors:
+                - cases:
+                    - when: =big
+                      then: {id: f1, include: [{component: pt, as: c}]}
+                    - else: {id: f1}
+  - name: level_nested_cases_include
+    claims: [S28]
+    title: a level written as cases inside cases expands the include of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true, small: false}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - cases:
+                        - when: =big
+                          then:
+                            cases:
+                              - when: =small
+                                then: {id: lv}
+                              - else: {id: lv, include: [{component: pt, as: c}]}
+                        - else: {id: lv}
+  - name: include_value_cases
+    claims: [S28]
+    title: an include list written as cases expands the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        cases:
+                          - when: =big
+                            then: [{component: pt, as: c}]
+                          - else: []
+  - name: include_entry_cases
+    claims: [S28]
+    title: an include entry written as cases expands the entry chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        - cases:
+                            - when: =big
+                              then: {component: pt, as: c}
+                            - else: {component: pt, as: d}
+  - name: node_named_ext
+    claims: [S6, S19]
+    title: a node named ext is a node, so its point and height are expressions (SPEC 5.1, 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: {ext: [=m, 0], p: [0, 0]}
+                      spaces: [{id: s, ceiling: {heights: {ext: =m, p: 2400}}}]
+  - name: floors_value_cases_include
+    claims: [S28]
+    title: floors written as cases expands the include of the list chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              nodes: {p: [0, 0]}
+          buildings:
+            - id: b
+              floors:
+                cases:
+                  - when: =big
+                    then: [{id: f1, include: [{component: pt, as: c}]}]
+                  - else: []

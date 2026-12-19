@@ -1,0 +1,57 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "the height of a node named name is the expression =m (SPEC 3.5)",
+ "claims": [
+  "S16",
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 2400}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "spaces": [
+          {
+           "id": "s",
+           "ceiling": {
+            "heights": {
+             "name": "=m",
+             "line": 2400
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "a89a0c24a4bd6384cec12ff3f08a89f7353058dc7cf3debde1419c004ff68024",
+    "params": {
+     "m": 2400
+    }
+   }
+  }
+ }
+}

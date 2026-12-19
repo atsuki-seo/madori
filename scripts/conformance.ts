@@ -78,7 +78,7 @@ async function main(): Promise<number> {
   });
 
   const fixtures = loadFixtures(values.fixtures);
-  const divergences = existsSync(values.divergences) ? parseDivergences(readFileSync(values.divergences, "utf8")) : [];
+  const divergences = parseDivergences(readFileSync(values.divergences, "utf8"));
   const present = new Set(fixtures.map((f) => f.kind));
   const adapters = await loadAdapters(values.adapters, present);
 
@@ -88,6 +88,7 @@ async function main(): Promise<number> {
   const staleList: Problem[] = [];
   const incompleteList: Problem[] = [];
   const otherIncomplete: Problem[] = [];
+  let otherStale = 0;
 
   const byCase = new Map<string, Divergence>();
   const ids = new Set(fixtures.map((f) => f.id));
@@ -107,6 +108,7 @@ async function main(): Promise<number> {
     if (d.case === undefined) continue;
     if (!ids.has(d.case)) {
       if (KINDS.includes(kindOf(d.case) as Kind)) counts(kindOf(d.case)).stale++;
+      else otherStale++;
       staleList.push({ case: d.case, reason: "stale divergence: no such fixture" });
     }
     byCase.set(d.case, d);
@@ -142,6 +144,7 @@ async function main(): Promise<number> {
     for (const k of Object.keys(total) as (keyof KindCounts)[]) total[k] += c[k];
   }
   total.incomplete += otherIncomplete.length;
+  total.stale += otherStale;
 
   const report = {
     checked: total.checked,

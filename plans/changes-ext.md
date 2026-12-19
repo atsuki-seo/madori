@@ -40,7 +40,12 @@
 
 ### D3. What the search skips [Decided]
 
-- **Decision:** the search for a target or a parent skips the value of every `ext` key, at any depth, and nothing else. (2026-12-19, decided on the recommendation: SPEC 11 puts `ext` outside the spec's model; other fields are the model, and elements live only in them.)
+- **Decision:** the search for a target or a parent skips the value of every `ext` key, at any depth, and the top-level `provenance`. (2026-12-19, decided on the recommendation, revised after the plan audit: SPEC 11 puts `ext` outside the spec's model, and SPEC 4.10 makes `provenance` the evaluator's record, which holds parameter values verbatim and so can hold tables with `id`; neither is in 3.2's scope table.)
+- Alternative: walk only the element containers (buildings, units, floors, unit types, levels, edges, spaces, …); rejected for now because the list would repeat the model by hand (candidate C12's concern); the plan audit found no other free table with ids in a valid document.
+
+### D4. `T/T` [Decided]
+
+- **Decision:** `T/T` names the element with id `T` inside the scope `T`, never the scope element `T` itself (SPEC 7, `SPEC.md:1285`: `scope/id` names an element inside the scope). (2026-12-19, decided on the recommendation; found by the plan audit.)
 
 ---
 
@@ -54,11 +59,15 @@
 
 ## 4. Behavior specification
 
-- **S1** `remove`, `replace`, and `set` whose target id exists only inside some `ext` fail with CHG-01 "does not exist", and the document is unchanged.
-- **S2** An element whose id also appears as `id` inside an `ext` table (of any element, at any depth) is found as unique, and the change applies to the element.
+- **S1** `remove`, `replace`, and `set` whose target id exists only inside some `ext` fail with CHG-01 "does not exist", and the document is unchanged, for a document-scope address (`ghost`) and a scoped one (`type_1k/ghost`).
+- **S2** An element whose id also appears as `id` inside an `ext` table (of any element, at any depth) is found as unique, and the change applies to the element, for a scoped address (`type_1k/room`) and a document-scope one (`u201`).
 - **S3** `add` whose `parent` exists only inside `ext` fails with CHG-01.
-- **S4** A `set` whose `path` goes into the found element's `ext` still works.
-- **S5** If the reference differs on S1–S3, hand-written cases in `conformance/cases/changes.yaml`, their regenerated fixtures, and one divergence entry each record it, with a test that reads each fixture; no existing fixture changes.
+- **S4** `set path: ext` replaces the found element's whole `ext`; `path: ext.com.acme.x` fails with CHG-04, because `ext` keys are domain names with `.` and a path cannot name them.
+- **S7** A target or parent that exists only under `provenance` (for example in `provenance.params`) fails with CHG-01 "does not exist", and an element whose id also appears there is found as unique.
+- **S8** `T/T` names only the element `T` inside the scope `T`; with no such element it is CHG-01 "does not exist", and it never names the scope element.
+- **S9** A circuit inside an equipment's `spec` (`type_1k/c1`) is still found: only `ext` and `provenance` are skipped.
+- **S10** `unit_types` or `floors` keys inside `ext` make no scope and no hit.
+- **S5** The reference differs on S1–S3, S7, and S8 (it finds and edits elements inside `ext` and `provenance`, its `remove` of a table inside `ext` exits 0 without removing it, and it lets `T/T` name the scope); hand-written cases in `conformance/cases/changes.yaml`, their regenerated fixtures, and one divergence entry each record it, with a test that reads each fixture; no existing fixture changes.
 - **S6** `package.json`, `package-lock.json`, and README say 0.1.4.
 
 ### 4.1 What is added or changed
@@ -78,7 +87,8 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a9f2763`.
 
 | ID | Command | Pass condition |
 | --- | --- | --- |
-| `G-CE-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 16 `PASS G-MD-*` lines; divergences 50 plus the entries of S5 |
+| `G-CE-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 16 `PASS G-MD-*` lines; divergences 50 plus the entries of S5 (the count is recorded in §9) |
+| `G-CE-VERSION` | `grep -c '"version": "0.1.4"' package.json` | 1 |
 | `G-CE-PR` | the pull request's run | both jobs succeed |
 | `G-CE-MAIN` | the push run of `main` after the merge | one run, success |
 | `G-CE-FIXTURES` | `git diff --name-status --diff-filter=M a9f2763 -- conformance/fixtures; git diff --exit-code a9f2763 -- spec` | no modified fixture; no spec diff |
@@ -98,9 +108,13 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a9f2763`.
 | S1 | normal | `changes.test.ts` `remove`, `replace`, `set` of `ghost` | scan `ext` | P1-1 |
 | S2 | normal | `changes.test.ts` `type_1k/room` with `{id: room}` in an `ext`, at two depths | scan `ext` | P1-1 |
 | S3 | boundary | `changes.test.ts` `add` with a parent inside `ext` | skip `ext` for targets only | P1-1 |
-| S4 | effects not wanted | `changes.test.ts` `set path: ext.acme.x` | refuse paths into `ext` | P1-1 |
+| S4 | effects not wanted | `changes.test.ts` `set path: ext` works; `path: ext.com.acme.x` is CHG-04 | refuse paths into `ext` | P1-1 |
+| S7 | boundary | `changes.test.ts` targets in `provenance.params`, an element also named there | skip `ext` only | P1-1 |
+| S8 | boundary | `changes.test.ts` `type_1k/type_1k` with and without an inner element `type_1k`, `bf2/bf2` | let the scope element match | P1-1 |
+| S9 | effects not wanted | `changes.test.ts` `set target: type_1k/c1` | skip `spec` too | P1-1 |
+| S10 | boundary | `changes.test.ts` `floors` and `unit_types` inside an `ext` | stop matching inside `ext` but keep descending | P1-1 |
 | S5 | data | `test/divergences.test.ts`, `G-MD-CONFORMANCE` | drop an entry | P1-1 |
-| S6 | document | `test/readme.test.ts` | bump only `package.json` | P1-1 |
+| S6 | document | `test/readme.test.ts`; `G-CE-VERSION` | bump only `package.json` | P1-1 |
 
 Coverage check (empty output and 0):
 
@@ -110,7 +124,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/changes-ext.md | grep -oE '\*\*S[0-9]
 sed -n '/^## 8\./,/^## 9\./p' plans/changes-ext.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `provenance` (S7, D3), `T/T` (S8, D4), `unit_types`/`floors` inside `ext` (S10), both address forms in S1 and S2, the circuit in `spec` (S9), the rewritten S4, the divergences being certain, and a version goal were taken. Recorded, not changed: `set path: id` can change an element's id while `replace` refuses that (CHG-03); the spec says nothing about `set`, and both implementations agree.
 
 ---
 
@@ -118,7 +132,7 @@ Findings of the independent audit that were not taken, and why: none yet.
 
 | ID | Task | Done condition |
 | --- | --- | --- |
-| P0-1 | Settle D1–D3 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/changes-ext.md` is 3 |
+| P0-1 | Settle D1–D4 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/changes-ext.md` is 4 |
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main changes-ext` |
 | P1-1 | §4 | the tests pass with 0 skipped; `G-CE-ALL`; `G-CE-FIXTURES`; the §5.3 breakages fail the tests (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |

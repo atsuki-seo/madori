@@ -44,7 +44,9 @@ export const PLANE_ELEMENTS: readonly { readonly list: string; readonly kind: st
   CORE.$defs!.level!.properties!,
 ).flatMap(([list, schema]) => {
   if (schema.type !== "array" || schema.items?.$ref === undefined) return [];
-  const [kind, def] = defOf(schema.items.$ref);
-  return def.type === "object" ? [{ list, kind }] : [];
+  return [{ list, kind: defOf(schema.items.$ref)[0] }];
 });
 export const PLANE_LISTS: readonly string[] = PLANE_ELEMENTS.map((e) => e.list);
+// The fields of a level, building floor, or component body that hold its content, in the order a
+// component body is walked whatever order it is written in, as the reference does (S91).
+export const PLANE_FIELDS: readonly string[] = ["nodes", ...PLANE_LISTS];

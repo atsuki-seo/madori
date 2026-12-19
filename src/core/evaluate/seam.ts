@@ -1,5 +1,6 @@
 import type { Data, DataMap } from "../data/index.ts";
 import type { Env, Path } from "../expr/value.ts";
+import type { Under } from "./expressions.ts";
 import type { Source, SourceMap } from "./load.ts";
 
 export interface IncludeFrame {
@@ -18,7 +19,7 @@ export type IncludeStack = readonly IncludeFrame[];
 // it chooses (5.7), repeatedly, and returns the branch with its path.
 export interface Expansion {
   readonly params: Env;
-  walk(node: Source, env: Env, path: Path, key: string | undefined): Data;
+  walk(node: Source, env: Env, path: Path, key: Under): Data;
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap;
   resolve(node: Source, env: Env, path: Path): [Source, Path];
 }

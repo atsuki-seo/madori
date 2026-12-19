@@ -1,12 +1,12 @@
 import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
-import { PLANE_LISTS } from "../data/lists.ts";
+import { PLANE_FIELDS, PLANE_LISTS } from "../data/lists.ts";
 import { ev, evalExpr, toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import { type ComponentTable, expandInclude } from "./components.ts";
-import { classify, rangeEnds, readTable, type TableReading } from "./expressions.ts";
+import { classify, rangeEnds, readTable, type TableReading, type Under } from "./expressions.ts";
 import { type Source, type SourceMap, sourceNumber, sourceToData } from "./load.ts";
 import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
@@ -30,7 +30,7 @@ export class Expander implements Expansion {
     private readonly components: ComponentTable,
   ) {}
 
-  walk(node: Source, env: Env, path: Path, key: string | undefined): Data {
+  walk(node: Source, env: Env, path: Path, key: Under): Data {
     const r = classify(node, key);
     switch (r.kind) {
       case "table":
@@ -58,7 +58,7 @@ export class Expander implements Expansion {
     const body = new Map([...plane].filter(([k]) => k !== "include"));
     if (stack.length > 0) {
       this.markIncluded(plane.get("include"));
-      for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
+      for (const k of PLANE_FIELDS) this.markIncluded(body.get(k));
     }
     const walked = this.walkMap(readTable(body, undefined), env, at, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
@@ -97,7 +97,7 @@ export class Expander implements Expansion {
     }
   }
 
-  private walkMap(t: TableReading, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
+  private walkMap(t: TableReading, env: Env, path: Path, key: Under, plane: boolean): Data {
     const node = t.table;
     if (node.has("cases")) {
       const [branch, at] = this.resolve(node, env, path);
@@ -124,7 +124,7 @@ export class Expander implements Expansion {
       }
       if (t.keysAreTemplates) {
         const id = render(k, env, [...path, k]);
-        if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${key}`);
+        if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${String(key)}`);
         put(out, id, this.walk(v, env, [...path, k], t.childKey(k)));
         continue;
       }

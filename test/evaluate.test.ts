@@ -9,14 +9,14 @@ import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
-import { DOCUMENT_FIELDS, ID, NODE_ID_TABLES, PLANE_ELEMENTS, PLANE_LISTS } from "../src/core/data/lists.ts";
+import { DOCUMENT_FIELDS, ID, NODE_ID_TABLES, PLANE_ELEMENTS, PLANE_FIELDS, PLANE_LISTS } from "../src/core/data/lists.ts";
 import { classify, expressionsIn } from "../src/core/evaluate/expressions.ts";
 import { parseSource, type Source, sourceToData } from "../src/core/evaluate/load.ts";
 import type { ev, evalExpr } from "../src/core/expr/eval.ts";
 import type { Path } from "../src/core/expr/value.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
 import schemas from "../src/core/generated/schemas.json" with { type: "json" };
-import { applyChanges, type Data, evaluate, type EvalResult } from "../src/core/index.ts";
+import { applyChanges, type Data, evaluate, type EvalResult, validate } from "../src/core/index.ts";
 import { decimalString } from "../src/core/num/decimal.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
@@ -1185,7 +1185,7 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
 
   const component = `components:
   c:
-    params: {name: {default: 0}, w: {default: 1}}
+    params: {name: {default: 0}, w: {default: 1}, repeat: {default: 0}, when: {default: 0}}
     nodes: {a: [0, 0]}
 `;
   const level = (body: string) => `buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, ${body}}]}]}]`;
@@ -1196,6 +1196,8 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
     ["empty range", 'site: {ys: [{repeat: {i: "1..0"}, v: "=i"}]}'],
     ["an argument named like a text field", `${component}${level('include: [{component: c, as: x, params: {name: "=k + 1", w: "{k}"}}]')}`],
     ["an argument named like a text field that fails", `${component}${level('include: [{component: c, as: x, params: {name: "=1/0"}}]')}`],
+    ["arguments named repeat and when", `${component}${level('include: [{component: c, as: x, params: {repeat: "=k + 1", when: "{k}"}}]')}`],
+    ["an argument named repeat that fails", `${component}${level('include: [{component: c, as: x, params: {repeat: "=1/0"}}]')}`],
     ["a key with a format", 'site: {nodes: {"p{k:02}": [0, "=k"]}}'],
   ])("lists what the walk evaluates in a document with %s, at the same paths (S2)", (name, body) => {
     const src = doc(`params: {k: 1}\n${body}`);
@@ -1205,15 +1207,29 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
     if (r.ok) expect(r.unwalked.filter(reached(name))).toEqual([]);
   });
 
-  it("walks an argument named like a text field as an expression", () => {
-    expect(fail(doc(`${component}${level('include: [{component: c, as: x, params: {name: "=1/0"}}]')}`))).toEqual({
+  it.each(["name", "repeat", "when"])("walks an argument named %s as an expression (S9, S12)", (arg) => {
+    expect(fail(doc(`${component}${level(`include: [{component: c, as: x, params: {${arg}: "=1/0"}}]`)}`))).toEqual({
       code: "EVL-03",
-      path: ["buildings", 0, "unit_types", 0, "levels", 0, "include", 0, "params", "name"],
+      path: ["buildings", 0, "unit_types", 0, "levels", 0, "include", 0, "params", arg],
     });
   });
 
   it("decides text, expressions, templates, and id keys in the classifier alone (S1)", () => {
-    expect(sourceOf("walk.ts")).not.toMatch(/\b(TEXT_FIELDS|NODE_ID_TABLES|RANGE)\b/);
+    for (const file of ["walk.ts", "components.ts"]) {
+      expect(sourceOf(file)).not.toMatch(/\b(text_fields|TEXT_FIELDS|NODE_ID_TABLES|RANGE)\b|startsWith\("="\)/);
+    }
+  });
+
+  it("splits templates into parts in template.ts alone (S13)", () => {
+    expect(sourceOf("expressions.ts")).not.toMatch(/"\{\{"|"\}\}"|"\{"|"\}"|lastIndexOf\(":"\)/);
+    expect(sourceOf("template.ts").match(/lastIndexOf\(":"\)/g)).toHaveLength(1);
+  });
+
+  it("writes the order of a body's fields once, in the lists module (S14)", () => {
+    const order = /"nodes",\s*\.\.\.PLANE_LISTS/g;
+    for (const file of ["walk.ts", "components.ts"]) expect(sourceOf(file)).not.toMatch(order);
+    expect(readFileSync("src/core/data/lists.ts", "utf8").match(order)).toHaveLength(1);
+    expect(PLANE_FIELDS).toEqual(["nodes", ...PLANE_LISTS]);
   });
 
   it("builds TOP_LEVEL from the document schema and NOT_EXPANDED from TOP_LEVEL_ONLY (S4)", () => {
@@ -1251,10 +1267,36 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
     expect(ID.source).toBe("^[a-z][a-z0-9_]*$");
   });
 
+  it("derives those lists rather than writing them out (S10)", () => {
+    const lists = readFileSync("src/core/data/lists.ts", "utf8");
+    // nodes is written once, as the first of a body's fields (S14).
+    const names = [...PLANE_LISTS, ...PLANE_ELEMENTS.map((e) => e.kind), ...NODE_ID_TABLES, ...DOCUMENT_FIELDS].filter((n) => n !== "nodes");
+    expect(names).toEqual(expect.arrayContaining(["edges", "edge", "heights", "site"]));
+    for (const name of names) expect(lists).not.toContain(`"${name}"`);
+    expect(lists).not.toContain("a-z");
+  });
+
   it("walks a component body in the order of a level's element arrays (S91)", () => {
     const body = (lists: string) => doc(`components:\n  c: {${lists}}\n${level("include: [{component: c, as: x}]")}`);
     expect(fail(body('spaces: [{v: "=1/0"}], edges: [{v: "=nope"}]'))).toEqual({ code: "EVL-02", path: ["components", "c", "edges", 0, "v"] });
     expect(fail(body('spaces: [{v: "=1/0"}]'))).toEqual({ code: "EVL-03", path: ["components", "c", "spaces", 0, "v"] });
+    expect(fail(body('openings: [{v: "=nope"}], spaces: [{v: "=1/0"}]'))).toEqual({ code: "EVL-03", path: ["components", "c", "spaces", 0, "v"] });
+    expect(fail(body('equipment: [{v: "=nope"}], fixtures: [{v: "=1/0"}]'))).toEqual({ code: "EVL-03", path: ["components", "c", "fixtures", 0, "v"] });
+  });
+
+  it("adds the arrays an include brings to a level in the order of a level's element arrays (S6)", () => {
+    const src = doc(`components:\n  c: {openings: [{id: o}], spaces: [{id: s}]}\n${level("edges: [{id: e}], include: [{component: c, as: x}]")}`);
+    const lv = (ok(src) as { buildings: { unit_types: { levels: { [key: string]: Plain }[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0]!;
+    expect(Object.keys(lv)).toEqual(["id", "edges", "spaces", "openings"]);
+  });
+
+  it("names the kinds of an id used twice in the order of a level's element arrays (S6)", () => {
+    const house = readFileSync("spec/examples/house.yaml", "utf8");
+    expect(house.match(/f1_e01/g)).toHaveLength(1);
+    const r = run(house.replace("- id: f1_e01", "- id: stairs"));
+    if (!r.ok) throw new Error(r.error.message);
+    const messages = validate(r.doc).items.filter((i) => i.code === "ID-01").map((i) => i.message);
+    expect(messages).toEqual([expect.stringContaining('id "stairs" is used twice (edge and space)')]);
   });
 
   it("checks the form of cases only as far as it chooses, and templates as it renders them", () => {

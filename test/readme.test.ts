@@ -34,6 +34,16 @@ const NOT_RUN: { pattern: RegExp; why: string }[] = [
   { pattern: /^npm run conformance -- --json --require$/, why: "G-MD-CONFORMANCE runs it" },
 ];
 
+function indexValues(): string[] {
+  const index = readFileSync(join(ROOT, "src/core/index.ts"), "utf8");
+  return [
+    ...[...index.matchAll(/^export (?:function|class|const) (\w+)/gm)].map((m) => m[1]!),
+    ...[...index.matchAll(/^export \{([^}]*)\} from/gm)].flatMap((m) =>
+      m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
+    ),
+  ];
+}
+
 const skipped = (line: string) => NOT_RUN.some((s) => s.pattern.test(line));
 
 const shBlocks = blocks.filter((b) => b.lang === "sh");
@@ -109,13 +119,7 @@ describe("README contents", () => {
   });
 
   it("lists every value src/core/index.ts exports (S15)", () => {
-    const index = readFileSync(join(ROOT, "src/core/index.ts"), "utf8");
-    const values = [
-      ...[...index.matchAll(/^export (?:function|class|const) (\w+)/gm)].map((m) => m[1]!),
-      ...[...index.matchAll(/^export \{([^}]*)\} from/gm)].flatMap((m) =>
-        m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
-      ),
-    ];
+    const values = indexValues();
     expect(values.sort()).toEqual(["EvalError", "RulesetError", "applyChanges", "build", "evaluate", "validate"]);
     const api = README.slice(README.indexOf("## Library API"), README.indexOf("## Limits of this implementation"));
     for (const v of values) expect(api).toContain(`\`${v}`);
@@ -267,6 +271,58 @@ describe("README contents", () => {
 
   it("does not have FORMAT.md call itself the only description (docs-agree S4)", () => {
     expect(readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8")).not.toMatch(/\bonly description\b/);
+  });
+
+  it("states no count of fixtures, tests, or divergences (docs-agree S5)", () => {
+    const counts = README.match(/\b\d[\d,]*\s+(fixture|test|divergence)s?\b/gi);
+    expect(counts).toBeNull();
+  });
+
+  it("states each other count as the repository has it (docs-agree S5)", () => {
+    const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const after = (start: string) => README.slice(README.indexOf(start) + start.length).split("\n\n")[0]!;
+    const parts = /^It has (\w+) parts:\n\n((?:- .*\n)+)/m.exec(README)!;
+    expect(parts[1]).toBe(WORDS[parts[2]!.trimEnd().split("\n").length]);
+
+    const rules = JSON.parse(readFileSync(join(ROOT, "src/core/generated/rules.json"), "utf8")) as unknown[];
+    expect(README).toContain(`Together they report all ${rules.length} rule codes in \`spec/definitions/rules.yaml\`.`);
+
+    const main = readFileSync(join(ROOT, "src/cli/main.ts"), "utf8");
+    const usages = main.slice(main.indexOf("const USAGE")).split("`;")[0]!.split("\n").filter((l) => l.startsWith("  madori "));
+    expect(README).toContain(`It has ${WORDS[usages.length]} usages:`);
+
+    const values = indexValues();
+    const classes = values.filter((v) => /^[A-Z]\w*Error$/.test(v)).length;
+    expect(README).toContain(`exports ${WORDS[values.length - classes]} functions and ${WORDS[classes]} error classes`);
+
+    const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
+    };
+    expect(README).toContain(`in ${WORDS[Object.keys(ci.jobs).length]} jobs that run in parallel`);
+    const pin = (action: string, key: string) => ci.jobs.gates!.steps.find((s) => s.uses?.startsWith(action))!.with![key]!;
+    const engines = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { engines: { node: string } }).engines.node;
+    expect(engines).toBe(`>=${pin("actions/setup-node@", "node-version").split(".")[0]}`);
+    expect(README).toContain(`- Node.js ${engines.slice(2)} or later, with npm.`);
+    expect(README).toContain(`- Python ${pin("actions/setup-python@", "python-version").split(".").slice(0, 2).join(".")}, for`);
+
+    const layers = readFileSync(join(ROOT, "scripts/check-layers.ts"), "utf8");
+    const ranks = new Map([...layers.matchAll(/^ {2}\["(\w+)", (\d+)\],$/gm)].map((m) => [`\`${m[1]}\``, Number(m[2])]));
+    ranks.set("`src/core/index.ts`", Number(/^const ROOT_RANK = (\d+);$/m.exec(layers)![1]));
+    ranks.set("`src/cli`", Number(/^const CLI_RANK = (\d+);$/m.exec(layers)![1]));
+    const listed = new Map<string, number>();
+    for (const item of after("of the same or a higher rank (").split(")")[0]!.split(", ")) {
+      const m = /^(.+) (\d+)$/.exec(item)!;
+      for (const name of m[1]!.split(" and ")) listed.set(name, Number(m[2]));
+    }
+    expect(listed).toEqual(ranks);
+
+    const fmt = (n: number) => n.toLocaleString("en-US");
+    expect(README).toContain(`The elements counted toward the ${fmt(LIMITS.elements)} are`);
+    expect(README).toContain(`The magnitude limit is 2^${Math.log2(LIMITS.numberMagnitude)},`);
+    expect(README).toContain(`is approximated with ${fmt(LIMITS.arcPoints)} points`);
+    // The radius from which a half circle needs arcPoints chords of at most 0.5 mm sagitta (src/core/geom/arc.ts).
+    const radiusM = 0.5 / (1 - Math.cos(Math.PI / 2 / LIMITS.arcPoints)) / 1000;
+    expect(README).toContain(`once its radius passes about ${Math.round(radiusM / 100) * 100} m.`);
   });
 
   it("documents that CI runs on main and pull requests in two jobs", () => {

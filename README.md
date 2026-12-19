@@ -190,8 +190,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 
 ## Checking conformance
 
-`conformance/fixtures/` holds 1438 fixtures.
-Each fixture is one input and the output that the reference implementation gave for it.
+Each fixture in `conformance/fixtures/` is one input and the output that the reference implementation gave for it.
 They come from the reference implementation's own tests, from `spec/examples/`, from inputs generated with a fixed seed, and from the hand-written cases in `conformance/cases/`.
 `conformance/FORMAT.md` describes their format.
 The TypeScript tests never run Python. They compare against these files.

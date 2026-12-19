@@ -5,10 +5,10 @@ import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
+import { expressionsIn } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
-import { expressionsIn } from "./rules.ts";
 import type { Expansion, IncludeFrame, IncludeStack } from "./seam.ts";
 
 interface Component {

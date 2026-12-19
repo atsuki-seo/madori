@@ -677,3 +677,42 @@ describe("ids a template makes equal (evaluate-fixes S4, S5)", () => {
     });
   });
 });
+
+describe("text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8)", () => {
+  it.each(["line", "name", "label"])("evaluates = values of a repeat variable named %s (S7)", (name) => {
+    expect(site(`params: {m: 910}\nsite: {xs: [{repeat: {${name}: ['=2*m', 3]}, v: =${name}}]}`)).toEqual({
+      xs: [{ v: 1820n }, { v: 3n }],
+    });
+  });
+
+  it("evaluates repeat variables label and size given =2*m, where the reference keeps the text (S7)", () => {
+    expect(ok(fixtureSource("evaluate/case-evaluate-repeat_variable_named_like_text")).listing).toEqual({
+      title: "a",
+      remarks: [{ line: "1820/1820" }],
+    });
+  });
+
+  it("keeps = in a text field inside a repeat (S8)", () => {
+    expect(site("params: {m: 910}\nsite: {xs: [{repeat: {i: ['=2*m']}, name: =i, v: =i}]}")).toEqual({ xs: [{ name: "=i", v: 1820n }] });
+  });
+
+  it("evaluates = values under node ids named like text fields, in node and height tables", () => {
+    const src = doc(
+      "params: {m: 910}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {name: ['=2*m', 0], line: [0, =m]}, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]",
+    );
+    const levelOf = (d: { [key: string]: Plain }) => (d as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+    expect(levelOf(ok(src))).toEqual({
+      id: "lv",
+      nodes: { name: [1820n, 0n], line: [0n, 910n] },
+      spaces: [{ id: "s", ceiling: { heights: { name: 910n, line: 2400n } } }],
+    });
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-node_id_named_like_text")))).toEqual({
+      id: "lv",
+      nodes: { line: [1820n, 0n], p: [0n, 0n] },
+    });
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-heights_id_named_like_text")))).toEqual({
+      id: "lv",
+      spaces: [{ id: "s", ceiling: { heights: { name: 2400n, line: 2400n } } }],
+    });
+  });
+});

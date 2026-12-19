@@ -559,3 +559,18 @@ describe("created type ids (rules-fixes S9, S11)", () => {
     expect(result(run(cottage, text.replace("{id: roof_1,", "{id: cottage_type__r,")))).toEqual(clash);
   });
 });
+
+describe("repeat variables named like text fields in added content (evaluate-fixes S9)", () => {
+  const equipment = (repeat: string) =>
+    `  - {id: f, when: '=unit.corner', add: [{level: lv, equipment: [{repeat: ${repeat}, id: 'l{label}', type: light, mount: {kind: space, space: room}}]}]}`;
+
+  it("rejects unit.… in the values of a repeat variable named label (EVL-13)", () => {
+    expect(fail(MANSION, mansion(equipment("{label: ['=unit.floor']}")))).toEqual({ code: "EVL-13", path: ["rules", 0, "add", 0] });
+  });
+
+  it("evaluates parameters in the values of a repeat variable named label", () => {
+    const lv = ((buildingsOf(ok(MANSION, mansion(equipment("{label: ['=w / 91', 2]}"))))[0]!.unit_types as readonly DataMap[])[1]!
+      .levels as readonly DataMap[])[0]!;
+    expect((lv.equipment as readonly DataMap[]).slice(-2).map((e) => e.id)).toEqual(["l40", "l2"]);
+  });
+});

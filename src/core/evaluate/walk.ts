@@ -105,7 +105,8 @@ export class Expander implements Expansion {
         throw new EvalError("EVL-12", [...path, k], `${k} is allowed only at the top of the document`);
       }
     }
-    // The keys of node and height tables are node ids, so a template can make two of them equal (EVL-17).
+    // The keys of node and height tables are node ids, not fields (SPEC 3.5), so their values are walked
+    // under no field; a template can make two node ids equal (EVL-17).
     const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
@@ -117,7 +118,7 @@ export class Expander implements Expansion {
       if (idTable) {
         const id = render(k, env, [...path, k]);
         if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${key}`);
-        put(out, id, this.walk(v, env, [...path, k], k));
+        put(out, id, this.walk(v, env, [...path, k], undefined));
         continue;
       }
       if ((k === "levels" || k === "floors") && Array.isArray(v)) {
@@ -217,9 +218,10 @@ export class Expander implements Expansion {
     }
   }
 
-  private *rangeValues({ name, range }: RepeatVar, env: Env, path: Path): Generator<Value> {
+  private *rangeValues({ range }: RepeatVar, env: Env, path: Path): Generator<Value> {
     if (Array.isArray(range)) {
-      const values = range.map((x) => dataToValue(this.walk(x, env, path, name)));
+      // A variable is not a field (SPEC 3.5), so its values are walked under none, whatever its name.
+      const values = range.map((x) => dataToValue(this.walk(x, env, path, undefined)));
       yield* values;
       return;
     }

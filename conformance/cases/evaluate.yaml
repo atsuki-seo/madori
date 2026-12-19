@@ -578,3 +578,30 @@ cases:
           madori: "1.0"
           params: {k: 1}
           buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {p1: 2400, "p{k}": 2600}}}]}]}]}]
+  - name: repeat_variable_named_like_text
+    claims: [S16, S25]
+    title: repeat variables named label and size take =2*m as an expression (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          listing: {title: a, remarks: [{repeat: [{label: ["=2*m"]}, {size: ["=2*m"]}], line: "{label}/{size}"}]}
+  - name: node_id_named_like_text
+    claims: [S16, S19]
+    title: a node named line has =2*m as an expression in its point (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {line: [=2*m, 0], p: [0, 0]}}]}]}]
+  - name: heights_id_named_like_text
+    claims: [S16, S19]
+    title: the height of a node named name is the expression =m (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 2400}
+          buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {name: =m, line: 2400}}}]}]}]}]

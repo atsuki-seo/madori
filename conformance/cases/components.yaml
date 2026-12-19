@@ -369,3 +369,46 @@ cases:
                 - id: f1
                   nodes: {z: [1, 1]}
                   include: [{component: c, as: k, at: [10, 10]}]
+  - name: param_named_like_text
+    claims: [S30]
+    title: component parameters named name and size take =2*m as an expression (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          components:
+            pt:
+              params:
+                name: {}
+                size: {}
+              nodes:
+                p: [=name, =size]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c, params: {name: =2*m, size: =2*m}}]
+  - name: default_named_like_text
+    claims: [S30]
+    title: the default =2*m of a component parameter named name is an expression (SPEC 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          components:
+            pt:
+              params:
+                name: {default: =2*m}
+              nodes:
+                p: [=name, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]

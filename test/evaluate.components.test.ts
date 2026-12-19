@@ -444,3 +444,29 @@ describe("node ids from inclusion (evaluate-fixes S5)", () => {
     });
   });
 });
+
+function caseFiles(id: string): Record<string, string> {
+  const fixture = JSON.parse(readFileSync(join("conformance/fixtures", `${id}.json`), "utf8")) as { input: { files: Record<string, string> } };
+  return { ...fixture.input.files, "doc.yaml": fixture.input.files["case.src.yaml"]! };
+}
+
+describe("component parameters named like text fields (evaluate-fixes S6, S8)", () => {
+  it("evaluates parameters name and size given =2*m, where the reference crashes", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {name: {}, line: {}}\n    nodes: {p: [=name, =line]}";
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {name: =2*m, line: =m}}]").nodes).toEqual({ c_p: [1820n, 910n] });
+    expect(level(ok(caseFiles("evaluate/case-components-param_named_like_text"))).nodes).toEqual({ c_p: [1820n, 1820n] });
+  });
+
+  it("evaluates the default =2*m of a parameter named name or line, where the reference crashes", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {line: {default: =2*m}}\n    nodes: {p: [=line, 0]}";
+    expect(levelOf(top, "include: [{component: pt, as: c}]").nodes).toEqual({ c_p: [1820n, 0n] });
+    expect(level(ok(caseFiles("evaluate/case-components-default_named_like_text"))).nodes).toEqual({ c_p: [1820n, 0n] });
+  });
+
+  it("keeps = in a text field of the component body, and fills its templates (S8)", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {name: {}}\n    spaces: [{id: s, name: =name, label: '{name}'}]";
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {name: =2*m}}]").spaces).toEqual([
+      { id: "c_s", name: "=name", label: "1820" },
+    ]);
+  });
+});

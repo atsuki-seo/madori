@@ -116,9 +116,10 @@ function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: 
   for (const [key, decl] of declared) {
     const k = sourceKey(key, ["components", name, "params"]);
     let value: Data;
-    if (given.has(k)) value = x.walk(given.get(k)!, env, [...path, "params", k], k);
+    // A parameter is not a field (SPEC 3.5), so its value is walked under none, whatever its name.
+    if (given.has(k)) value = x.walk(given.get(k)!, env, [...path, "params", k], undefined);
     else if (decl instanceof Map && decl.has("default")) {
-      value = x.walk(decl.get("default")!, cenv, ["components", name, "params", k], k);
+      value = x.walk(decl.get("default")!, cenv, ["components", name, "params", k], undefined);
     } else throw new EvalError("EVL-08", [...path, "params"], `component "${name}" needs parameter "${k}"`);
     put(cenv, k, dataToValue(value));
   }

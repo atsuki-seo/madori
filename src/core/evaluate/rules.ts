@@ -172,15 +172,17 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
 
 // Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
 // fields, the `{...}` parts of templates, keys only under the fields whose keys the walk expands, and
-// both ends of repeat ranges. `ext` is not evaluated (5.1).
+// both ends of repeat ranges. `ext` is not evaluated (5.1). As in the walk, a node id or a repeat
+// variable is not a field (3.5).
 function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
     for (const [k, v] of node) {
       if (k === "ext") continue;
-      if (typeof k === "string" && key !== undefined && KEY_TEMPLATE_FIELDS.has(key)) yield* templateParts(k);
+      const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
+      if (typeof k === "string" && idTable) yield* templateParts(k);
       if (k === "repeat") yield* rangeExpressions(v);
       else if (k === "cases") yield* casesExpressions(v, key);
-      else yield* expressionsIn(v, typeof k === "string" ? k : undefined);
+      else yield* expressionsIn(v, typeof k === "string" && !idTable ? k : undefined);
     }
   } else if (Array.isArray(node)) {
     for (const x of node) yield* expressionsIn(x, key);
@@ -201,10 +203,10 @@ function* casesExpressions(list: Source, key: string | undefined): Generator<str
 function* rangeExpressions(repeat: Source): Generator<string> {
   for (const entry of Array.isArray(repeat) ? repeat : [repeat]) {
     if (!(entry instanceof Map)) continue;
-    for (const [name, range] of entry) {
+    for (const range of entry.values()) {
       const m = typeof range === "string" ? RANGE.exec(range) : null;
       if (m !== null) yield* [m[1]!, m[2]!];
-      else yield* expressionsIn(range, typeof name === "string" ? name : undefined);
+      else yield* expressionsIn(range, undefined);
     }
   }
 }

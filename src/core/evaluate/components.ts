@@ -1,12 +1,12 @@
 import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
-import { ID, NODE_ID_TABLES, PLANE_LISTS } from "../data/lists.ts";
+import { ID, PLANE_FIELDS, PLANE_LISTS } from "../data/lists.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { expressionsIn, readTable } from "./expressions.ts";
+import { expressionsIn, keysAreNodeIds, readTable, type TableReading } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
@@ -18,10 +18,7 @@ interface Component {
 }
 export type ComponentTable = ReadonlyMap<string, Component>;
 
-const BODY_FIELDS = new Set(["params", "nodes", "include", ...PLANE_LISTS]);
-// The body is walked in this order whatever order it is written in, as the reference does, so a body
-// with several errors reports the same first one (S91).
-const WALK_ORDER = ["nodes", ...PLANE_LISTS];
+const BODY_FIELDS = new Set(["params", "include", ...PLANE_FIELDS]);
 const REFS = new Set(model.REF_FIELDS);
 const ROTATIONS = new Set([0n, 90n, 180n, 270n]);
 
@@ -57,7 +54,8 @@ export function expandInclude(
   if (stack.length >= LIMITS.includeDepth) {
     throw new EvalError("EVL-12", path, `includes nest more than ${LIMITS.includeDepth} deep (${BEYOND_SPEC})`);
   }
-  const field = (k: string, fallback: Source): Data => x.walk(inc.has(k) ? inc.get(k)! : fallback, env, [...path, k], k);
+  const entry = readTable(inc, "include");
+  const field = (k: string, fallback: Source): Data => x.walk(inc.has(k) ? inc.get(k)! : fallback, env, [...path, k], entry.childKey(k));
 
   const name = field("component", null);
   if (typeof name !== "string") throw new EvalError("EVL-03", path, "component names a component");
@@ -76,14 +74,14 @@ export function expandInclude(
     throw new EvalError("EVL-03", [...path, "as"], `as "${String(as)}" is an id starting with a lower-case letter`);
   }
 
-  const cenv = componentEnv(def, comp.ns === undefined, name, inc, env, path, x);
+  const cenv = componentEnv(def, comp.ns === undefined, name, entry, env, path, x);
   for (const k of def.keys()) {
     if (typeof k !== "string" || !BODY_FIELDS.has(k)) {
       throw new EvalError("EVL-12", ["components", name, String(k)], `"${String(k)}" is not allowed in a component body`);
     }
   }
   const body = new Map<unknown, Source>();
-  for (const k of [...WALK_ORDER, "include"]) if (def.has(k)) body.set(k, def.get(k)!);
+  for (const k of [...PLANE_FIELDS, "include"]) if (def.has(k)) body.set(k, def.get(k)!);
   const frame: IncludeFrame = { name: full, ns: comp.ns ?? ns };
   const fragment = x.walkPlane(body, cenv, ["components", name], [...stack, frame]);
 
@@ -103,11 +101,11 @@ export function expandInclude(
 
 // SPEC 5.9 step 1: a document component sees the document parameters under its own; a library
 // component sees only its own.
-function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: SourceMap, env: Env, path: Path, x: Expansion): Env {
+function componentEnv(def: SourceMap, seesDocument: boolean, name: string, entry: TableReading, env: Env, path: Path, x: Expansion): Env {
   const declared = def.get("params") ?? new Map();
   if (!(declared instanceof Map)) throw new EvalError("EVL-12", ["components", name, "params"], "params is a table");
   // SPEC 6.2 step 4: params written as cases is the table its branch chooses, under the including scope.
-  const [given, givenAt] = x.resolve(inc.get("params") ?? new Map(), env, [...path, "params"]);
+  const [given, givenAt] = x.resolve(entry.table.get("params") ?? new Map(), env, [...path, "params"]);
   if (!(given instanceof Map)) throw new EvalError("EVL-12", givenAt, "params is a table");
   for (const k of given.keys()) {
     if (!declared.has(k)) {
@@ -136,7 +134,7 @@ function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: 
     }
     deps.set(k, [...names].filter((n) => decls.has(n)).sort());
   }
-  const args = readTable(given, "params");
+  const args = readTable(given, entry.childKey("params"));
   const cenv: { [key: string]: Value } = seesDocument ? { ...x.params } : {};
   inDependencyOrder([...decls.keys()], deps, ["components", name, "params"], (k) => {
     let value: Data;
@@ -168,7 +166,7 @@ export function renameFragment(fragment: DataMap, prefix: string): DataMap {
     if (isDataMap(d)) {
       const out: MutableDataMap = {};
       for (const [k, v] of Object.entries(d)) {
-        const nk = key !== undefined && NODE_ID_TABLES.has(key) && local.has(k) ? prefix + k : k;
+        const nk = keysAreNodeIds(key) && local.has(k) ? prefix + k : k;
         const ownId = (k === "id" || k === "group") && typeof v === "string" && local.has(v);
         put(out, nk, ownId ? prefix + v : fix(v, k));
       }

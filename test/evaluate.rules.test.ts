@@ -584,3 +584,19 @@ describe("repeat variables named like text fields in added content (evaluate-fix
     expect((lv.equipment as readonly DataMap[]).slice(-2).map((e) => e.id)).toEqual(["l40", "l2"]);
   });
 });
+
+describe("params outside an include entry in added content (evaluator-dedupe S11)", () => {
+  // Only an include entry's params holds parameter names; here params is a field, so its name and label
+  // are text and its ext is not read. The walk rejects params below the top with EVL-12 when the rule holds.
+  it.each([
+    ["an equipment's params", ", params: {name: '=unit.floor'}", ["params"]],
+    ["params inside spec", ", spec: {params: {label: '=unit.floor'}}", ["spec", "params"]],
+    ["ext inside params", ", params: {ext: {note: '=unit.floor'}}", ["params"]],
+  ])("reads %s as a field: EVL-12 there when the rule holds, nothing when it holds for no unit", (_name, extra, at) => {
+    expect(fail(MANSION, mansion(light("f", "=unit.corner", extra)))).toEqual({
+      code: "EVL-12",
+      path: ["rules", 0, "add", 0, "equipment", 0, ...at],
+    });
+    expect(rulesApplied(ok(MANSION, mansion(light("f", "=unit.floor > 100", extra))))).toEqual({ f: [] });
+  });
+});

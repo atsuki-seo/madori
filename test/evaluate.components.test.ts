@@ -551,3 +551,25 @@ describe("params written as cases (evaluate-fixes S22)", () => {
     });
   });
 });
+
+describe("params inside a default (evaluator-dedupe S11)", () => {
+  // A default is read under no field, so a params key in it is the field, not parameter names: its name
+  // is text and names no parameter, and the walk rejects it with EVL-12 below the top of the document.
+  const comp = (params: string) => `components:\n  pt:\n    params: ${params}\n    nodes: {p: [0, 0]}`;
+
+  it.each([
+    ["{a: {default: {params: {name: '=b'}}}, b: {default: '=a'}}", "a"],
+    ["{b: {default: {params: {name: '=b'}}}}", "b"],
+  ])("rejects the default of %s with EVL-12 at its params when it is used", (params, k) => {
+    expect(fail({ "doc.yaml": src(comp(params), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-12",
+      path: ["components", "pt", "params", k, "params"],
+    });
+  });
+
+  it("leaves a default that is not used unread", () => {
+    expect(levelOf(comp("{b: {default: {params: {name: '=b'}}}}"), "include: [{component: pt, as: c, params: {b: 1}}]").nodes).toEqual({
+      c_p: [0n, 0n],
+    });
+  });
+});

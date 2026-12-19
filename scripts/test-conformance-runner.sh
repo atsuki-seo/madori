@@ -197,20 +197,33 @@ run "6b a value equal to neither the reference nor the correctly rounded one fai
   "r.failed === 1 && r.floatLastUnit === 0" --require
 unset FAKE_CR
 
-# --require is a flag; the old value form is a usage error.
-for arg in "--require all" "--require expr" "--require=all"; do
-  # shellcheck disable=SC2086
+usage_error() {
+  local name=$1 rc
+  shift
   npx --no tsx scripts/conformance.ts --json --fixtures "$TMP/fixtures" --adapters "$TMP/adapters" \
-    --divergences "$TMP/divergences.yaml" $arg > "$TMP/stdout" 2>"$TMP/stderr"
+    --divergences "$TMP/divergences.yaml" "$@" > "$TMP/stdout" 2>"$TMP/stderr"
   rc=$?
   if [ "$rc" -eq 2 ] && [ ! -s "$TMP/stdout" ]; then
-    echo "PASS 7 $arg is a usage error (exit 2)"
+    echo "PASS $name (exit 2)"
   else
-    echo "FAIL 7 $arg is a usage error (exit $rc, wanted 2)"
+    echo "FAIL $name (exit $rc, wanted 2 and no report)"
     grep -v '^npm notice' "$TMP/stderr"
     failures=$((failures + 1))
   fi
-done
+}
+
+# --require is a flag; the old value form is a usage error.
+usage_error "7a --require all is a usage error" --require all
+usage_error "7b --require expr is a usage error" --require expr
+usage_error "7c --require=all is a usage error" --require=all
+usage_error "7d an unknown option is a usage error" --bogus
+usage_error "7e a missing divergences file cannot run" --divergences "$TMP/missing.yaml"
+printf 'case: x\n' > "$TMP/divergences.yaml"
+usage_error "7f a divergences file that is not a list cannot run"
+restore
+mkdir -p "$TMP/bad-adapters" && cp "$TMP/adapters/package.json" "$TMP/bad-adapters/" &&
+  printf 'export default 1;\n' > "$TMP/bad-adapters/expr.ts" || setup_failed "the bad adapter"
+usage_error "7g a default export that is not a function cannot run" --adapters "$TMP/bad-adapters"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures runner self-test check(s) failed"

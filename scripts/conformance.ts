@@ -78,7 +78,7 @@ async function main(): Promise<number> {
   });
 
   const fixtures = loadFixtures(values.fixtures);
-  const divergences = existsSync(values.divergences) ? parseDivergences(readFileSync(values.divergences, "utf8")) : [];
+  const divergences = parseDivergences(readFileSync(values.divergences, "utf8"));
   const present = new Set(fixtures.map((f) => f.kind));
   const adapters = await loadAdapters(values.adapters, present);
 

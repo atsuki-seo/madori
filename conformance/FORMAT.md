@@ -310,9 +310,11 @@ these rules also passes, and counts as `floatLastUnit` (D9):
 `failed` (mismatches, adapter exceptions, and `unimplemented`), `unimplemented`, `divergences` (entries
 in the file), `diverged` (cases those entries accepted), `floatLastUnit`, `stale`, `incomplete`,
 `byKind`, and `failures` (the first 50, stale and incomplete entries first). With `--require` it exits 1
-when any case of any kind is failed, stale, or incomplete; without it, it exits 0. It exits 2 when it
-cannot run (a fixture or `divergences.yaml` that does not parse, an adapter without a default export)
-or when `--require` is given a value.
+when any case of any kind is failed, stale, or incomplete; without it, it exits 0. It exits 2, with no
+report, when it cannot run: an unknown option, an argument that is not an option, a value given to
+`--json` or `--require`, a fixture directory that cannot be read or a fixture that does not parse, a
+`divergences.yaml` that is missing, does not parse, or is not a list, or an adapter that does not load
+or whose default export is not a function.
 `--fixtures`, `--adapters`, and `--divergences` replace the default paths.
 `scripts/test-conformance-runner.sh` checks the runner itself on a copy of a few fixtures.
 

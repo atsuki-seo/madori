@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { resolvePath } from "../data/paths.ts";
 import { EvalError } from "../expr/value.ts";
 import { parseSource, type ReadFile, readSource, type Source, type SourceMap, sourceKey } from "./load.ts";
 
@@ -13,22 +14,6 @@ export function sha256Hex(bytes: Uint8Array): string {
   return bytesToHex(sha256(bytes));
 }
 
-function dirname(path: string): string {
-  const i = path.lastIndexOf("/");
-  return i < 0 ? "" : path.slice(0, i + 1);
-}
-
-function normalize(path: string): string {
-  const absolute = path.startsWith("/");
-  const out: string[] = [];
-  for (const part of path.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === ".." && out.length > 0 && out.at(-1) !== "..") out.pop();
-    else if (part !== ".." || !absolute) out.push(part);
-  }
-  return (absolute ? "/" : "") + out.join("/");
-}
-
 export function loadImports(imports: Source | undefined, entryPath: string, readFile: ReadFile): Library[] {
   if (imports === undefined || imports === null) return [];
   if (!(imports instanceof Map)) throw new EvalError("EVL-12", ["imports"], "imports is a table of aliases to {path, sha256}");
@@ -38,8 +23,7 @@ export function loadImports(imports: Source | undefined, entryPath: string, read
     const at = ["imports", alias];
     const path = imp instanceof Map ? imp.get("path") : undefined;
     if (typeof path !== "string") throw new EvalError("EVL-09", at, "an import is {path, sha256}");
-    const file = path.startsWith("/") ? path : dirname(entryPath) + path;
-    const bytes = readSource(readFile, normalize(file), "EVL-09", at, "library");
+    const bytes = readSource(readFile, resolvePath(entryPath, path), "EVL-09", at, "library");
     const hash = sha256Hex(bytes);
     if (hash !== (imp as SourceMap).get("sha256")) {
       throw new EvalError("EVL-09", at, `the SHA-256 of library ${path} does not match (actual: ${hash})`);

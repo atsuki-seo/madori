@@ -67,7 +67,7 @@
 - **S8** The classifier never throws, checks no structure, and evaluates nothing, so evaluation stays lazy: `[{when: "=true", then: 1}, {bogus: 1}, {else: 2}]` evaluates, `[{when: "=1/0", …}, {bogus: 1}, {else: …}]` is EVL-03 at `…cases.0.when`, `"{1/0} {"` is EVL-03, and `"x}y"` in the add of a rule that hits no unit is no error.
 - **S9** An include argument is read under no field by the walk and by `expressionsIn` alike: `params: {name: "=1/0"}` is evaluated (EVL-03) and listed.
 - **S2** The expressions the walk evaluates (recorded at `evalExpr`, the range ends, and each template part, as path and text) are a subset of what `expressionsIn` lists from the same roots (the document body without `NOT_EXPANDED`, each component body including imported libraries, each parameter default, each rule's add), over every fixture and example and a synthetic document with `cases` under a text field and under `nodes`, `ext` inside an id table, list and `a..b` ranges, an empty range, an include argument named like a text field, and a formatted key `{i:02}`; on documents that evaluate, every listed path is evaluated or has a reason (an unchosen branch, a false `when`, an empty range, a rule that hits nothing, an unused component).
-- **S3** `MAP_KEY_FIELDS` and `FACT_SCOPES` no longer exist; their users use `KEY_TEMPLATE_FIELDS` and `RESERVED_NAMES`.
+- **S3** `MAP_KEY_FIELDS` and `FACT_SCOPES` no longer exist; their users use `NODE_ID_TABLES` (the former `KEY_TEMPLATE_FIELDS`, renamed for what it is, in `src/core/data/lists.ts`) and `RESERVED_NAMES`.
 - **S4** `TOP_LEVEL` is built from the top-level properties of `schemas.json` and `TOP_LEVEL_ONLY`, and `NOT_EXPANDED` from `TOP_LEVEL_ONLY` and `provenance`; neither is written out.
 - **S10** `KEY_TEMPLATE_FIELDS` (the tables whose keys are node ids) is derived from `schemas.json` (the properties whose `propertyNames` refer to the id pattern), and the id pattern used by `components.ts` and `rules.ts` comes from `core.schema.json`'s `$defs/id`, in one place.
 - **S5** The plane element arrays are derived from `schemas.json` in one module of `src/core/data/` (the level's array properties whose items refer to an element object, resolving the `$ref` into `equipment.schema.json`), and `walk.ts`, `components.ts`, and `validate/model.ts` use it; no file under `src/core` writes the five names as a list.
@@ -111,7 +111,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `669951a`.
 | S1 | normal | the agreement test; a grep that `walk.ts` does not test `TEXT_FIELDS.has` | let the walk keep its own text test | P1-1 |
 | S2 | data | the agreement test (subset over all, reasons on success) | pass `undefined` for `then`/`else`; skip `ext` inside id tables; stop descending into repeat value lists | P1-1 |
 | S3 | normal | `G-ED-GONE` | keep `FACT_SCOPES` | P1-1 |
-| S4 | normal | a test of the derived sets; `git grep -c '"imports"' -- src/core/evaluate` counts one definition | write `NOT_EXPANDED` out again | P1-1 |
+| S4 | normal | a test of the derived sets; `git grep -n '"imports"' -- src/core/evaluate` shows the name in one list (`TOP_LEVEL_ONLY`); the other hits are error paths and `doc.get` | write `NOT_EXPANDED` out again | P1-1 |
 | S5 | normal | `G-ED-GONE`; `G-MD-TYPES` | write the array in `components.ts` again | P1-1 |
 | S6 | data | the list pins in order with kinds; the component-body error order | sort the derived list; shift the kinds by one; skip the cross-file `$ref` | P1-1 |
 | S8 | effects not wanted | `evaluate.test.ts` the four inputs' codes and paths | check `cases` up front; check braces before rendering | P1-1 |
@@ -169,7 +169,8 @@ None. Every claim is decided by a command.
 
 ## 9. Log
 
-- Start of scope: `669951a` on `main`; 17 gates pass; 68 divergences
+- Start of scope: `669951a` on `main`; 17 gates pass; 68 divergences; 2,828 tests
+- Changed outputs: none of the fixtures or examples. One edge changes: a rule whose add holds an include with `params: {name: "=unit.floor"}` is now EVL-13 when the rules are read (the check now reads include arguments as the walk does), where before it was EVL-12 only when the rule hit a unit; no fixture or test has this form
 
 ---
 

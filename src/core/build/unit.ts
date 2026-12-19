@@ -1,4 +1,5 @@
 import { field, list } from "../data/access.ts";
+import { toDouble } from "../data/numbers.ts";
 import type { Point } from "../geom/arc.ts";
 import { bearingDeg, transformVector } from "../geom/transform.ts";
 import { tsuboHundredths } from "../num/area.ts";
@@ -15,7 +16,7 @@ import {
 import { type BeyondOutput, type CornerOutput, corner, exterior, type Surroundings } from "./exterior.ts";
 import { daylight, type FacingOutput, facing, facingWindow, windows } from "./facing.ts";
 import { type Feature, features, fixturesOf } from "./features.ts";
-import { type BuildIssue, toDouble } from "./issues.ts";
+import type { BuildIssue } from "./issues.ts";
 import { idsOfKinds, type LayoutOutput, layout } from "./layout.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 import { levelSpaces, type SpaceOutput } from "./spaces.ts";

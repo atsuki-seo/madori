@@ -90,7 +90,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `1ddc315`.
 | `G-HD-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
 | `G-HD-PR` | the pull request's run | both jobs succeed |
 | `G-HD-MAIN` | the push run of `main` after the merge | one run, success |
-| `G-HD-ONCE` | `git grep -nE 'function (field|list|nearestDouble|toDouble|normalize|resolvePath|bitLength|gcd|sign|coplanar)\b' -- src/core`; `git grep -nE 'Object\.hasOwn\(\w+, \w+\) \? \w+\[\w+\]' -- src/core`; `git grep -nE 'split\("/"\)|lastIndexOf\("/"\)' -- src/core` | `field`, `list`, `nearestDouble`, `toDouble`, `resolvePath`, `bitLength` once each in `src/core/data/`, `normalize` none, `gcd`, `sign`, `coplanar` once each; the `hasOwn` read once (in `data/access.ts`); path splitting only in `data/paths.ts` |
+| `G-HD-ONCE` | `git grep -nE 'function (field|list|nearestDouble|toDouble|normalize|resolvePath|bitLength|gcd|sign|coplanar)\b' -- src/core`; `git grep -nE 'Object\.hasOwn\(\w+, \w+\) \? \w+\[\w+\]' -- src/core`; `git grep -nE 'split\("/"\)|lastIndexOf\("/"\)' -- src/core` | `field`, `list`, `nearestDouble`, `toDouble`, `resolvePath`, `bitLength` once each in `src/core/data/`, `normalize` none, `gcd`, `sign`, `coplanar` once each; the `hasOwn` read once in `data/access.ts`, besides `evaluate/walk.ts:321` (a missing key reads `[]` but `null` is EVL-12, not `field`'s reading) and `expr/eval.ts:115` (the function table; `expr` ranks below `data`); path splitting only in `data/paths.ts` |
 | `G-HD-SAME` | `git diff --exit-code 1ddc315 -- spec conformance src/core/generated` | no diff |
 
 ### 5.2 Tests
@@ -161,6 +161,7 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `1ddc315` on `main`; 17 gates pass; 68 divergences
+- Changed outputs: none. The two path rules agreed on all 1,243,398 inputs the implementation compared, and the two `coplanar`s on 300,000 random point sets; `validate/ids.ts`' own helper named `list` became `quoted`; `toDouble` takes `unknown`, so `real` calls it without a cast; the placement tests live in `test/paths.test.ts`
 
 ---
 

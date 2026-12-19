@@ -96,6 +96,8 @@ Reproductions from the campaign's review (`trials/2026-12-18-spec/` in the campa
 
 - **S10** `include` inside the branch a level's `cases` chooses is applied as if written in the level; the result equals the plain document's.
 - **S11** `include` in a branch that is not chosen has no effect, even if it names a missing component.
+- **S21** A node named `ext` in a `nodes` or `heights` table is a node: its expressions evaluate (the `ext` field rule applies only outside id tables), in the walk and in the rules check.
+- **S22** An `include` entry's `params` written as a `cases` table is resolved first, like any value (SPEC 6.2).
 - **S20** `cases` is resolved first wherever it stands (SPEC 6.2): around a building floor, as the whole value of `levels:` or `floors:`, inside another `cases`, as the value of `include:`, and as an `include` entry; the chosen side's `include` is applied. A `repeat` written in a chosen branch stays EVL-12.
 
 ### 4.5 Ranges
@@ -168,6 +170,8 @@ Expected values are written by hand from SPEC.
 | S18 | normal | `evaluate.test.ts` `heights` with equal keys | check only `nodes` | P1-1 |
 | S19 | boundary | `evaluate.test.ts` node id `line`, heights key `name` | exclude only variables | P1-1 |
 | S20 | real path | `evaluate.test.ts` the five `cases` placements | resolve `cases` one level deep inside level lists only | P1-1 |
+| S21 | boundary | `evaluate.test.ts` `nodes: {ext: [=m, 0]}`, `heights: {ext: =m}` | test `ext` before the id-table check | P1-4 |
+| S22 | real path | `evaluate.components.test.ts` `params: {cases: …}` | leave `given` unresolved | P1-4 |
 | S15 | document | `test/readme.test.ts` | bump only `package.json` | P1-1 |
 
 Coverage check (empty output and 0):
@@ -177,6 +181,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/evaluate-fixes.md | grep -oE '\*\*S[0
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/evaluate-fixes.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/evaluate-fixes.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (16): a node named `ext` that stayed unevaluated (S21), `params` as `cases` (S22), seven paths without a test, one fixture that could not tell the two range orders apart, and two divergence entries' wording were taken in P1-4. Not taken: an unknown key in an `include` entry (`rotaton_deg`) is ignored by both implementations and no rule code covers it — a proposal for the spec, recorded for the next review; a range written as `cases` (SPEC 5.7's value positions are unclear).
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the reference makes all five mistakes (S14 for each), `heights` (S18), component defaults (S16), `as_of` scoping (S17, kept as today), `cases` around `include` elsewhere (S20), keys of node and height tables (S19), defaults named like text fields (S6), the parse-then-evaluate order of ranges (S12, S13), and the breakages of S2 and S5 were taken. Alternatives recorded for the maintainer:
 
@@ -193,6 +199,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main evaluate-fixes` |
 | P1-1 | §4 | the tests of §5.2 pass with 0 skipped; `G-EF-ALL`; `G-EF-SPEC`; `G-EF-FIXTURES`; the §5.3 breakages fail the tests (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P1-4 | The coverage audit's findings: S21, S22, and tests for P1-1's decisions and paths that no test held (a `when` in a chosen `include` entry, template and `cases` defaults, `floors:` as a whole `cases`, a depth-limited range end, an unparsable default's path, a non-table level branch, the rules check's id tables); a fixture that tells parse-first from evaluate-first ranges; the wording of two divergence entries | the tests pass; `G-EF-ALL`; the breakages the audit tried now fail the tests |
 | P1-G | Pull request | `G-EF-PR` |
 | P1-3 | Merge into `main`, push | `G-EF-MAIN` |
 
@@ -204,7 +211,8 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | the files of §4.7 |
 | P1-2 | P1-1 | `plans/evaluate-fixes.md` |
-| P1-G | P1-2 | — |
+| P1-4 | P1-2 | as P1-1 |
+| P1-G | P1-4 | — |
 | P1-3 | P1-G | — |
 
 One task: the five fixes share `walk.ts`.

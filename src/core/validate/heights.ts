@@ -133,8 +133,8 @@ export function exceedsCeiling(
 }
 
 // Exact integer test of SPEC 4.4: all points lie on one plane. Points that are all on one line span no
-// plane and fail, as in the reference implementation.
-function coplanar(pts: readonly (readonly [bigint, bigint, bigint])[]): boolean {
+// plane and fail, as in the reference implementation (spec/tools/geom.py, coplanar).
+export function coplanar(pts: readonly (readonly bigint[])[]): boolean {
   const p0 = pts[0]!;
   for (let i = 1; i < pts.length; i++) {
     for (let j = i + 1; j < pts.length; j++) {

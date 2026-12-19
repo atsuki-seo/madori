@@ -15,6 +15,7 @@ import { coveredOnLeft } from "../geom/cover.ts";
 import { boxesMeet, boxOf } from "../geom/box.ts";
 import { type IRegion, isValidRegion, overlaps } from "../geom/exact.ts";
 import { type Rotation, transformPoint, transformSagitta } from "../geom/transform.ts";
+import { coplanar } from "./heights.ts";
 import { type Issue, issue } from "./issue.ts";
 import {
   type BuildingModel,
@@ -260,23 +261,4 @@ function roofIssues(b: BuildingModel, out: Issue[]): void {
       }
     }
   });
-}
-
-// Points that span no plane (all on one line) are not one plane either, as in the reference
-// implementation (spec/tools/geom.py, coplanar).
-function coplanar(pts: readonly (readonly bigint[])[]): boolean {
-  const [p0, ...rest] = pts as [readonly bigint[], ...(readonly bigint[])[]];
-  const d = rest.map((p) => p.map((v, k) => v - p0[k]!));
-  let normal: bigint[] | undefined;
-  for (let i = 0; i < d.length && normal === undefined; i++) {
-    for (let j = i + 1; j < d.length; j++) {
-      const [a, c] = [d[i]!, d[j]!];
-      const n = [a[1]! * c[2]! - a[2]! * c[1]!, a[2]! * c[0]! - a[0]! * c[2]!, a[0]! * c[1]! - a[1]! * c[0]!];
-      if (n.some((v) => v !== 0n)) {
-        normal = n;
-        break;
-      }
-    }
-  }
-  return normal !== undefined && d.every((v) => v[0]! * normal[0]! + v[1]! * normal[1]! + v[2]! * normal[2]! === 0n);
 }

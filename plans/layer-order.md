@@ -83,6 +83,10 @@
 
 - **S10** The check exits 2 when it reads no `.ts` file or finds no edge between modules, and on an `import(…)` without a quoted string.
 - **S11** A specifier-level `import { type T }` cycle fails; a statement-level `import type` cycle passes; re-exports, side-effect imports, and `await import` count as edges.
+- **S12** Every file under `src/` gets a place, whatever its extension, and every readable extension (`.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs`) is read; an import of a file under `src/` that has no place is exit 2.
+- **S13** A template literal or block comment that is still open at the end of a file is exit 2 (a regular expression read as a division no longer hides the imports after it), and `/` after the `)` of `if`, `while`, or `for` starts a regular expression.
+- **S14** A specifier that starts with `/` or `file:`, and a symbolic link under `src/` (mode 120000), are exit 2.
+- **S15** The public `build` returns `{ ok, result }` or `{ ok, items }` only, without the model that `buildDocument` returns inside the core; `validateDocument` returns the model it validated.
 - **S5** `scripts/check-layers.ts` exits 1 and names `<file> -> <target>` for each import against the order, and each cycle as `cycle: a -> b -> … -> a`; it exits 0 with a count of the files and imports it checked when there is none.
 - **S6** It reads import statements with the same reader as `scripts/check-exports.ts` (one shared reader in `scripts/lib/`), so the forms that reader accepts or rejects are the same; a top module that has no rank, or a file outside the known modules, is exit 2.
 - **S7** `G-MD-IMPORT-ORDER` runs the check in `bash scripts/gates.sh`, in CI, and in the pre-commit hook; `scripts/test-gates.sh`'s gate list and `test/hooks.test.ts`'s commit-time list name it.
@@ -134,7 +138,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a772e65`.
 | --- | --- | --- | --- | --- |
 | S1 | normal | `G-MD-IMPORT-ORDER`; `check-layers.test.ts` an upward import | add `import type { Data } from "../evaluate/…"` to a validate file | P1-1 |
 | S1 | boundary | `check-layers.test.ts` a type-only upward import | exempt `import type` | P1-1 |
-| S2 | normal | `G-MD-IMPORT-ORDER`; `check-layers.test.ts` a three-file cycle | import `expressionsIn` from `rules.ts` again | P1-1 |
+| S2 | normal | `G-MD-IMPORT-ORDER`; `check-layers.test.ts` a three-file cycle; two separate cycles are both named | make `rules.ts` import `walk.ts` again; report the first cycle only | P1-1 |
 | S2 | boundary | `check-layers.test.ts` a type-only cycle passes | count type imports in cycles | P1-1 |
 | S3 | normal | `G-LO-OLD-PATH` | keep a re-export at the old path | P1-1 |
 | S4 | normal | `G-MD-IMPORT-ORDER`'s reachability rule; `check-layers.test.ts` a relay file and `../evaluate/./index.ts` | import `EVALUATOR` through a relay | P1-1 |
@@ -144,6 +148,10 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a772e65`.
 | S8 | cost | `build.test.ts` counting probe for `build`, `evaluate` with rules, and a schema failure | compute the model in both places again | P1-1 |
 | S10 | boundary | `check-layers.test.ts` an empty tree, a tree with no cross-module edge, a template-literal `import()` | list `src/core/*.ts` only; ignore the dynamic form | P1-1 |
 | S11 | boundary | `check-layers.test.ts` the four import forms in cycles and edges | treat all-`type` specifiers as type-only; build edges from used names only | P1-1 |
+| S12 | boundary | `check-layers.test.ts` a `.mts` and a `.js` relay from `changes` to `walk.ts` | read `.ts` and `.mjs` only | P1-4 |
+| S13 | boundary | `check-layers.test.ts` `if (s) /\`/.test(s);` before an upward import; an unclosed template | treat `)` then `/` as division; accept an open template at the end | P1-4 |
+| S14 | boundary | `check-layers.test.ts` an absolute specifier, a `file:` one, a symbolic link | skip non-relative specifiers | P1-4 |
+| S15 | normal | `api.test.ts` `Object.keys(build(doc))` | return `buildDocument`'s result directly | P1-4 |
 | S9 | side effects | the full suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
 Coverage check (empty output and 0):
@@ -153,6 +161,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/layer-order.md | grep -oE '\*\*S[0-9]
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/layer-order.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/layer-order.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (13): three silent passes (extensions other than `.ts`/`.mjs`, a regular expression read as a division, absolute specifiers and symbolic links) became S12–S14; the public `build` without the model became S15; tests for S4's file list, S10's same-module-only tree, S5's every cycle, and S11's two re-export forms were added in P1-4; S2's breakage was restated (`rules.ts` no longer imports `walk.ts`, so re-importing `expressionsIn` alone makes no cycle). Recorded, not changed: the gate runs with node's type stripping, which `hooks.test.ts`'s temporary-directory test pins; a future warning from the structure check would make `build` return `{ok:false, items: []}`.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): specifier-level `type` imports load at run time (D4, S11), re-exports, side-effect and dynamic imports as edges (S11), non-literal `import()` (S10), only `package.json` outside the order and `src/cli` ranked 9 (D3, S6), an empty read (S10), reachability for S4, gate cases and lists (S7), the constants that move with `expressionsIn`, the gate's name (`G-MD-IMPORT-ORDER`, not one letter from `G-MD-LAYER`), the model built twice in rules (S8), same-rank modules, and the file list were taken. None was left out.
 
@@ -165,6 +175,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-1 | Settle D1–D6 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/layer-order.md` is 6 |
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main layer-order` |
 | P1-1 | §4: the moves, the check, the gate, the single model | the tests pass with 0 skipped; `G-LO-ALL`; `G-LO-SAME`; `G-LO-OLD-PATH`; the §5.3 breakages fail (noted in the commit message) |
+| P1-4 | The coverage audit's findings: S12–S15, and tests for S4's four files, a tree with only same-module imports (S10), every cycle and every reach named (S5), `export { type X } from` in a cycle and `export type {…} from` out of one (S11) | the tests pass; `G-LO-ALL` |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-G | Pull request | `G-LO-PR` |
 | P1-3 | Merge into `main`, push | `G-LO-MAIN` |
@@ -177,7 +188,8 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | the files of §4.5 |
 | P1-2 | P1-1 | `plans/layer-order.md` |
-| P1-G | P1-2 | — |
+| P1-4 | P1-2 | `scripts/check-layers.ts`, `scripts/lib/imports.ts`, `test/check-layers.test.ts`, `test/check-exports.test.ts`, `test/api.test.ts` |
+| P1-G | P1-4 | — |
 | P1-3 | P1-G | — |
 
 One task: the moves touch the imports of most core files, which every other piece would conflict with.

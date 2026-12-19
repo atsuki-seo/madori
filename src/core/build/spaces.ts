@@ -1,4 +1,4 @@
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { toGrid } from "../geom/arc.ts";
 import { spaceAreaMm2 } from "../geom/area.ts";
 import { type IPoint, type IRegion, isValidRegion } from "../geom/exact.ts";

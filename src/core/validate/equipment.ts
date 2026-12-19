@@ -7,7 +7,7 @@
 // decide it is unknown (S80). Circuits and switch targets are looked up in the unit type
 // (`UnitTypeModel.ids`), across all its levels and its unit-wide equipment.
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { type IRegion, locatePoint, regionWithin } from "../geom/exact.ts";
 import { footprintRegion, gridPoint } from "../geom/footprint.ts";
 import { compareToLength, defaultCeiling, exceedsCeiling } from "./heights.ts";

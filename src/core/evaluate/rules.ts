@@ -1,12 +1,12 @@
 import { buildDocument } from "../build/index.ts";
 import type { UnitOutput } from "../build/unit.ts";
+import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "../data/index.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { Rational } from "../num/rational.ts";
 import { buildModel } from "../validate/model.ts";
-import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Source, SourceMap } from "./load.ts";
 import type { Expansion } from "./seam.ts";
 import { KEY_TEMPLATE_FIELDS, RANGE } from "./walk.ts";

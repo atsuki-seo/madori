@@ -1,9 +1,9 @@
+import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "../data/index.ts";
 import { toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, kindOf } from "../expr/value.ts";
 import pkg from "../../../package.json" with { type: "json" };
 import { buildComponentTable } from "./components.ts";
-import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "./data.ts";
 import { loadImports, sha256Hex } from "./imports.ts";
 import { parseSource, parseSourceText, type ReadFile, readSource, type Source } from "./load.ts";
 import { evalParams } from "./params.ts";

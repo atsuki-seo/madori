@@ -1,10 +1,10 @@
+import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";

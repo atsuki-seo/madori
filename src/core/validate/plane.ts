@@ -8,7 +8,7 @@
 // `parentheticalWarning` (S79); building floors take no `beyond` (BLD-04, building.ts) and their
 // one-sided virtual edges are BLD-08, not EDG-01. Exact predicates only (SPEC 8.2, D8).
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { gridEdgePoints, toGrid } from "../geom/arc.ts";
 import { type IPoint, orientation, overlaps } from "../geom/exact.ts";
 import { issue, type Issue, parentheticalWarning } from "./issue.ts";

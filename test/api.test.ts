@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { fileReader } from "../scripts/adapters/evaluate.ts";
 import { parseFixture, type ValueObject } from "../scripts/lib/fixtures.ts";
+import type { Data, MutableDataMap } from "../src/core/data/index.ts";
 import rules from "../src/core/generated/rules.json" with { type: "json" };
 import {
   applyChanges,
@@ -18,7 +19,6 @@ import {
   RulesetError,
   validate,
 } from "../src/core/index.ts";
-import type { Data, MutableDataMap } from "../src/core/evaluate/data.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import { Rational } from "../src/core/num/rational.ts";
 import schemas from "../src/core/generated/schemas.json" with { type: "json" };

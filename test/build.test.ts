@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import buildAdapter, { rulesetWith } from "../scripts/adapters/build.ts";
 import { toData } from "../scripts/adapters/validate.ts";
 import { compareResult, type Fixture, parseDivergences, parseFixture, type ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data } from "../src/core/evaluate/data.ts";
+import type { Data } from "../src/core/data/index.ts";
 import { type BuildOutput, build, evaluate, type Ruleset } from "../src/core/index.ts";
 import bundled from "../src/core/generated/ruleset-jp-fair-display.json" with { type: "json" };
 

@@ -1,6 +1,6 @@
 import { type BuildOptions, type BuildResult, buildDocument } from "./build/index.ts";
 import { applyChangesFile } from "./changes/index.ts";
-import type { DataMap } from "./evaluate/data.ts";
+import type { DataMap } from "./data/index.ts";
 import { type EvaluateOptions, evaluateFile } from "./evaluate/index.ts";
 import type { ReadFile } from "./evaluate/load.ts";
 import { EvalError } from "./expr/value.ts";
@@ -8,7 +8,7 @@ import { validate } from "./validate/index.ts";
 
 export type { BuildOptions, BuildOutput, BuildResult } from "./build/index.ts";
 export { type Ruleset, RulesetError } from "./build/ruleset.ts";
-export type { Data, DataMap } from "./evaluate/data.ts";
+export type { Data, DataMap } from "./data/index.ts";
 export type { EvaluateOptions } from "./evaluate/index.ts";
 export type { ReadFile } from "./evaluate/load.ts";
 export { EvalError } from "./expr/value.ts";

@@ -1,4 +1,4 @@
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { buildingIssues } from "./building.ts";
 import { equipmentIssues } from "./equipment.ts";
 import { heightIssues } from "./heights.ts";

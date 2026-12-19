@@ -1,5 +1,5 @@
+import { type Data, type DataMap, isDataMap } from "../data/index.ts";
 import { EvalError } from "../expr/value.ts";
-import { type Data, type DataMap, isDataMap } from "../evaluate/data.ts";
 import { sha256Hex } from "../evaluate/imports.ts";
 import { parseSource, type ReadFile, readSource, sourceToData } from "../evaluate/load.ts";
 import { applyChangeList, type Validate } from "./apply.ts";

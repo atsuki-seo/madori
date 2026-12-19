@@ -8,7 +8,7 @@
 // `compareToLength` and `exceedsCeiling` decide positions along an edge and ceiling heights there for
 // OPN-02, OPN-06, EQP-01, and EQP-07 too.
 
-import type { Data, DataMap } from "../evaluate/data.ts";
+import type { Data, DataMap } from "../data/index.ts";
 import { pointAlong } from "../geom/arc.ts";
 import { type IRegion, locatePoint, overlaps } from "../geom/exact.ts";
 import { gridPoint } from "../geom/footprint.ts";

@@ -1,5 +1,5 @@
 import pkg from "../../../package.json" with { type: "json" };
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import type { Issue } from "../validate/issue.ts";
 import { validate } from "../validate/index.ts";
 import { buildModel } from "../validate/model.ts";

@@ -1,4 +1,4 @@
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { type Point, toGrid } from "../geom/arc.ts";
 import { boxIndex, boxOf, type PointQuery } from "../geom/box.ts";
 import { type IRegion, locatePoint } from "../geom/exact.ts";

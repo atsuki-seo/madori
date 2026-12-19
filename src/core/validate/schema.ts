@@ -1,5 +1,5 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { type DataMap, put } from "../evaluate/data.ts";
+import { type DataMap, put } from "../data/index.ts";
 import schemas from "../generated/schemas.json" with { type: "json" };
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { Rational } from "../num/rational.ts";

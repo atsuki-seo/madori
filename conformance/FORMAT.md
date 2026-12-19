@@ -2,16 +2,17 @@
 
 `conformance/fixtures/` holds input and expected-output pairs written by running the madori 1.0
 reference implementation (`spec/tools/*.py`). The TypeScript implementation is checked against them and
-never runs Python. This file describes their format, the entries of `conformance/divergences.yaml`
-("Divergences"), and what an adapter of the comparison takes and returns ("Adapters").
+never runs Python. This file describes their format, what an adapter of the comparison takes and returns
+("Adapters"), the report of the comparison ("Report"), and the entries of `conformance/divergences.yaml`
+("Divergences"). The plan decisions (D9, D14), risks, and spec items (S1...) it names are those of
+`plans/ts-conformant-impl.md`.
 
 ## Regenerating
 
 `README.md`, "Regenerate the fixtures", gives the commands.
 
 `export.py` copies `spec/` to a temporary directory and runs everything there, so `spec/` is never
-written. It deletes `conformance/fixtures/` and writes it again. Running it twice gives identical files
-(`git status --porcelain -- conformance/fixtures` stays empty). It exits non-zero when a reference test
+written. It deletes `conformance/fixtures/` and writes it again. It exits non-zero when a reference test
 suite fails, when an example's output differs from the bundled file in `spec/examples/build/`, when a
 recorded entry point falls below its minimum count (see "Recording"), when the fixtures exceed 20 MB, or
 when `spec/` changed during the run.
@@ -37,7 +38,7 @@ Each file is a JSON object with these fields, in this order:
 | `origin` | always | `recorded:test_eval`, `recorded:test_rules`, `recorded:test_build`, `example`, `random`, or `case:<file>.yaml` |
 | `title` | always | The reference test's title (Japanese, from the test source), the example file, or the case title. May be `null` |
 | `site` | recorded only | `<test file>:<line>` of the top-level statement in the test that made the call |
-| `claims` | cases only | Spec item IDs (`S1`...) from `plans/ts-conformant-impl.md` that the case exercises |
+| `claims` | cases only | Spec item IDs (`S1`...) that the case exercises |
 | `input` | always | Arguments; shape depends on `kind` |
 | `expect` | always | `{"ok": <value>}` or `{"error": <error>}` |
 | `float_check` | `build`, `geom_area`, `geom_offset`, `geom_edge_points` with `ok` | Double-precision check (see "float_check") |
@@ -215,7 +216,7 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
   difference is allowed. These are not counted in `min_margin` or `near`.
 - `min_margin`: the smallest margin of the other sites (6 significant digits), or `null`.
 - `near`: sites whose margin is below their tolerance, as `{site, exact, margin}` (`exact` has 30
-  significant digits). A mismatch in such a fixture may be a `float-last-unit` exception (D9).
+  significant digits). A mismatch in such a fixture may be accepted as `float-last-unit` (D9, "Adapters").
 - `reference_matches_exact`: whether the reference's double-precision result equals the result of the
   50-digit run (for `build`, the whole output; for `geom_area` and `geom_offset`, the rounded area).
 - `correctly_rounded`: the reference's C library (glibc) returns the double next to the correctly
@@ -280,12 +281,11 @@ export default (input: Value): unknown => {
   (`message` allowed and ignored), or `{"error": {"kind": "rejected"}}` when `build` returns
   `{ok: false}`. Values use the encoding in "Values"; a number may also be a JS `number`, a `bigint`, or
   a `Num`.
-- An adapter lets implementation bugs throw. A case whose adapter throws fails, even one listed in
-  `conformance/divergences.yaml`.
+- An adapter lets implementation bugs throw; "Divergences" says how such a case counts.
 - `compareExpect` in `scripts/lib/fixtures.ts` decides what is compared, not the adapter, so an adapter
   returns every field, the ones the comparison ignores included.
 
-The runner decodes both sides and compares them in the units of plan decision D14:
+The runner decodes both sides and compares them in the units of decision D14:
 
 | Kind | Compared |
 | --- | --- |
@@ -300,8 +300,8 @@ The runner decodes both sides and compares them in the units of plan decision D1
 "As data" ignores object key order, compares array order, and compares numbers by rational value (`1`,
 `1.0`, and `{"$frac": "1/1"}` are equal). Messages are never compared.
 
-A case whose only differences are accepted by one of these rules also passes, as kind `float-last-unit`
-(plan D9):
+A case of a kind that carries `float_check` (see "Layout") whose only differences are accepted by one of
+these rules also passes, and counts as `floatLastUnit` (D9):
 
 - A fixture whose `float_check.near` is non-empty accepts differences in numbers or strings. `near` does
   not say where a rounding site lands in the output, so the whole case is accepted, but a difference in
@@ -309,6 +309,8 @@ A case whose only differences are accepted by one of these rules also passes, as
 - A difference at or under a `float_check.correctly_rounded` path is accepted when the result's value at
   that path equals the listed `value`. A value equal to neither the reference's nor the listed one still
   fails.
+
+## Report
 
 `npx tsx scripts/conformance.ts [--json] [--require]` prints `checked`, `passed`,
 `failed` (mismatches, adapter exceptions, and `unimplemented`), `unimplemented`, `divergences` (entries
@@ -323,8 +325,8 @@ or when `--require` is given a value.
 ## Divergences
 
 `conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
-document instead of the reference, so its result differs from the fixture (plan decision D9). The file is
-a YAML list of mappings:
+document instead of the reference, so its result differs from the fixture (D9). The file is a YAML list
+of mappings:
 
 ```yaml
 - case: geom_overlap/case-geom-overlap_triangle_half.json
@@ -342,19 +344,20 @@ a YAML list of mappings:
 | `spec` | The SPEC section that governs |
 | `reference` | What the reference implementation does |
 | `ts` | What the TypeScript implementation does |
-| `test` | The TypeScript test that checks the behavior the spec requires, as `<file> > <name>` |
+| `test` | The TypeScript test that checks the behavior the spec requires |
 
-An entry of type `float-last-unit` needs only `case` and `type`; every other entry needs all six fields.
-A field counts as present only when it is a non-empty string, so a section number is written in quotes
-(`"8.2"`).
-
-- A listed case that still differs from the fixture passes and counts as `diverged`, whatever the
-  difference, a `crash` error included.
-- A listed case that matches the fixture, by a `float-last-unit` rule in "Adapters" included, or that
-  names no fixture, is `stale`.
-- An entry that is not a mapping, lacks a field its type needs, has another `type`, or repeats the `case`
-  of an earlier entry is `incomplete`.
+- An entry of type `float-last-unit` needs only `case` and `type`; every other entry needs all six
+  fields. A field counts as present only when it is a non-empty string, so a section number is written
+  in quotes (`"8.2"`).
+- `test` is written `<file> > <describe> > <it>`; outer `describe` blocks may be left out.
+  `test/divergences.test.ts` checks that such a test exists and that its file holds the fixture path.
+- A listed case passes, and counts as `diverged`, only when its adapter ran and its result differs from
+  the fixture, a `crash` error included. A case whose adapter threw, or whose kind has no adapter, fails
+  even when it is listed.
+- A listed case that matches the fixture, by a rule in "Adapters" included, or that names no fixture, is
+  `stale`.
+- An entry that is not a mapping, lacks a field its type needs or has it empty, has another `type`, or
+  repeats the `case` of an earlier entry is `incomplete`.
 - Both fail `--require`, so the file cannot keep old exceptions.
-
-A last-unit difference that the rules in "Adapters" accept needs no entry. A `float-last-unit` entry is
-for one that they do not accept.
+- A last-unit difference that the rules in "Adapters" accept needs no entry; a `float-last-unit` entry is
+  for one that they do not accept.

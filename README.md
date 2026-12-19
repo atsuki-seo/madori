@@ -201,8 +201,7 @@ Compare the TypeScript implementation with every fixture:
 npm run conformance -- --json --require
 ```
 
-The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
-With `--require`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
+`conformance/FORMAT.md`, "Report", describes what it prints and what `--require` does.
 
 Run the unit tests, or every goal in `scripts/gates.sh`:
 
@@ -253,7 +252,6 @@ The goals `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` run them and fail when `g
 ### Reading `conformance/divergences.yaml`
 
 `conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec document, and so gives a different result from the fixture.
-For example, the reference implementation misses overlaps of 1 mm² or less, and SPEC 8.2 sets no such threshold.
 `conformance/FORMAT.md`, "Divergences", describes the fields of an entry and how the comparison treats them.
 
 ## Version

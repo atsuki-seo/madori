@@ -103,7 +103,7 @@ Delete `scratch/` when you are done.
 
 ## Library API
 
-`src/core/index.ts` exports four functions and two error classes:
+`src/core/index.ts` exports these values (and their types):
 
 - `evaluate(entryPath, { readFile, params })` evaluates a source document. `params` maps parameter names to raw `--param` values. It returns `{ ok: true, doc }` or `{ ok: false, error }`, where `error` is an `EvalError` with `code`, `path`, and `message`.
 - `applyChanges(changesPath, { readFile })` applies a change document. It returns the same result shape as `evaluate`.
@@ -180,11 +180,11 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Absolute value of a number outside `ext` in a document that is validated or built (`numberMagnitude`) | 9,007,199,254,740,992 | `SCH-01` |
 | Points that approximate one arc edge (`arcPoints`) | 1,000 | none |
 
-- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
+- The elements counted toward the `elements` limit are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
 - The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
 - Every YAML file and `--param` value is read with its numbers exact: each number is the rational its text denotes, so `0.30000000000000001` is 30000000000000001/10^17 and not the double 0.3 (SPEC 5.2). The exponent limit counts the exponent as written, so `0.001e4002` is past it although its value is 10^3999; it keeps the integers the CLI writes within the 4,300 digits that Python reads by default. A change document reports it as `CHG-01` and its base as `CHG-04`.
 - The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It compares exact values, so 2^53 + 1 is past it. It does not apply to `evaluate` without rules. Through rules it shows as `EVL-16`, and through a change document as `CHG-04`, as other validation errors do.
-- An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
+- An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with as many points as the `arcPoints` limit allows. A half circle reaches it once its radius passes about 400 m.
 - Each document read and each `--param` value is checked for its YAML depth, and so is each document `evaluate` (`EVL-12`) and `applyChanges` (`CHG-04`) give, so that `validate` and `build` can read back what they write. `validate` and `build` report a document deeper than this, one that contains itself, or one that holds a value other than document data, such as a JavaScript number, as `SCH-01`.
 - The CLI exits 1 with `EVL-06` when the YAML it would write is longer than a JavaScript string can be.
 

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { DIVERGENCE_TYPES } from "../scripts/lib/fixtures.ts";
 import { LIMITS } from "../src/core/expr/limits.ts";
 
 const ROOT = resolve(".");
@@ -121,7 +120,9 @@ describe("README contents", () => {
   it("lists every value src/core/index.ts exports (S15)", () => {
     const values = indexValues();
     expect(values.sort()).toEqual(["EvalError", "RulesetError", "applyChanges", "build", "evaluate", "validate"]);
-    const api = README.slice(README.indexOf("## Library API"), README.indexOf("## Limits of this implementation"));
+    const [from, to] = [README.indexOf("## Library API"), README.indexOf("## Limits of this implementation")];
+    expect([from, to].every((i) => i > -1), "both headings").toBe(true);
+    const api = README.slice(from, to);
     for (const v of values) expect(api).toContain(`\`${v}`);
   });
 
@@ -221,22 +222,35 @@ describe("README contents", () => {
     expect([lock.version, lock.packages[""]?.version]).toEqual([version, version]);
   });
 
-  it("leaves the fields of a divergence entry to conformance/FORMAT.md (docs-agree S1)", () => {
+  it("leaves the fields of a divergence entry and the report to conformance/FORMAT.md (docs-agree S1)", () => {
     const section = README.slice(README.indexOf("### Reading `conformance/divergences.yaml`"), README.indexOf("## Version"));
     expect(section).toContain('`conformance/FORMAT.md`, "Divergences", describes the fields of an entry');
+    expect(README).toContain('`conformance/FORMAT.md`, "Report", describes what it prints and what `--require` does.');
     const header = readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8").split("\n").filter((l) => l.startsWith("#"));
     expect(header.join("\n")).toContain('conformance/FORMAT.md, "Divergences"');
-    for (const field of ["case", "type", "spec", "reference", "ts", "test"]) {
+
+    const source = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
+    const strings = (name: string) =>
+      [...new RegExp(`^(?:export )?const ${name} = \\[([^\\]]*)\\] as const;$`, "m").exec(source)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+    const fields = strings("REQUIRED_FIELDS");
+    const types = strings("DIVERGENCE_TYPES");
+    expect(fields.length * types.length, "REQUIRED_FIELDS and DIVERGENCE_TYPES read").toBeGreaterThan(0);
+
+    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
+    const owner = format.slice(format.indexOf("## Divergences"));
+    const table = [...owner.matchAll(/^\| `(\w+)` \| (.*) \|$/gm)];
+    expect(table.map((m) => m[1])).toEqual(fields);
+    expect([...table.find((m) => m[1] === "type")![2]!.matchAll(/`([\w-]+)`/g)].map((m) => m[1])).toEqual(types);
+
+    expect(README).not.toMatch(/^\| `\w+` \|/m);
+    for (const field of fields) {
       expect(README, field).not.toContain(`\`${field}\``);
       expect(README, field).not.toMatch(new RegExp(`^\\W*${field}:`, "m"));
       for (const line of header) expect(line, field).not.toMatch(new RegExp(`\\b${field}:`));
     }
-    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
-    const owner = format.slice(format.indexOf("## Divergences"));
-    for (const type of DIVERGENCE_TYPES) {
+    for (const type of types) {
       expect(README, type).not.toContain(type);
       expect(header.join("\n"), type).not.toContain(type);
-      expect(owner, type).toContain(`\`${type}\``);
     }
   });
 
@@ -284,16 +298,13 @@ describe("README contents", () => {
     const parts = /^It has (\w+) parts:\n\n((?:- .*\n)+)/m.exec(README)!;
     expect(parts[1]).toBe(WORDS[parts[2]!.trimEnd().split("\n").length]);
 
-    const rules = JSON.parse(readFileSync(join(ROOT, "src/core/generated/rules.json"), "utf8")) as unknown[];
+    const rules = parse(readFileSync(join(ROOT, "spec/definitions/rules.yaml"), "utf8")) as { code: string }[];
+    expect(rules.every((r) => typeof r.code === "string")).toBe(true);
     expect(README).toContain(`Together they report all ${rules.length} rule codes in \`spec/definitions/rules.yaml\`.`);
 
     const main = readFileSync(join(ROOT, "src/cli/main.ts"), "utf8");
     const usages = main.slice(main.indexOf("const USAGE")).split("`;")[0]!.split("\n").filter((l) => l.startsWith("  madori "));
     expect(README).toContain(`It has ${WORDS[usages.length]} usages:`);
-
-    const values = indexValues();
-    const classes = values.filter((v) => /^[A-Z]\w*Error$/.test(v)).length;
-    expect(README).toContain(`exports ${WORDS[values.length - classes]} functions and ${WORDS[classes]} error classes`);
 
     const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
       jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
@@ -316,12 +327,12 @@ describe("README contents", () => {
     }
     expect(listed).toEqual(ranks);
 
-    const fmt = (n: number) => n.toLocaleString("en-US");
-    expect(README).toContain(`The elements counted toward the ${fmt(LIMITS.elements)} are`);
     expect(README).toContain(`The magnitude limit is 2^${Math.log2(LIMITS.numberMagnitude)},`);
-    expect(README).toContain(`is approximated with ${fmt(LIMITS.arcPoints)} points`);
-    // The radius from which a half circle needs arcPoints chords of at most 0.5 mm sagitta (src/core/geom/arc.ts).
-    const radiusM = 0.5 / (1 - Math.cos(Math.PI / 2 / LIMITS.arcPoints)) / 1000;
+    const tolMm = Number(/^const ARC_TOL_MM = ([\d.]+);$/m.exec(readFileSync(join(ROOT, "src/core/geom/arc.ts"), "utf8"))![1]);
+    expect(README).toContain(`to stay within the ${tolMm} mm of SPEC 8.2`);
+    // edgePoints in src/core/geom/arc.ts takes steps of 2 acos(1 - tol / r), so a half circle needs
+    // arcPoints of them from this radius on.
+    const radiusM = tolMm / (1 - Math.cos(Math.PI / 2 / LIMITS.arcPoints)) / 1000;
     expect(README).toContain(`once its radius passes about ${Math.round(radiusM / 100) * 100} m.`);
   });
 

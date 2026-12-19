@@ -13,6 +13,7 @@ import {
   type EvaluateCode,
   SCHEMA_CODES,
   type SchemaCode,
+  SEVERITIES,
   VALIDATE_CODES,
   type ValidateCode,
 } from "../src/core/generated/rule-codes.ts";
@@ -30,6 +31,10 @@ describe("generated rule codes (S2)", () => {
       change: CHANGE_CODES,
       derive: DERIVE_CODES,
     }).toEqual(want);
+  });
+
+  it("holds the severity of each code of rules.yaml (S11)", () => {
+    expect(SEVERITIES).toEqual(Object.fromEntries(rules.map((r) => [r.code, r.severity])));
   });
 });
 

@@ -78,6 +78,8 @@ def rule_codes_ts(entries):
         lines += [f"export const {s.upper()}_CODES = [", *(f"  {json.dumps(c)}," for c in codes), "] as const;", ""]
     lines += [f"export type {s.capitalize()}Code = (typeof {s.upper()}_CODES)[number];" for s in STAGES]
     lines.append(f"export type RuleCode = {' | '.join(f'{s.capitalize()}Code' for s in STAGES)};")
+    severities = (f"  {json.dumps(r['code'])}: {json.dumps(r['severity'])}," for r in entries)
+    lines += ["", "export const SEVERITIES = {", *severities, "} as const;"]
     return "\n".join(lines) + "\n"
 
 

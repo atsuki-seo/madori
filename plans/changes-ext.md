@@ -161,6 +161,9 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `a9f2763` on `main`; 16 gates pass; 50 divergences
+- Phase gates:
+  - P1-G — pull request #6, run `50423423668` on `10653f6` (success, both jobs)
+- Changed outputs: 16 fixtures added (hand-written cases in `conformance/cases/changes.yaml`), none changed; 16 divergence entries added (66 in all)
 
 ---
 

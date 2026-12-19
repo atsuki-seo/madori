@@ -69,7 +69,7 @@
 ## 4. Behavior specification
 
 - **S1** `madori evaluate <src> --param __proto__=7` (and `constructor=7`) is EVL-02, like any name the document lacks; a document that declares a parameter named `__proto__` (or `constructor`) receives the value.
-- **S13** An output path that is the same file as an input (for `--changes`, the change document or its base), compared by real path so a symbolic link counts, exits 1 and writes nothing.
+- **S13** An output path that is the same file as an input (for `--changes`, the change document or its base), compared by device and inode so a symbolic link or a hard link counts, exits 1 and writes nothing.
 - **S14** A `--param` name ends at the first `=`; the rest is the value (`a=b=c` gives `b=c`, `a==1+1` the expression 2), and `a=` gives null.
 - **S2** The same `--param` name twice is a usage error naming the parameter.
 - **S3** An unknown option (`--paramm`, `-x`, `--param=top=5`, a lone `-`, `--`) anywhere after the command is a usage error and writes no file; `--` is not an end-of-options mark and `-` is not standard input or output.
@@ -141,6 +141,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/cli-args.md | grep -oE '\*\*S[0-9]+\*
 sed -n '/^## 8\./,/^## 9\./p' plans/cli-args.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
+Findings of the coverage audit in P1-2 (5): a hard link to the input was overwritten (S13 now compares device and inode), a write that fails midway left a partial file and could hide its own error (the CLI writes a temporary file and renames it onto the output, onto a symbolic link's target, and cleans up without throwing), the input side of S13 was untested (a linked input now is), and the hints for `--param=…`, `-`, and `--` were wrong; all taken with tests, each broken once and failing.
+
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `__proto__` declared (S1), an output that overwrites an input (S13), `--param=`, `-`, `--` (S3), the missing-directory case that README promises (S9), `--help` first (S6), the leftover directory, the default `build` as a file, `=` in values (S14), more usage errors, empty change documents, and README's rule-code sentence were taken. Not taken: typing mistakes such as `build a b` where `b` is a wanted file — no command can tell them from intent.
 
 ---
@@ -180,6 +182,7 @@ None. Every claim is decided by a command.
 - Start of scope: `60e238e` on `main`; 16 gates pass
 - Phase gates:
   - P1-G — pull request #7, run `50435768381` on `4c1cd6e` (success, both jobs)
+- End: every goal passes on `main` after the merge: 16 gates; version 0.1.5
 - Changed outputs: none of the core's; the CLI's messages for wrong command lines and unwritable outputs
 
 ---

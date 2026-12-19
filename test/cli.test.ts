@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -661,6 +661,9 @@ describe("command-line arguments", () => {
     [["evaluate", "--changes", "apartment_reform.changes.yaml"], "base-link.yaml"],
     [["build", "m.yaml"], "m.yaml"],
     [["build", "m.yaml"], "link.yaml"],
+    [["evaluate", "s.yaml"], "hard.yaml"],
+    [["build", "m.yaml"], "mhard.yaml"],
+    [["evaluate", "link.yaml"], "s.yaml"],
   ])("an output path that is an input of the command exits 1 and writes nothing: %j %s (S13)", (args, out) => {
     setUp();
     const lib = 'madori_library: "1.0"\ncomponents: {}\n';
@@ -671,6 +674,8 @@ describe("command-line arguments", () => {
     rmSync(join(dir, "check.yaml"));
     symlinkSync(args.includes("build") ? "m.yaml" : "s.yaml", join(dir, "link.yaml"));
     symlinkSync("apartment.yaml", join(dir, "base-link.yaml"));
+    linkSync(join(dir, "s.yaml"), join(dir, "hard.yaml"));
+    linkSync(join(dir, "m.yaml"), join(dir, "mhard.yaml"));
     const before = tree().sort();
     const contents = before.filter((p) => !p.endsWith("/")).map((p) => read(p));
     const r = madori(...args, out);
@@ -679,6 +684,41 @@ describe("command-line arguments", () => {
     expect(r.stderr).toMatch(new RegExp(`^error: cannot write ${out.replaceAll(".", "\\.")}: .*\n$`));
     expect(tree().sort()).toEqual(before);
     expect(before.filter((p) => !p.endsWith("/")).map((p) => read(p))).toEqual(contents);
+  });
+
+  it.each([
+    ["an existing output", "keep.yaml", ["keep.yaml", "m.yaml"]],
+    ["an output in a new directory", "fz/new/o.yaml", ["m.yaml"]],
+  ])("leaves %s as it was when the write fails midway, a full disk say (S9)", (_name, out, left) => {
+    put("m.yaml", MINIMAL);
+    if (out === "keep.yaml") put("keep.yaml", "old\n");
+    const r = spawnSync("bash", ["-c", `ulimit -f 4; exec "${process.execPath}" "${CLI}" evaluate m.yaml ${out}`], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(new RegExp(`^error: cannot write ${out}: .*EFBIG`));
+    expect(tree().sort()).toEqual(left);
+    if (out === "keep.yaml") expect(read("keep.yaml")).toBe("old\n");
+  });
+
+  it("writes through a symbolic link to its target and keeps the link", () => {
+    put("m.yaml", MINIMAL);
+    put("target.yaml", "old\n");
+    symlinkSync("target.yaml", join(dir, "out.yaml"));
+    expect(madori("evaluate", "m.yaml", "out.yaml").status).toBe(0);
+    expect(read("target.yaml")).toContain("Resolved document");
+    expect(tree().sort()).toEqual(["m.yaml", "out.yaml", "target.yaml"]);
+  });
+
+  it.each([
+    ["--param=top=5", "write --param name=value, with a space"],
+    ["-", "- is not standard input or output, and -- does not end the options"],
+    ["--", "- is not standard input or output, and -- does not end the options"],
+    ["-x", "a path that starts with - is written ./-x"],
+  ])("explains the unknown option %s", (arg, hint) => {
+    put("m.yaml", MINIMAL);
+    expect(madori("evaluate", "m.yaml", arg).stderr).toContain(`unknown option ${arg} (${hint})`);
   });
 
   it("reads a path that starts with - when it is written ./-name (S10)", () => {

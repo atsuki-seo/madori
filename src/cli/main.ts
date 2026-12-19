@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { isDataMap } from "../core/evaluate/data.ts";
 import { parseSource, readSource, sourceToData } from "../core/evaluate/load.ts";
@@ -82,7 +82,7 @@ function positionals(args: readonly string[], command: string): readonly string[
   for (const a of args) {
     if (a === "--param") throw new UsageError(`--param does not apply to ${command}`);
     if (a === "--changes") throw new UsageError("--changes comes right after evaluate");
-    if (a.startsWith("-")) throw new UsageError(`unknown option ${a} (a path that starts with - is written ./${a})`);
+    if (a.startsWith("-")) throw new UsageError(`unknown option ${a} (${optionHint(a)})`);
   }
   return args;
 }
@@ -130,6 +130,22 @@ function writeYaml(path: string, header: string, data: unknown, flow: Flow, inpu
   console.log(`-> ${path}`);
 }
 
+function optionHint(arg: string): string {
+  if (arg.startsWith("--param=")) return "write --param name=value, with a space";
+  if (arg === "-" || arg === "--") return "- is not standard input or output, and -- does not end the options";
+  return `a path that starts with - is written ./${arg}`;
+}
+
+// Hard links have different real paths, so files are compared by device and inode.
+function sameFile(a: string, b: string): boolean {
+  try {
+    const [x, y] = [statSync(a), statSync(b)];
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return false;
+  }
+}
+
 function realpath(path: string): string | undefined {
   try {
     return realpathSync(path);
@@ -138,23 +154,33 @@ function realpath(path: string): string | undefined {
   }
 }
 
-// Creates the missing directories above `path` and writes it. On failure it removes the directories it
-// created, so a failed command leaves the file system as it was.
+// Creates the missing directories above `path` and writes it through a temporary file renamed into place
+// (renamed onto the link's target when `path` is a symbolic link), so a write that fails midway, such as on
+// a full disk, leaves neither a partial output nor a directory it created.
 function writeOutput(path: string, text: string, inputs: readonly string[]): void {
-  const target = realpath(path);
-  const input = target === undefined ? undefined : inputs.find((p) => realpath(p) === target);
+  const input = inputs.find((p) => sameFile(p, path));
   if (input !== undefined) throw new Error(`cannot write ${path}: it is the input ${input}`);
+  const final = realpath(path) ?? resolve(path);
+  const temp = join(dirname(final), `.${basename(final)}.${process.pid}.tmp`);
   const created: string[] = [];
   try {
     const missing: string[] = [];
-    for (let d = resolve(dirname(path)); !existsSync(d); d = dirname(d)) missing.unshift(d);
+    for (let d = dirname(final); !existsSync(d); d = dirname(d)) missing.unshift(d);
     for (const d of missing) {
       mkdirSync(d);
       created.push(d);
     }
-    writeFileSync(path, text);
+    writeFileSync(temp, text);
+    renameSync(temp, final);
   } catch (err) {
-    for (const d of created.reverse()) rmdirSync(d);
+    try {
+      unlinkSync(temp);
+    } catch {}
+    for (const d of created.reverse()) {
+      try {
+        rmdirSync(d);
+      } catch {}
+    }
     throw new Error(`cannot write ${path}: ${describe(err)}`);
   }
 }

@@ -1,6 +1,7 @@
 import { buildDocument } from "../build/index.ts";
 import type { UnitOutput } from "../build/unit.ts";
 import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { ID } from "../data/lists.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
@@ -26,7 +27,6 @@ const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
 ]);
 const RULE_WRITES = ["openings", "fixtures", "equipment"] as const;
 const RULE_KEYS = new Set(["id", "when", "add"]);
-const ID = /^[a-z][a-z0-9_]*$/;
 const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 
 interface Rule {

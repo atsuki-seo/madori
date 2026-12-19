@@ -1,4 +1,5 @@
 import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "../data/index.ts";
+import { DOCUMENT_FIELDS } from "../data/lists.ts";
 import { toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, kindOf } from "../expr/value.ts";
@@ -10,7 +11,7 @@ import { evalParams } from "./params.ts";
 import { applyRules } from "./rules.ts";
 import { Expander, TOP_LEVEL_ONLY } from "./walk.ts";
 
-const TOP_LEVEL = new Set(["madori", "listing", "site", "buildings", "params", "components", "imports", "rules", "provenance"]);
+const TOP_LEVEL = new Set([...DOCUMENT_FIELDS, ...TOP_LEVEL_ONLY]);
 const NOT_EXPANDED = new Set([...TOP_LEVEL_ONLY, "provenance"]);
 
 export interface EvaluateOptions {

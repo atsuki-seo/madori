@@ -1,12 +1,12 @@
 import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
-import { PLANE_LISTS } from "../data/plane.ts";
+import { NODE_ID_TABLES, PLANE_LISTS } from "../data/lists.ts";
 import { ev, evalExpr, toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import { type ComponentTable, expandInclude } from "./components.ts";
-import { KEY_TEMPLATE_FIELDS, RANGE, TEXT_FIELDS } from "./expressions.ts";
+import { RANGE, TEXT_FIELDS } from "./expressions.ts";
 import { type Source, type SourceMap, sourceNumber, sourceToData } from "./load.ts";
 import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
@@ -114,7 +114,7 @@ export class Expander implements Expansion {
     // The keys of node and height tables are node ids, not fields (SPEC 3.5), so their values are walked
     // under no field, a node named ext is not the ext field (5.1), and a template can make two node ids
     // equal (EVL-17).
-    const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
+    const idTable = key !== undefined && NODE_ID_TABLES.has(key);
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
       if (typeof k !== "string") throw new EvalError("EVL-12", path, `key ${String(k)} is not a string`);

@@ -22,7 +22,7 @@
 //   straight edges share one exact coordinate system (SPEC 8.2, S54, S55).
 
 import type { Data, DataMap } from "../data/index.ts";
-import { PLANE_ELEMENTS } from "../data/plane.ts";
+import { PLANE_ELEMENTS } from "../data/lists.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { edgeLength, GRID, gridRing, type Point, type RingVertex } from "../geom/arc.ts";
 import { type IPoint, type IRegion, isValidRegion, twiceSignedArea } from "../geom/exact.ts";

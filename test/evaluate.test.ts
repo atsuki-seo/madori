@@ -9,7 +9,7 @@ import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
-import { PLANE_ELEMENTS, PLANE_LISTS } from "../src/core/data/plane.ts";
+import { DOCUMENT_FIELDS, ID, NODE_ID_TABLES, PLANE_ELEMENTS, PLANE_LISTS } from "../src/core/data/lists.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
 import { applyChanges, type Data, evaluate, type EvalResult } from "../src/core/index.ts";
@@ -1057,12 +1057,23 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
 describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
   const sourceOf = (file: string) => readFileSync(join("src/core/evaluate", file), "utf8");
 
-  it("builds NOT_EXPANDED from TOP_LEVEL_ONLY and provenance (S4)", () => {
-    expect(/const NOT_EXPANDED = (.*);/.exec(sourceOf("index.ts"))?.[1]).toBe('new Set([...TOP_LEVEL_ONLY, "provenance"])');
+  it("builds TOP_LEVEL from the document schema and NOT_EXPANDED from TOP_LEVEL_ONLY (S4)", () => {
+    const index = sourceOf("index.ts");
+    expect(/const TOP_LEVEL = (.*);/.exec(index)?.[1]).toBe("new Set([...DOCUMENT_FIELDS, ...TOP_LEVEL_ONLY])");
+    expect(/const NOT_EXPANDED = (.*);/.exec(index)?.[1]).toBe('new Set([...TOP_LEVEL_ONLY, "provenance"])');
+    expect(DOCUMENT_FIELDS).toEqual(["madori", "listing", "site", "buildings", "provenance"]);
   });
 
-  it("reads the element arrays of a level, and their kinds, from the level schema (S6)", () => {
+  it("reads the element arrays of a level, their kinds, the node id tables, and the id pattern from the schemas (S6)", () => {
     expect(PLANE_LISTS).toEqual(["edges", "spaces", "openings", "fixtures", "equipment"]);
-    expect(PLANE_ELEMENTS.map((e) => e.kind)).toEqual(["edge", "space", "opening", "fixture", "equipment"]);
+    expect(PLANE_ELEMENTS).toEqual([
+      { list: "edges", kind: "edge" },
+      { list: "spaces", kind: "space" },
+      { list: "openings", kind: "opening" },
+      { list: "fixtures", kind: "fixture" },
+      { list: "equipment", kind: "equipment" },
+    ]);
+    expect(NODE_ID_TABLES).toEqual(new Set(["nodes", "heights"]));
+    expect(ID.source).toBe("^[a-z][a-z0-9_]*$");
   });
 });

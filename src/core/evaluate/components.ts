@@ -1,12 +1,12 @@
 import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
-import { PLANE_LISTS } from "../data/plane.ts";
+import { ID, NODE_ID_TABLES, PLANE_LISTS } from "../data/lists.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { expressionsIn, KEY_TEMPLATE_FIELDS } from "./expressions.ts";
+import { expressionsIn } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
@@ -18,7 +18,6 @@ interface Component {
 }
 export type ComponentTable = ReadonlyMap<string, Component>;
 
-const ID = /^[a-z][a-z0-9_]*$/;
 const BODY_FIELDS = new Set(["params", "nodes", "include", ...PLANE_LISTS]);
 // The body is walked in this order whatever order it is written in, as the reference does, so a body
 // with several errors reports the same first one (S91).
@@ -169,7 +168,7 @@ export function renameFragment(fragment: DataMap, prefix: string): DataMap {
     if (isDataMap(d)) {
       const out: MutableDataMap = {};
       for (const [k, v] of Object.entries(d)) {
-        const nk = key !== undefined && KEY_TEMPLATE_FIELDS.has(key) && local.has(k) ? prefix + k : k;
+        const nk = key !== undefined && NODE_ID_TABLES.has(key) && local.has(k) ? prefix + k : k;
         const ownId = (k === "id" || k === "group") && typeof v === "string" && local.has(v);
         put(out, nk, ownId ? prefix + v : fix(v, k));
       }

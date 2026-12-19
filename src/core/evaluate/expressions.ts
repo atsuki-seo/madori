@@ -1,8 +1,8 @@
+import { NODE_ID_TABLES } from "../data/lists.ts";
 import model from "../generated/model.json" with { type: "json" };
 import type { Source } from "./load.ts";
 
 export const TEXT_FIELDS: ReadonlySet<string> = new Set(model.text_fields);
-export const KEY_TEMPLATE_FIELDS: ReadonlySet<string> = new Set(["nodes", "heights"]);
 export const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 
 // Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
@@ -11,7 +11,7 @@ export const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 // repeat variable is not a field (3.5), so a node named ext is evaluated.
 export function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
-    const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
+    const idTable = key !== undefined && NODE_ID_TABLES.has(key);
     for (const [k, v] of node) {
       if (k === "ext" && !idTable) continue;
       if (typeof k === "string" && idTable) yield* templateParts(k);

@@ -77,7 +77,7 @@
 - **S4** `FORMAT.md` does not claim to be the only description of anything.
 - **S5** README states no count of repository contents except those of D5, and `test/readme.test.ts` compares each (the rule codes with `rules.yaml`).
 - **S6** `plans/ts-conformant-impl.md` begins (after its title) with one line that it is complete and that README describes the current layout; nothing else in it changes.
-- **S7** `test/readme.test.ts` keeps every check it had (`numTotalTests` of its JSON report at least 25, the count at the start), and a section it cuts out of README must exist.
+- **S7** `test/readme.test.ts` keeps every check it had (`numTotalTests` of its JSON report at least 31, the count after P1-1; 25 at the start), and a section it cuts out of README must exist.
 
 ### 4.1 What is added or changed
 
@@ -119,7 +119,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `0653813`.
 | S4 | document | `G-DA-ONE` | write "the sole description" | P1-1 |
 | S5 | document | `readme.test.ts` a scan of README for a number followed by `fixtures`, `tests`, or `divergences`; the rule codes against `rules.yaml` | write "holds 1438 fixtures" again; write 97 rule codes | P1-1 |
 | S6 | document | `G-DA-PLAN` | edit another line of the old plan | P1-1 |
-| S7 | data | `numTotalTests` at least 25; `readme.test.ts` a cut-out section exists | delete a check; rename `## Limits of this implementation` | P1-1 |
+| S7 | data | `numTotalTests` at least 31; `readme.test.ts` a cut-out section exists | delete a check; rename `## Limits of this implementation` | P1-1 |
 
 Coverage check (empty output and 0):
 
@@ -166,6 +166,7 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures; `test/readme.test.ts` 25 tests
+- Changed outputs: none (documents, comments, and tests only). `FORMAT.md` gained `## Divergences` and `## Report`, written from the code, and names `plans/ts-conformant-impl.md` once for its decision IDs. README's prose counts that stay are compared with their sources (the rule codes, the CLI usages, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m); 100,000, 1,000, 1 mm², and the export count went. Kept without a comparison: Python's 4,300 digits (the tests do not run Python) and the exit codes (the CLI tests check them). The yaml header's pointer is checked only when the header exists, because `scripts/test-gates.sh` runs the readme test on a bare `[]`. `test/readme.test.ts` has 31 tests
 
 ---
 

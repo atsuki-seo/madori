@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -41,6 +41,25 @@ function indexValues(): string[] {
       m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
     ),
   ];
+}
+
+function cut(text: string, from: string, to?: string): string {
+  const start = text.indexOf(from);
+  expect(start, from).toBeGreaterThan(-1);
+  if (to === undefined) return text.slice(start);
+  const end = text.indexOf(to, start + from.length);
+  expect(end, to).toBeGreaterThan(-1);
+  return text.slice(start, end);
+}
+
+function tracked(...pathspecs: string[]): { path: string; text: string }[] {
+  const r = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...pathspecs], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  expect(r.status, r.stderr).toBe(0);
+  const paths = [...new Set(r.stdout.split("\0").filter((p) => p !== "" && existsSync(join(ROOT, p))))];
+  return paths.map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
 }
 
 const skipped = (line: string) => NOT_RUN.some((s) => s.pattern.test(line));
@@ -120,9 +139,7 @@ describe("README contents", () => {
   it("lists every value src/core/index.ts exports (S15)", () => {
     const values = indexValues();
     expect(values.sort()).toEqual(["EvalError", "RulesetError", "applyChanges", "build", "evaluate", "validate"]);
-    const [from, to] = [README.indexOf("## Library API"), README.indexOf("## Limits of this implementation")];
-    expect([from, to].every((i) => i > -1), "both headings").toBe(true);
-    const api = README.slice(from, to);
+    const api = cut(README, "## Library API", "## Limits of this implementation");
     for (const v of values) expect(api).toContain(`\`${v}`);
   });
 
@@ -223,12 +240,16 @@ describe("README contents", () => {
   });
 
   it("leaves the fields of a divergence entry and the report to conformance/FORMAT.md (docs-agree S1)", () => {
-    const section = README.slice(README.indexOf("### Reading `conformance/divergences.yaml`"), README.indexOf("## Version"));
+    const heading = "### Reading `conformance/divergences.yaml`";
+    const section = cut(README, heading, "## Version");
     expect(section).toContain('`conformance/FORMAT.md`, "Divergences", describes the fields of an entry');
     expect(README).toContain('`conformance/FORMAT.md`, "Report", describes what it prints and what `--require` does.');
-    const header = readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8").split("\n").filter((l) => l.startsWith("#"));
+    const yaml = readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8");
+    const lines = yaml.split("\n");
+    const comments = lines.filter((l) => l.startsWith("#"));
+    const header = lines.slice(0, lines.findIndex((l) => !l.startsWith("#")));
     // scripts/test-gates.sh runs this test on a copy whose divergences.yaml is a bare `[]`.
-    if (header.length > 0) expect(header.join("\n")).toContain('conformance/FORMAT.md, "Divergences"');
+    if (yaml.trim() !== "[]") expect(header.join("\n")).toContain('conformance/FORMAT.md, "Divergences"');
 
     const source = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
     const strings = (name: string) =>
@@ -238,20 +259,22 @@ describe("README contents", () => {
     expect(fields.length * types.length, "REQUIRED_FIELDS and DIVERGENCE_TYPES read").toBeGreaterThan(0);
 
     const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
-    const owner = format.slice(format.indexOf("## Divergences"));
+    const owner = cut(format, "## Divergences");
     const table = [...owner.matchAll(/^\| `(\w+)` \| (.*) \|$/gm)];
     expect(table.map((m) => m[1])).toEqual(fields);
     expect([...table.find((m) => m[1] === "type")![2]!.matchAll(/`([\w-]+)`/g)].map((m) => m[1])).toEqual(types);
 
     expect(README).not.toMatch(/^\| `\w+` \|/m);
+    const named = new Set(section.slice(heading.length).match(new RegExp(`\\b(${fields.join("|")})\\b`, "gi")));
+    expect(named.size, `field names in README's divergences section: ${[...named].join(", ")}`).toBeLessThan(3);
     for (const field of fields) {
       expect(README, field).not.toContain(`\`${field}\``);
       expect(README, field).not.toMatch(new RegExp(`^\\W*${field}:`, "m"));
-      for (const line of header) expect(line, field).not.toMatch(new RegExp(`\\b${field}:`));
+      for (const line of comments) expect(line, field).not.toMatch(new RegExp(`\\b${field}:`));
     }
     for (const type of types) {
       expect(README, type).not.toContain(type);
-      expect(header.join("\n"), type).not.toContain(type);
+      expect(comments.join("\n"), type).not.toContain(type);
     }
   });
 
@@ -263,39 +286,42 @@ describe("README contents", () => {
       expect(text, path).not.toMatch(/pip install|\.venv\/bin\/python3|python3 -m venv/);
     }
     expect(README).toMatch(/^### Regenerate the fixtures$/m);
-    const pins = spawnSync("git", ["grep", "-n", "--untracked", "-iE", "pyyaml" + "==|\\bpip install [a-z]", "--", ":!conformance/requirements.txt", ":!spec", ":!plans"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    });
-    expect(pins.status, pins.stdout + pins.stderr).toBe(1);
+    const commands = tracked("*.md", ":!README.md", ":!plans", ":!spec").filter((f) =>
+      /pip install|-m venv|python3 conformance\/export/.test(f.text),
+    );
+    expect(commands.map((f) => f.path)).toEqual([]);
+    const pins = tracked(".", ":!conformance/requirements.txt", ":!plans", ":!spec").filter((f) =>
+      /(pyyaml|shapely|mpmath|jsonschema|numpy|referencing|attrs|rpds-py)[=<>~]=|\bpip install [a-z]/i.test(f.text),
+    );
+    expect(pins.map((f) => f.path)).toEqual([]);
   });
 
   it("leaves the adapter contract to conformance/FORMAT.md (docs-agree S3)", () => {
     const fixtures = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
     const pointers = {
       "scripts/adapters/README.md": readFileSync(join(ROOT, "scripts/adapters/README.md"), "utf8"),
-      "scripts/lib/fixtures.ts": fixtures.slice(0, fixtures.indexOf("\nimport ")),
+      "scripts/lib/fixtures.ts": cut(fixtures, "", "\nimport "),
     };
     for (const [path, text] of Object.entries(pointers)) {
       expect(text, path).toMatch(/conformance\/FORMAT\.md`?, "Adapters"/);
-      expect(text, path).not.toMatch(/\{\s*"?ok"?:|"?kind"?:\s*"(eval|rejected)"|default-export/);
+      expect(text, path).not.toMatch(/\{\s*"?ok"?:|"?kind"?:\s*"?(eval|rejected)|default-export/);
     }
     const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
-    expect(format.slice(format.indexOf("## Adapters"))).toContain('`{"error": {"kind": "rejected"}}`');
+    expect(cut(format, "## Adapters", "## Report")).toContain('`{"error": {"kind": "rejected"}}`');
   });
 
   it("does not have FORMAT.md call itself the only description (docs-agree S4)", () => {
-    expect(readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8")).not.toMatch(/\bonly description\b/);
+    expect(readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8")).not.toMatch(/\b(only|sole) (description|place)\b/i);
   });
 
   it("states no count of fixtures, tests, or divergences (docs-agree S5)", () => {
-    const counts = README.match(/\b\d[\d,]*\s+(fixture|test|divergence)s?\b/gi);
+    const counts = README.match(/\b\d+(?:,\d{3})*(?:\s+[A-Za-z-]+){0,3}\s+(fixture|test|divergence|entr(?:y|ies)|case)s?\b/gi);
     expect(counts).toBeNull();
   });
 
   it("states each other count as the repository has it (docs-agree S5)", () => {
     const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-    const after = (start: string) => README.slice(README.indexOf(start) + start.length).split("\n\n")[0]!;
+    const after = (start: string) => cut(README, start).slice(start.length).split("\n\n")[0]!;
     const parts = /^It has (\w+) parts:\n\n((?:- .*\n)+)/m.exec(README)!;
     expect(parts[1]).toBe(WORDS[parts[2]!.trimEnd().split("\n").length]);
 
@@ -304,7 +330,7 @@ describe("README contents", () => {
     expect(README).toContain(`Together they report all ${rules.length} rule codes in \`spec/definitions/rules.yaml\`.`);
 
     const main = readFileSync(join(ROOT, "src/cli/main.ts"), "utf8");
-    const usages = main.slice(main.indexOf("const USAGE")).split("`;")[0]!.split("\n").filter((l) => l.startsWith("  madori "));
+    const usages = cut(main, "const USAGE", "`;").split("\n").filter((l) => l.startsWith("  madori "));
     expect(README).toContain(`It has ${WORDS[usages.length]} usages:`);
 
     const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {

@@ -38,5 +38,6 @@ export function applyChanges(changesPath: string, opts: { readFile: ReadFile }):
 }
 
 export function build(doc: Document, opts?: BuildOptions): BuildResult {
-  return buildDocument(doc, opts);
+  const built = buildDocument(doc, opts);
+  return built.ok ? { ok: true, result: built.result } : built;
 }

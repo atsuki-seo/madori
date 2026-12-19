@@ -22,10 +22,14 @@ const GROUPS: readonly ((m: DocModel) => Issue[])[] = [
   siteIssues,
 ];
 
-// SPEC 8.1: the validation stage runs only on a document that passed the schema stage (S49).
 export function validate(doc: DataMap): { items: Issue[] } {
+  return { items: validateDocument(doc).items };
+}
+
+// SPEC 8.1: the validation stage runs only on a document that passed the schema stage (S49).
+export function validateDocument(doc: DataMap): { items: Issue[]; model: DocModel | undefined } {
   const schema = schemaIssues(doc);
-  if (schema.length > 0) return { items: schema };
+  if (schema.length > 0) return { items: schema, model: undefined };
   const model = buildModel(doc);
-  return { items: GROUPS.flatMap((group) => group(model)) };
+  return { items: GROUPS.flatMap((group) => group(model)), model };
 }

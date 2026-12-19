@@ -5,7 +5,6 @@ import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
-import { buildModel } from "../validate/model.ts";
 import { expressionsIn } from "./expressions.ts";
 import type { Source, SourceMap } from "./load.ts";
 import type { Expansion } from "./seam.ts";
@@ -58,7 +57,7 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
   const applied = new Map<string, string[]>(rules.map((r) => [r.id, []]));
   const buildings = (Array.isArray(doc.buildings) ? doc.buildings : []) as readonly DataMap[];
   // SPEC 3.2: a created type id is in the document scope, so it may not be any id written there.
-  const written = new Set(buildModel(doc).ids.entries.map((e) => e.id));
+  const written = new Set(built.model.ids.entries.map((e) => e.id));
   // Each created id and the original type and rules it is made from. SPEC 5.11 makes one type per
   // pair, so two pairs that join to one id would share a type (the reference keys types by the pair).
   const madeFrom = new Map<string, string>();

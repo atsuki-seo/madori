@@ -8,6 +8,7 @@
 // `compareToLength` and `exceedsCeiling` decide positions along an edge and ceiling heights there for
 // OPN-02, OPN-06, EQP-01, and EQP-07 too.
 
+import { field } from "../data/access.ts";
 import type { Data, DataMap } from "../data/index.ts";
 import { pointAlong } from "../geom/arc.ts";
 import { type IRegion, locatePoint, overlaps } from "../geom/exact.ts";
@@ -28,10 +29,6 @@ import {
 } from "./model.ts";
 
 type XY = readonly [bigint, bigint];
-
-function field(d: DataMap | undefined, key: string): Data | undefined {
-  return d !== undefined && Object.hasOwn(d, key) ? d[key] : undefined;
-}
 
 function ends(plane: Plane, edgeId: string): [XY, XY] | undefined {
   const e = plane.edges.get(edgeId);

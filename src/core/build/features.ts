@@ -1,6 +1,6 @@
+import { field, list } from "../data/access.ts";
 import type { DataMap } from "../data/index.ts";
 import type { SpaceGroup } from "../validate/model.ts";
-import { field, list } from "./issues.ts";
 
 export interface Feature {
   readonly code: string;

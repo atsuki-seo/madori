@@ -169,6 +169,21 @@ describe("README contents", () => {
     expect(README).toContain(usage);
   });
 
+  it("documents how the CLI reads its arguments (S11)", () => {
+    expect(README).toContain("Options come after the command.");
+    expect(README).toContain("write a path that starts with `-` as `./-name`");
+    expect(README).toContain("`--help` or `-h` anywhere on the command line prints the usage and exits 0");
+    expect(README).toContain("Give `--param` once for each parameter; the same name twice is an error.");
+    expect(README).toContain("`--changes` comes right after `evaluate`, and it takes no `--param`.");
+    expect(README).toContain("an output path that cannot be written");
+    expect(README).toContain("A lone `-` is not standard input or standard output, and `--` does not end the options");
+    expect(README).toContain("the name runs up to the first `=`, and the rest is the value");
+    expect(README).toContain("The output path cannot be an input of the command");
+    expect(README).toContain("An error in a document prints its rule code");
+    expect(README).toContain("Wrong arguments and an output path that cannot be written print a message without a rule code");
+    expect(README).toContain("leaves no new directory");
+  });
+
   it("documents the default output paths and the exit codes", () => {
     expect(README).toContain("`<dir>/build/<name>.resolved.yaml`");
     expect(README).toContain("`<dir>/build/<name>.build.yaml`");

@@ -1,7 +1,7 @@
+import { put } from "../data/index.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value, valuesEqual } from "../expr/value.ts";
-import { put } from "./data.ts";
 import { type Source, sourceToValue } from "./load.ts";
 
 export const NAME = /^[a-z_][a-z0-9_]*$/;

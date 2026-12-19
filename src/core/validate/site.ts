@@ -4,7 +4,7 @@
 // site with their `placement` after units are moved onto their floors (`placedRegion`). Exact predicates
 // only (SPEC 8.2, D8).
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { GRID, type Point } from "../geom/arc.ts";
 import { type IPoint, type IRegion, isSimpleRing, segmentWithin } from "../geom/exact.ts";
 import type { Rotation } from "../geom/transform.ts";

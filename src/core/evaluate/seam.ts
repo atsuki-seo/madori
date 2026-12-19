@@ -1,5 +1,5 @@
+import type { Data, DataMap } from "../data/index.ts";
 import type { Env, Path } from "../expr/value.ts";
-import type { Data, DataMap } from "./data.ts";
 import type { Source, SourceMap } from "./load.ts";
 
 export interface IncludeFrame {

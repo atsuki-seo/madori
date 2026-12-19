@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { isDataMap } from "../core/evaluate/data.ts";
+import { isDataMap } from "../core/data/index.ts";
 import { parseSource, readSource, sourceToData } from "../core/evaluate/load.ts";
 import { BEYOND_SPEC } from "../core/expr/limits.ts";
 import {

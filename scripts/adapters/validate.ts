@@ -1,5 +1,5 @@
+import { put } from "../../src/core/data/index.ts";
 import { type Data, type DataMap, validate } from "../../src/core/index.ts";
-import { put } from "../../src/core/evaluate/data.ts";
 import { Rational } from "../../src/core/num/rational.ts";
 import { DateValue, Num, type Value } from "../lib/fixtures.ts";
 import { inputFields } from "./expr.ts";

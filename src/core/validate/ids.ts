@@ -8,7 +8,7 @@
 // (ELE-03), `spec.to_level` (STR-01), `spec.stairs` (STR-03), and a layout item's `level` and `space`
 // (LAY-01).
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { type Issue, issue } from "./issue.ts";
 import type { DocModel, ElementKind, IdScope, Plane } from "./model.ts";
 

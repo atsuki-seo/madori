@@ -1,4 +1,4 @@
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import type { SpaceGroup } from "../validate/model.ts";
 import { field, list } from "./issues.ts";
 

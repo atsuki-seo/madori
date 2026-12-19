@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DataMap } from "../src/core/evaluate/data.ts";
+import type { DataMap } from "../src/core/data/index.ts";
 import rules from "../src/core/generated/rules.json" with { type: "json" };
 import { buildModel, type EdgeKind } from "../src/core/validate/model.ts";
 import { planeIssues } from "../src/core/validate/plane.ts";

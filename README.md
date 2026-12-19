@@ -219,12 +219,13 @@ To run every goal but some, name them after `--except`, for example `bash script
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.
 It covers the goals other than `G-MD-TYPES`, `G-MD-RUNNER-SELFTEST`, `G-MD-DETERMINISM`, `G-MD-PYYAML`, and `G-MD-EXPORTS`; of `scripts/test-conformance-runner.sh`, it checks only that a failed set-up fails it.
 `G-MD-EXPORTS` runs `scripts/check-exports.ts`, which fails on an export of `src/` that no file in `src/`, `scripts/`, or `test/` imports, other than the public API in `src/core/index.ts`, and on an exported value that only tests import and its own file does not use; `test/check-exports.test.ts` tests it.
+`G-MD-IMPORT-ORDER` runs `scripts/check-layers.ts`, which reads imports with the same reader and fails on an import, a type-only one included, from a top module of `src/` to one of the same or a higher rank (`generated` and `num` 0, `expr` 1, `geom` 2, `data` 3, `validate` 4, `build` 5, `evaluate` 6, `changes` 7, `src/core/index.ts` 8, `src/cli` 9), on a file of `changes` whose value imports load `evaluate`'s `index.ts`, `walk.ts`, `rules.ts`, or `components.ts`, and on a cycle of value imports between files of `src/`; `test/check-layers.test.ts` tests it.
 To use a Python elsewhere, set `PY` to its path, for example `PY=/path/to/python3 npm run gates`.
 
 ### Commit hooks
 
 `npm ci` also installs the git hooks in `.githooks/`: its `prepare` script sets `core.hooksPath` to `.githooks` and `commit.cleanup` to `strip` in the repository's config.
-The pre-commit hook, and the pre-merge-commit hook for merges, run `G-MD-SPEC-UNCHANGED`, `G-MD-EXACT`, `G-MD-LAYER`, `G-MD-ENGLISH`, `G-MD-MODEL-FRESH`, and `G-MD-TYPES` on the staged files, not on the working tree.
+The pre-commit hook, and the pre-merge-commit hook for merges, run `G-MD-SPEC-UNCHANGED`, `G-MD-EXACT`, `G-MD-LAYER`, `G-MD-IMPORT-ORDER`, `G-MD-ENGLISH`, `G-MD-MODEL-FRESH`, and `G-MD-TYPES` on the staged files, not on the working tree.
 They need `node_modules/` and the `.venv/` described below, and they run npm offline.
 The commit-msg hook runs `scripts/check-commit-msg.sh`: a commit message must contain no Han, Hiragana, or Katakana, except in comment lines and below the scissors line of `git commit -v`.
 

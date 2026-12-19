@@ -1,0 +1,280 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const SCRIPT = join(ROOT, "scripts/check-layers.ts");
+
+let dir: string | undefined;
+afterEach(() => {
+  if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+  dir = undefined;
+});
+
+type Tree = Record<string, string[]>;
+
+function check(tree: Tree) {
+  dir = mkdtempSync(join(tmpdir(), "madori-layers-"));
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed:\n${r.stderr}`);
+  };
+  git("init", "-q");
+  for (const [path, lines] of Object.entries(tree)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), `${lines.join("\n")}\n`);
+  }
+  git("add", "-A");
+  const r = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+const passed = (files: number, imports: number) => ({
+  status: 0,
+  stdout: `${files} files and ${imports} imports checked, none against the order and no cycle\n`,
+  stderr: "",
+});
+const failed = (...lines: string[]) => ({ status: 1, stdout: lines.map((l) => `${l}\n`).join(""), stderr: "" });
+
+const CLEAN: Tree = {
+  "package.json": ["{}"],
+  "src/core/index.ts": [
+    'import { evaluate } from "./evaluate/index.ts";',
+    'import type { Data } from "./data/index.ts";',
+    "export const run = (d: Data) => evaluate(d);",
+  ],
+  "src/core/data/index.ts": [
+    'import model from "../generated/model.json" with { type: "json" };',
+    'import { one } from "../num/rational.ts";',
+    "export type Data = number;",
+    "export const unit = one + model.one;",
+  ],
+  "src/core/num/rational.ts": ["export const one = 1;"],
+  "src/core/generated/model.json": ['{ "one": 1 }'],
+  "src/core/evaluate/index.ts": [
+    'import pkg from "../../../package.json" with { type: "json" };',
+    'import { parse } from "yaml";',
+    'import { unit } from "../data/index.ts";',
+    'export { load } from "./load.ts";',
+    "export const evaluate = (d: number) => d + unit + parse(pkg.name);",
+  ],
+  "src/core/evaluate/load.ts": ["export type Loaded = number;", "export const load = (x: Loaded) => x;"],
+  "src/core/evaluate/walk.ts": ['import { load } from "./load.ts";', "export const walk = load;"],
+  "src/core/changes/index.ts": ['import { load } from "../evaluate/load.ts";', "export const change = load;"],
+  "src/cli/main.ts": ['import { run } from "../core/index.ts";', "run(1);"],
+};
+
+const LOADS_EVALUATOR = "(changes may not load the evaluator)";
+
+describe("check-layers", { timeout: 30_000 }, () => {
+  it("passes a tree in order and prints the files and imports it checked (S5)", () => {
+    expect(check(CLEAN)).toEqual(passed(8, 10));
+  });
+
+  it("names a value import of a higher-ranked module (S1, S5)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/num/rational.ts": ['import { load } from "../evaluate/load.ts";', "export const one = load(1);"],
+    });
+    expect(r).toEqual(failed("src/core/num/rational.ts -> src/core/evaluate/load.ts (num 0 imports evaluate 6)"));
+  });
+
+  it("names an upward type-only import and an upward type-only re-export (S1)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/num/rational.ts": ['import type { Data } from "../data/index.ts";', "export const one: Data = 1;"],
+      "src/core/data/index.ts": [
+        'export type { Loaded } from "../evaluate/load.ts";',
+        "export type Data = number;",
+        "export const unit = 1;",
+      ],
+    });
+    expect(r).toEqual(
+      failed(
+        "src/core/data/index.ts -> src/core/evaluate/load.ts (data 3 imports evaluate 6)",
+        "src/core/num/rational.ts -> src/core/data/index.ts (num 0 imports data 3)",
+      ),
+    );
+  });
+
+  it("names an import between two modules of the same rank (S1)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/num/rational.ts": [
+        'import model from "../generated/model.json" with { type: "json" };',
+        "export const one = model.one;",
+      ],
+    });
+    expect(r).toEqual(failed("src/core/num/rational.ts -> src/core/generated/model.json (num 0 imports generated 0)"));
+  });
+
+  it("names an import of src/cli from src/core (S1)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/cli/yaml.ts": ["export const y = 1;"],
+      "src/core/num/rational.ts": ['import { y } from "../../cli/yaml.ts";', "export const one = y;"],
+    });
+    expect(r).toEqual(failed("src/core/num/rational.ts -> src/cli/yaml.ts (num 0 imports cli 9)"));
+  });
+
+  it("passes src/cli importing a file inside a module of the core (S1)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/cli/main.ts": [
+        'import { run } from "../core/index.ts";',
+        'import { load } from "../core/evaluate/load.ts";',
+        "run(load(1));",
+      ],
+    });
+    expect(r).toEqual(passed(8, 11));
+  });
+
+  it.each([
+    [
+      "directly",
+      { "src/core/changes/index.ts": ['import { evaluate } from "../evaluate/index.ts";'] },
+      ["src/core/changes/index.ts -> src/core/evaluate/index.ts"],
+    ],
+    [
+      "through a path with ./ in it",
+      { "src/core/changes/index.ts": ['import { evaluate } from "../evaluate/./index.ts";'] },
+      ["src/core/changes/index.ts -> src/core/evaluate/index.ts"],
+    ],
+    [
+      "through a file of evaluate that loads it",
+      {
+        "src/core/changes/index.ts": ['import { relay } from "../evaluate/relay.ts";'],
+        "src/core/evaluate/relay.ts": ['import { walk } from "./walk.ts";', "export const relay = walk;"],
+      },
+      ["src/core/changes/index.ts -> src/core/evaluate/relay.ts -> src/core/evaluate/walk.ts"],
+    ],
+  ])("names a file of changes that loads the evaluator %s (S4)", (_, extra, chains) => {
+    expect(check({ ...CLEAN, ...extra })).toEqual(failed(...chains.map((c) => `${c} ${LOADS_EVALUATOR}`)));
+  });
+
+  it("passes a file of changes that imports only types of the evaluator (S4)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/changes/index.ts": [
+        'import type { evaluate } from "../evaluate/index.ts";',
+        "export type Change = typeof evaluate;",
+      ],
+    });
+    expect(r).toEqual(passed(8, 10));
+  });
+
+  it("names a cycle of value imports between three files once, a re-export closing it (S2, S5)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/evaluate/a.ts": ['import { b } from "./b.ts";', "export const a = () => b;"],
+      "src/core/evaluate/b.ts": ['import { c } from "./c.ts";', "export const b = () => c;"],
+      "src/core/evaluate/c.ts": ['export { a as c } from "./a.ts";'],
+    });
+    expect(r).toEqual(
+      failed("cycle: src/core/evaluate/a.ts -> src/core/evaluate/b.ts -> src/core/evaluate/c.ts -> src/core/evaluate/a.ts"),
+    );
+  });
+
+  it("names a cycle closed by a side-effect import, outside src/core (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/cli/main.ts": ['import { run } from "../core/index.ts";', 'import { y } from "./yaml.ts";', "run(y);"],
+      "src/cli/yaml.ts": ['import "./main.ts";', "export const y = 1;"],
+    });
+    expect(r).toEqual(failed("cycle: src/cli/main.ts -> src/cli/yaml.ts -> src/cli/main.ts"));
+  });
+
+  it("reads .mjs files and names a cycle closed by a destructured await import (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/cli/madori.mjs": ['const { main } = await import("./main.ts");', "main();"],
+      "src/cli/main.ts": ['import "./madori.mjs";', 'import { run } from "../core/index.ts";', "export const main = () => run(1);"],
+    });
+    expect(r).toEqual(failed("cycle: src/cli/madori.mjs -> src/cli/main.ts -> src/cli/madori.mjs"));
+  });
+
+  it("passes a cycle that an import type statement closes (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/evaluate/a.ts": ['import { b } from "./b.ts";', "export const a = () => b;"],
+      "src/core/evaluate/b.ts": ['import type { a } from "./a.ts";', "export const b = (x: typeof a) => x;"],
+    });
+    expect(r).toEqual(passed(10, 12));
+  });
+
+  it("counts an import of names all marked type as a value import, which verbatimModuleSyntax keeps (S2)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/evaluate/a.ts": ['import { b } from "./b.ts";', "export const a = () => b;"],
+      "src/core/evaluate/b.ts": ['import { type a } from "./a.ts";', "export const b = (x: typeof a) => x;"],
+    });
+    expect(r).toEqual(failed("cycle: src/core/evaluate/a.ts -> src/core/evaluate/b.ts -> src/core/evaluate/a.ts"));
+  });
+
+  it.each([
+    [
+      "a top module with no rank",
+      { "src/core/render/index.ts": ["export const r = 1;"] },
+      "src/core/render/index.ts: the top module render has no rank",
+    ],
+    [
+      "a file directly under src/core",
+      { "src/core/extra.ts": ["export const e = 1;"] },
+      "src/core/extra.ts: not in a top module of src/",
+    ],
+    [
+      "a directory of src/ with no rank",
+      { "src/web/app.ts": ["export const w = 1;"] },
+      "src/web/app.ts: not in a top module of src/",
+    ],
+    [
+      "an import from src/ of a file outside it",
+      {
+        "scripts/x.ts": ["export const x = 1;"],
+        "src/core/changes/index.ts": ['import { x } from "../../../scripts/x.ts";', "export const change = x;"],
+      },
+      "src/core/changes/index.ts: imports scripts/x.ts, which is outside src/",
+    ],
+    [
+      "a form the shared reader does not know",
+      { "src/core/num/rational.ts": ['export * from "./other.ts";'] },
+      "src/core/num/rational.ts: cannot read: export * from",
+    ],
+    [
+      "an import that names no listed file",
+      { "src/core/num/rational.ts": ['import { x } from "./missing.ts";', "export const one = x;"] },
+      "src/core/num/rational.ts: cannot resolve: ./missing.ts",
+    ],
+    [
+      "an import( of a template literal",
+      { "src/cli/madori.mjs": ["const { main } = await import(`./main.ts`);"] },
+      "src/cli/madori.mjs: import( of a computed specifier: import(`./main.ts`);",
+    ],
+    [
+      "an import( of a variable",
+      { "src/cli/madori.mjs": ['const path = "./main.ts";', "const { main } = await import(path);"] },
+      "src/cli/madori.mjs: import( of a computed specifier: import(path);",
+    ],
+  ])("exits 2 on %s (S6)", (_, extra, message) => {
+    const r = check({ ...CLEAN, ...extra });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: expect.stringContaining(message) });
+  });
+
+  it("exits 2 when it reads no file under src/ (S6)", () => {
+    expect(check({ "package.json": ["{}"] })).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: "no tracked .ts or .mjs file under src/\n",
+    });
+  });
+
+  it("exits 2 when no import crosses a top module (S6)", () => {
+    expect(check({ "src/core/num/rational.ts": ["export const one = 1;"] })).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: "no import between top modules\n",
+    });
+  });
+});

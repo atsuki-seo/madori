@@ -23,6 +23,7 @@ const COMMIT_GATES = [
   "G-MD-SPEC-UNCHANGED",
   "G-MD-EXACT",
   "G-MD-LAYER",
+  "G-MD-IMPORT-ORDER",
   "G-MD-ENGLISH",
   "G-MD-MODEL-FRESH",
   "G-MD-TYPES",
@@ -196,7 +197,7 @@ describe("installing the hooks", () => {
 });
 
 describe("pre-commit", () => {
-  it("runs the six commit-time gates and lets a clean change through", SLOW, () => {
+  it("runs the seven commit-time gates and lets a clean change through", SLOW, () => {
     restore();
     stageNote();
     const r = git(["commit", "-m", "Add a note"]);

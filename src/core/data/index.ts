@@ -44,7 +44,7 @@ export function dataToValue(d: Data): Value {
   return d as Data & Value;
 }
 
-// Counted as `yamlDepth` in load.ts counts a file, so that a document within the limit can be read back.
+// Counted as `yamlDepth` in evaluate/load.ts counts a file, so that a document within the limit can be read back.
 export function dataDepth(d: Data): number {
   let deepest = 0;
   const pending: [Data, number][] = [[d, 1]];

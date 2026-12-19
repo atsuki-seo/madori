@@ -236,6 +236,21 @@ describe("README contents", () => {
     }
   });
 
+  it("is the only file that gives the regeneration commands, and only requirements.txt pins a Python package (docs-agree S2)", () => {
+    for (const path of ["conformance/FORMAT.md", "src/core/generated/README.md"]) {
+      const text = readFileSync(join(ROOT, path), "utf8");
+      expect(text, path).toContain('`README.md`');
+      expect(text, path).toContain('"Regenerate the fixtures"');
+      expect(text, path).not.toMatch(/pip install|\.venv\/bin\/python3|python3 -m venv/);
+    }
+    expect(README).toMatch(/^### Regenerate the fixtures$/m);
+    const pins = spawnSync("git", ["grep", "-n", "--untracked", "-iE", "pyyaml" + "==|\\bpip install [a-z]", "--", ":!conformance/requirements.txt", ":!spec", ":!plans"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(pins.status, pins.stdout + pins.stderr).toBe(1);
+  });
+
   it("documents that CI runs on main and pull requests in two jobs", () => {
     expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
     expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");

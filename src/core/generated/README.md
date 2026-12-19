@@ -2,13 +2,7 @@
 
 The files in this directory are generated from the spec bundle in `spec/`. Do not edit them by hand. This README is the only hand-written file here.
 
-Regenerate them with:
-
-```sh
-.venv/bin/python3 conformance/export_model.py
-```
-
-The script needs PyYAML (`python3 -m venv .venv && .venv/bin/pip install pyyaml==6.0.5`). Running it again on an unchanged `spec/` must leave `git status --porcelain -- src/core/generated` empty.
+`conformance/export_model.py` writes them; `README.md` at the repository root, "Regenerate the fixtures", gives the commands.
 
 | File | Source | Contents |
 | --- | --- | --- |

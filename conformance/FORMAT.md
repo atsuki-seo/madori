@@ -7,11 +7,7 @@ never runs Python. This file describes their format, the entries of `conformance
 
 ## Regenerating
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r conformance/requirements.txt
-.venv/bin/python3 conformance/export.py
-```
+`README.md`, "Regenerate the fixtures", gives the commands.
 
 `export.py` copies `spec/` to a temporary directory and runs everything there, so `spec/` is never
 written. It deletes `conformance/fixtures/` and writes it again. Running it twice gives identical files

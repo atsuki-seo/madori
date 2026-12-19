@@ -5,7 +5,7 @@ import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { expressionsIn } from "./expressions.ts";
+import { expressionsIn, KEY_TEMPLATE_FIELDS } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
@@ -24,7 +24,6 @@ const BODY_FIELDS = new Set(["params", "nodes", "include", ...PLANE_LISTS]);
 // with several errors reports the same first one (S91).
 const WALK_ORDER = ["nodes", ...PLANE_LISTS] as const;
 const REFS = new Set(model.REF_FIELDS);
-const MAP_KEY_FIELDS = new Set(["nodes", "heights"]);
 const ROTATIONS = new Set([0n, 90n, 180n, 270n]);
 
 export function buildComponentTable(components: Source | undefined, libraries: readonly Library[]): ComponentTable {
@@ -170,7 +169,7 @@ export function renameFragment(fragment: DataMap, prefix: string): DataMap {
     if (isDataMap(d)) {
       const out: MutableDataMap = {};
       for (const [k, v] of Object.entries(d)) {
-        const nk = key !== undefined && MAP_KEY_FIELDS.has(key) && local.has(k) ? prefix + k : k;
+        const nk = key !== undefined && KEY_TEMPLATE_FIELDS.has(key) && local.has(k) ? prefix + k : k;
         const ownId = (k === "id" || k === "group") && typeof v === "string" && local.has(v);
         put(out, nk, ownId ? prefix + v : fix(v, k));
       }

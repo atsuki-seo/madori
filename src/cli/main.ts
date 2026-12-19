@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { isDataMap } from "../core/evaluate/data.ts";
 import { parseSource, readSource, sourceToData } from "../core/evaluate/load.ts";
 import { BEYOND_SPEC } from "../core/expr/limits.ts";
@@ -24,14 +24,88 @@ const USAGE = `usage:
 
 class UsageError extends Error {}
 
-const readFile: ReadFile = (path) => {
-  try {
-    return readFileSync(path);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw err;
+type Invocation =
+  | { readonly command: "help" }
+  | { readonly command: "evaluate"; readonly src: string; readonly out: string | undefined; readonly params: ReadonlyMap<string, string> }
+  | { readonly command: "changes"; readonly src: string; readonly out: string | undefined }
+  | { readonly command: "validate"; readonly paths: readonly string[] }
+  | { readonly command: "build"; readonly src: string; readonly out: string | undefined };
+
+// The whole command line is read before anything runs, so a usage error writes nothing. After the command,
+// every argument that starts with "-" is an option, and a path that starts with "-" is written ./-name.
+function parseArgs(argv: readonly string[]): Invocation {
+  if (argv.includes("--help") || argv.includes("-h")) return { command: "help" };
+  const [command, ...args] = argv;
+  switch (command) {
+    case "evaluate": {
+      if (args[0] === "--changes") {
+        const [src, out, ...extra] = positionals(args.slice(1), "evaluate --changes");
+        if (src === undefined || extra.length > 0) throw new UsageError("evaluate --changes takes <changes> [out]");
+        return { command: "changes", src, out };
+      }
+      // A Map, so that names such as __proto__ reach the evaluator like any other.
+      const params = new Map<string, string>();
+      const rest: string[] = [];
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] !== "--param") {
+          rest.push(args[i]!);
+          continue;
+        }
+        const pair = args[++i];
+        const eq = pair?.indexOf("=") ?? -1;
+        if (pair === undefined || eq < 1) throw new UsageError("--param needs name=value");
+        const name = pair.slice(0, eq);
+        if (params.has(name)) throw new UsageError(`--param ${name} is given more than once`);
+        params.set(name, pair.slice(eq + 1));
+      }
+      const [src, out, ...extra] = positionals(rest, "evaluate");
+      if (src === undefined || extra.length > 0) throw new UsageError("evaluate takes <src> [out]");
+      return { command: "evaluate", src, out, params };
+    }
+    case "validate": {
+      const paths = positionals(args, "validate");
+      if (paths.length === 0) throw new UsageError("validate takes <doc> [<doc> ...]");
+      return { command: "validate", paths };
+    }
+    case "build": {
+      const [src, out, ...extra] = positionals(args, "build");
+      if (src === undefined || extra.length > 0) throw new UsageError("build takes <doc> [out]");
+      return { command: "build", src, out };
+    }
+    default:
+      throw new UsageError(command === undefined ? "no command given" : `unknown command ${command}`);
   }
-};
+}
+
+// `args` with no option left in it, or a usage error naming the first one.
+function positionals(args: readonly string[], command: string): readonly string[] {
+  for (const a of args) {
+    if (a === "--param") throw new UsageError(`--param does not apply to ${command}`);
+    if (a === "--changes") throw new UsageError("--changes comes right after evaluate");
+    if (a.startsWith("-")) throw new UsageError(`unknown option ${a} (a path that starts with - is written ./${a})`);
+  }
+  return args;
+}
+
+interface Reader {
+  readonly readFile: ReadFile;
+  // Every path the command read, so that its output never replaces one of them.
+  readonly paths: readonly string[];
+}
+
+function reader(): Reader {
+  const paths: string[] = [];
+  const readFile: ReadFile = (path) => {
+    paths.push(path);
+    try {
+      return readFileSync(path);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw err;
+    }
+  };
+  return { readFile, paths };
+}
 
 // `<dir>/<name>.<ext>` -> `<name>` without `strip`, as Python's `Path.stem.replace(strip, "")`.
 function stem(path: string, strip: string): string {
@@ -39,7 +113,7 @@ function stem(path: string, strip: string): string {
   return name.slice(0, name.length - extname(name).length).replaceAll(strip, "");
 }
 
-function writeYaml(path: string, header: string, data: unknown, flow: Flow): void {
+function writeYaml(path: string, header: string, data: unknown, flow: Flow, inputs: Reader): void {
   let text: string;
   try {
     text = `# ${header} Do not edit by hand.\n${dumpYaml(data, flow)}`;
@@ -52,12 +126,40 @@ function writeYaml(path: string, header: string, data: unknown, flow: Flow): voi
     }
     throw err;
   }
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text);
+  writeOutput(path, text, inputs.paths);
   console.log(`-> ${path}`);
 }
 
-function readDocument(path: string): DataMap {
+function realpath(path: string): string | undefined {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+}
+
+// Creates the missing directories above `path` and writes it. On failure it removes the directories it
+// created, so a failed command leaves the file system as it was.
+function writeOutput(path: string, text: string, inputs: readonly string[]): void {
+  const target = realpath(path);
+  const input = target === undefined ? undefined : inputs.find((p) => realpath(p) === target);
+  if (input !== undefined) throw new Error(`cannot write ${path}: it is the input ${input}`);
+  const created: string[] = [];
+  try {
+    const missing: string[] = [];
+    for (let d = resolve(dirname(path)); !existsSync(d); d = dirname(d)) missing.unshift(d);
+    for (const d of missing) {
+      mkdirSync(d);
+      created.push(d);
+    }
+    writeFileSync(path, text);
+  } catch (err) {
+    for (const d of created.reverse()) rmdirSync(d);
+    throw new Error(`cannot write ${path}: ${describe(err)}`);
+  }
+}
+
+function readDocument(path: string, { readFile }: Reader): DataMap {
   const doc = sourceToData(parseSource(readSource(readFile, path, "EVL-09", [], "the document"), []), []);
   if (!isDataMap(doc)) throw new EvalError("SCH-01", [], `${path} is not a YAML mapping`);
   return doc;
@@ -68,49 +170,32 @@ function reportEvalError(r: EvalResult & { ok: false }): number {
   return 1;
 }
 
-function evaluateCommand(args: string[]): number {
-  const params: Record<string, string> = {};
-  const rest: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] !== "--param") {
-      rest.push(args[i]!);
-      continue;
-    }
-    const pair = args[++i];
-    const eq = pair?.indexOf("=") ?? -1;
-    if (pair === undefined || eq < 1) throw new UsageError("--param needs name=value");
-    params[pair.slice(0, eq)] = pair.slice(eq + 1);
-  }
-
-  if (rest[0] === "--changes") {
-    const [, src, out, ...extra] = rest;
-    if (src === undefined || extra.length > 0) throw new UsageError("evaluate --changes takes <changes> [out]");
-    if (Object.keys(params).length > 0) throw new UsageError("--param does not apply to --changes");
-    const r = applyChanges(src, { readFile });
-    if (!r.ok) return reportEvalError(r);
-    const dst = out ?? join(dirname(src), "build", `${stem(src, ".changes")}.resolved.yaml`);
-    writeYaml(dst, `Resolved document from applying ${basename(src)}, written by the evaluator.`, r.doc, "numbers-up-to-4");
-    return 0;
-  }
-
-  const [src, out, ...extra] = rest;
-  if (src === undefined || extra.length > 0) throw new UsageError("evaluate takes <src> [out]");
-  const r = evaluate(src, { readFile, params });
+function evaluateCommand(src: string, out: string | undefined, params: ReadonlyMap<string, string>): number {
+  const inputs = reader();
+  const r = evaluate(src, { readFile: inputs.readFile, params: Object.fromEntries(params) });
   if (!r.ok) return reportEvalError(r);
   const dst = out ?? join(dirname(src), "build", `${stem(src, ".src")}.resolved.yaml`);
-  writeYaml(dst, `Resolved document of ${basename(src)}, written by the evaluator.`, r.doc, "numbers-up-to-4");
+  writeYaml(dst, `Resolved document of ${basename(src)}, written by the evaluator.`, r.doc, "numbers-up-to-4", inputs);
+  return 0;
+}
+
+function changesCommand(src: string, out: string | undefined): number {
+  const inputs = reader();
+  const r = applyChanges(src, { readFile: inputs.readFile });
+  if (!r.ok) return reportEvalError(r);
+  const dst = out ?? join(dirname(src), "build", `${stem(src, ".changes")}.resolved.yaml`);
+  writeYaml(dst, `Resolved document from applying ${basename(src)}, written by the evaluator.`, r.doc, "numbers-up-to-4", inputs);
   return 0;
 }
 
 const count = (items: Issue[], severity: Issue["severity"]) => items.filter((i) => i.severity === severity).length;
 
-function validateCommand(paths: string[]): number {
-  if (paths.length === 0) throw new UsageError("validate takes <doc> [<doc> ...]");
+function validateCommand(paths: readonly string[]): number {
   let failed = 0;
   for (const path of paths) {
     let items: Issue[];
     try {
-      items = validate(readDocument(path)).items;
+      items = validate(readDocument(path, reader())).items;
     } catch (err) {
       console.log(`${path}: ${describe(err)}`);
       failed++;
@@ -124,10 +209,9 @@ function validateCommand(paths: string[]): number {
   return failed > 0 ? 1 : 0;
 }
 
-function buildCommand(args: string[]): number {
-  const [src, out, ...extra] = args;
-  if (src === undefined || extra.length > 0) throw new UsageError("build takes <doc> [out]");
-  const r = build(readDocument(src), { source: basename(src) });
+function buildCommand(src: string, out: string | undefined): number {
+  const inputs = reader();
+  const r = build(readDocument(src, inputs), { source: basename(src) });
   if (!r.ok) {
     console.error(`${src}: cannot build a document with validation errors (see madori validate)`);
     for (const i of r.items) console.error(`  ${i.severity} ${i.code} ${i.message}`);
@@ -135,7 +219,7 @@ function buildCommand(args: string[]): number {
   }
   const dir = basename(dirname(src)) === "build" ? dirname(src) : join(dirname(src), "build");
   const dst = out ?? join(dir, `${stem(src, ".resolved")}.build.yaml`);
-  writeYaml(dst, `Build output of ${basename(src)}, written by the builder.`, r.result, "scalars-up-to-12");
+  writeYaml(dst, `Build output of ${basename(src)}, written by the builder.`, r.result, "scalars-up-to-12", inputs);
   return 0;
 }
 
@@ -145,21 +229,20 @@ function describe(err: unknown): string {
 }
 
 export function main(argv: readonly string[]): number {
-  const [command, ...args] = argv;
   try {
-    switch (command) {
-      case "evaluate":
-        return evaluateCommand(args);
-      case "validate":
-        return validateCommand(args);
-      case "build":
-        return buildCommand(args);
-      case "--help":
-      case "-h":
+    const run = parseArgs(argv);
+    switch (run.command) {
+      case "help":
         console.log(USAGE);
         return 0;
-      default:
-        throw new UsageError(command === undefined ? "no command given" : `unknown command ${command}`);
+      case "evaluate":
+        return evaluateCommand(run.src, run.out, run.params);
+      case "changes":
+        return changesCommand(run.src, run.out);
+      case "validate":
+        return validateCommand(run.paths);
+      case "build":
+        return buildCommand(run.src, run.out);
     }
   } catch (err) {
     console.error(err instanceof UsageError ? `${err.message}\n${USAGE}` : `error: ${describe(err)}`);

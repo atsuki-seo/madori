@@ -21,7 +21,7 @@
 - One owner per description (D4); the other places point to it in one sentence
 - README states no count of fixtures, tests, or divergences in prose; a count it does state (the 98 rule codes, the limits table) is compared with the repository by `test/readme.test.ts`
 - `plans/ts-conformant-impl.md` gets one line at the top that the plan is complete and README describes the current layout (D3)
-- No code change except the one the coverage audit found (a divergence whose case names no kind was not counted stale, S9), no version change
+- No code change except two in the conformance runner that the coverage audit found (a divergence whose case names no kind was not counted stale, S9; a missing `--divergences` file read as no entries and now exits 2), no version change
 
 ### Out of scope (with reasons)
 
@@ -100,7 +100,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `0653813`.
 | `G-DA-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
 | `G-DA-PR` | the pull request's run | both jobs succeed |
 | `G-DA-MAIN` | the push run of `main` after the merge | one run, success |
-| `G-DA-ONE` | `grep -nE '^#\s+(case|type|spec|reference|ts|test):' conformance/divergences.yaml`; ``git grep -nE '^\| `(case|type|spec|reference|ts|test)` \|' -- README.md``; `git grep -nE 'pip install|-m venv|python3 conformance/export' -- '*.md' ':!README.md' ':!plans' ':!spec'`; `git grep -niE '(pyyaml|shapely|mpmath|jsonschema|numpy|referencing|attrs|rpds-py)[=<>~]=' -- ':!conformance/requirements.txt' ':!plans' ':!spec'`; `git grep -niE 'only (description|place)|sole (description|place)' -- conformance`; `git grep -nE '\{ ?"?ok"?:|kind: ?"?(eval|rejected)|default-exports?' -- scripts/adapters/README.md` and the same grep on `sed -n '1,/^$/p' scripts/lib/fixtures.ts` | every output empty; both adapter files name `FORMAT.md`'s Adapters |
+| `G-DA-ONE` | `grep -nE '^#\s+(case|type|spec|reference|ts|test):' conformance/divergences.yaml`; ``git grep -nE '^\| `(case|type|spec|reference|ts|test)` \|' -- README.md``; `git grep -nE 'pip install|-m venv|python3 conformance/export' -- '*.md' ':!README.md' ':!plans' ':!spec'`; `git grep -niE '(pyyaml|shapely|mpmath|jsonschema|numpy|referencing|attrs|rpds-py)[=<>~]=' -- ':!conformance/requirements.txt' ':!plans' ':!spec'`; `git grep -niE 'only (description|place)|sole (description|place)' -- conformance`; `git grep -nE '\{ ?"?ok"?:|kind: ?"?(eval|rejected)|default-exports?' -- scripts/adapters/README.md` and the same grep on `sed -n '1,/^$/p' scripts/lib/fixtures.ts` | every output empty; both adapter files name `FORMAT.md`'s Adapters (since P1-3 `test/readme.test.ts` runs these checks on every tracked and untracked file, so they hold after this plan) |
 | `G-DA-CODE` | `git diff --name-only 0653813 -- . ':!plans/docs-agree.md'`; `diff <(git show 0653813:conformance/divergences.yaml | grep -vE '^(#|$)') <(grep -vE '^(#|$)' conformance/divergences.yaml)`; `diff <(git show 0653813:scripts/lib/fixtures.ts | sed '1,/^$/d') <(sed '1,/^$/d' scripts/lib/fixtures.ts)` | only documents, comments, and tests changed; both diffs empty |
 | `G-DA-PLAN` | `git diff --numstat 0653813 -- plans/ts-conformant-impl.md | cut -f1,2`; `sed -n 2,3p plans/ts-conformant-impl.md` | `1<TAB>0`; the line says complete and names README |
 
@@ -151,7 +151,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-3 | The coverage audit's fixes (S9–S11, the permanent greps) | `G-DA-ALL`; the §5.3 breakages of S9–S11 fail |
 | P1-G | Pull request | `G-DA-PR` |
-| P1-3 | Merge into `main`, push | `G-DA-MAIN` |
+| P1-4 | Merge into `main`, push | `G-DA-MAIN` |
 
 ---
 
@@ -161,8 +161,9 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | the files of §4.1 |
 | P1-2 | P1-1 | `plans/docs-agree.md` |
-| P1-G | P1-2 | — |
-| P1-3 | P1-G | — |
+| P1-G | P1-3 | — |
+| P1-3 | P1-2 | `scripts/conformance.ts`, `scripts/test-conformance-runner.sh`, `test/fixtures-lib.test.ts`, `test/readme.test.ts`, `README.md`, `conformance/FORMAT.md` |
+| P1-4 | P1-G | — |
 
 ---
 
@@ -177,7 +178,8 @@ None. Every claim is decided by a command.
 - Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures; `test/readme.test.ts` 25 tests
 - Phase gates:
   - P1-G — pull request #13, run `50470403075` on `bb082c9` (success, both jobs)
-- Changed outputs: none (documents, comments, and tests only). `FORMAT.md` gained `## Divergences` and `## Report`, written from the code, and names `plans/ts-conformant-impl.md` once for its decision IDs. README's prose counts that stay are compared with their sources (the rule codes, the CLI usages, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m); 100,000, 1,000, 1 mm², and the export count went. Kept without a comparison: Python's 4,300 digits (the tests do not run Python) and the exit codes (the CLI tests check them). The yaml header's pointer is checked only when the header exists, because `scripts/test-gates.sh` runs the readme test on a bare `[]`. `test/readme.test.ts` has 31 tests
+- Changed outputs: none (documents, comments, and tests only). `FORMAT.md` gained `## Divergences` and `## Report`, written from the code, and names `plans/ts-conformant-impl.md` once for its decision IDs. README's prose counts that stay are compared with their sources (the rule codes, the CLI usages, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m); 100,000, 1,000, 1 mm², and the export count went. Kept without a comparison: Python's 4,300 digits (the readme test does not run Python) and the exit codes (the CLI tests check them). The yaml header's pointer is checked only when the header exists, because `scripts/test-gates.sh` runs the readme test on a bare `[]`. `test/readme.test.ts` has 31 tests
+- P1-3: the runner counts a case without a kind directory as stale and exits 2 on a missing `--divergences` file; `scripts/test-conformance-runner.sh` gained cases for both, for repeated and incomplete entries, a case whose adapter threw or is missing, and a malformed result; `test/fixtures-lib.test.ts` tests each rule of `parseDivergences`; `FORMAT.md`'s Report lists every exit-2 case. The readme test's file scan reads only files (the gate self-test's checkout links `.venv`)
 
 ---
 

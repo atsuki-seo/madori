@@ -265,6 +265,10 @@ describe("README contents", () => {
     expect(format.slice(format.indexOf("## Adapters"))).toContain('`{"error": {"kind": "rejected"}}`');
   });
 
+  it("does not have FORMAT.md call itself the only description (docs-agree S4)", () => {
+    expect(readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8")).not.toMatch(/\bonly description\b/);
+  });
+
   it("documents that CI runs on main and pull requests in two jobs", () => {
     expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
     expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");

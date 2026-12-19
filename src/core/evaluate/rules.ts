@@ -1,12 +1,14 @@
 import { buildDocument } from "../build/index.ts";
 import type { UnitOutput } from "../build/unit.ts";
 import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { ID } from "../data/lists.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import { expressionsIn } from "./expressions.ts";
 import type { Source, SourceMap } from "./load.ts";
+import { RESERVED_NAMES } from "./params.ts";
 import type { Expansion } from "./seam.ts";
 
 // SPEC 5.11: each fact a condition may read, and the kinds of elements its computation uses.
@@ -23,10 +25,8 @@ const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
   ["building.floors_above", []],
   ["building.kind", []],
 ]);
-const FACT_SCOPES = new Set(["unit", "building"]);
 const RULE_WRITES = ["openings", "fixtures", "equipment"] as const;
 const RULE_KEYS = new Set(["id", "when", "add"]);
-const ID = /^[a-z][a-z0-9_]*$/;
 const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 
 interface Rule {
@@ -128,7 +128,7 @@ function parseRules(source: Source): Rule[] {
     const reads = new Set<string>();
     for (const n of used) {
       const deps = FACT_DEPS.get(n);
-      if (deps === undefined && FACT_SCOPES.has(n.split(".")[0]!)) {
+      if (deps === undefined && RESERVED_NAMES.has(n.split(".")[0]!)) {
         throw new EvalError("EVL-02", [...at, "when"], `"${n}" is not a fact a rule condition can read`);
       }
       for (const d of deps ?? []) reads.add(d);
@@ -152,14 +152,14 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
       `the rule adds ${clash.join(", ")}, which the facts its condition reads (${[...used].join(", ")}) are computed from`,
     );
   }
-  for (const src of expressionsIn(a, undefined)) {
+  for (const { source } of expressionsIn(a, undefined)) {
     let ast: Ast;
     try {
-      ast = parseExpr(src, at);
+      ast = parseExpr(source, at);
     } catch {
       continue;
     }
-    if ([...namesIn(ast, new Set())].some((n) => FACT_SCOPES.has(n.split(".")[0]!))) {
+    if ([...namesIn(ast, new Set())].some((n) => RESERVED_NAMES.has(n.split(".")[0]!))) {
       throw new EvalError("EVL-13", at, "content a rule adds can read parameters only, not unit or building");
     }
   }

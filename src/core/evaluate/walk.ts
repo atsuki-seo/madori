@@ -1,18 +1,18 @@
 import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { PLANE_LISTS } from "../data/lists.ts";
 import { ev, evalExpr, toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import { type ComponentTable, expandInclude } from "./components.ts";
-import { KEY_TEMPLATE_FIELDS, RANGE, TEXT_FIELDS } from "./expressions.ts";
+import { classify, rangeEnds, readTable, type TableReading } from "./expressions.ts";
 import { type Source, type SourceMap, sourceNumber, sourceToData } from "./load.ts";
 import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
-const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
-const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
+export const TOP_LEVEL_ONLY: ReadonlySet<string> = new Set(["params", "components", "imports", "rules"]);
 
 interface RepeatVar {
   readonly name: string;
@@ -31,19 +31,22 @@ export class Expander implements Expansion {
   ) {}
 
   walk(node: Source, env: Env, path: Path, key: string | undefined): Data {
-    if (node instanceof Map) return this.walkMap(node, env, path, key, false);
-    if (Array.isArray(node)) {
-      const out: Data[] = [];
-      for (const [x, e, p] of this.items(node, env, path)) out.push(this.walk(x, e, p, key));
-      return out;
+    const r = classify(node, key);
+    switch (r.kind) {
+      case "table":
+        return this.walkMap(r, env, path, key, false);
+      case "list": {
+        const out: Data[] = [];
+        for (const [x, e, p] of this.items(r.list, env, path)) out.push(this.walk(x, e, p, key));
+        return out;
+      }
+      case "expression":
+        return toJson(evalExpr(r.source, env, path), path);
+      case "template":
+        return render(r.template, env, path);
+      case "scalar":
+        return typeof r.value === "bigint" || typeof r.value === "number" ? sourceNumber(r.value, path) : r.value;
     }
-    if (typeof node === "string") {
-      if (key !== undefined && TEXT_FIELDS.has(key)) return render(node, env, path);
-      if (node.startsWith("=")) return toJson(evalExpr(node.slice(1), env, path), path);
-      return render(node, env, path);
-    }
-    if (typeof node === "bigint" || typeof node === "number") return sourceNumber(node, path);
-    return node;
   }
 
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap {
@@ -57,7 +60,7 @@ export class Expander implements Expansion {
       this.markIncluded(plane.get("include"));
       for (const k of ["nodes", ...PLANE_LISTS]) this.markIncluded(body.get(k));
     }
-    const walked = this.walkMap(body, env, at, undefined, true);
+    const walked = this.walkMap(readTable(body, undefined), env, at, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
     const out = walked as MutableDataMap;
     if (Array.isArray(out.nodes)) put(out, "nodes", nodesFromList(out.nodes, [...at, "nodes"]));
@@ -94,7 +97,8 @@ export class Expander implements Expansion {
     }
   }
 
-  private walkMap(node: SourceMap, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
+  private walkMap(t: TableReading, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
+    const node = t.table;
     if (node.has("cases")) {
       const [branch, at] = this.resolve(node, env, path);
       return this.walk(branch, env, at, key);
@@ -111,21 +115,17 @@ export class Expander implements Expansion {
         throw new EvalError("EVL-12", [...path, k], `${k} is allowed only at the top of the document`);
       }
     }
-    // The keys of node and height tables are node ids, not fields (SPEC 3.5), so their values are walked
-    // under no field, a node named ext is not the ext field (5.1), and a template can make two node ids
-    // equal (EVL-17).
-    const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
       if (typeof k !== "string") throw new EvalError("EVL-12", path, `key ${String(k)} is not a string`);
-      if (k === "ext" && !idTable) {
+      if (k === "ext" && t.skipsExt) {
         put(out, k, sourceToData(v, [...path, k]));
         continue;
       }
-      if (idTable) {
+      if (t.keysAreTemplates) {
         const id = render(k, env, [...path, k]);
         if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${key}`);
-        put(out, id, this.walk(v, env, [...path, k], undefined));
+        put(out, id, this.walk(v, env, [...path, k], t.childKey(k)));
         continue;
       }
       if (k === "levels" || k === "floors") {
@@ -141,7 +141,7 @@ export class Expander implements Expansion {
         put(out, k, planes);
         continue;
       }
-      put(out, k, this.walk(v, env, [...path, k], k));
+      put(out, k, this.walk(v, env, [...path, k], t.childKey(k)));
     }
     return out;
   }
@@ -250,9 +250,9 @@ export class Expander implements Expansion {
     }
     // SPEC 5.6: a range whose form is wrong, ends that do not parse included, is EVL-06. Both ends are
     // parsed before either is evaluated.
-    const m = typeof range === "string" ? RANGE.exec(range) : null;
-    const start = m === null ? undefined : rangeEnd(m[1]!, path);
-    const end = m === null ? undefined : rangeEnd(m[2]!, path);
+    const ends = rangeEnds(range);
+    const start = ends === undefined ? undefined : rangeEnd(ends[0], path);
+    const end = ends === undefined ? undefined : rangeEnd(ends[1], path);
     if (start === undefined || end === undefined) {
       throw new EvalError("EVL-06", path, `range ${String(range)} is written "start..end" or as a list of values`);
     }

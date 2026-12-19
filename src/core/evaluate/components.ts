@@ -1,11 +1,12 @@
 import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { ID, NODE_ID_TABLES, PLANE_LISTS } from "../data/lists.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { expressionsIn } from "./expressions.ts";
+import { expressionsIn, readTable } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
@@ -17,14 +18,11 @@ interface Component {
 }
 export type ComponentTable = ReadonlyMap<string, Component>;
 
-const ID = /^[a-z][a-z0-9_]*$/;
-const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
 const BODY_FIELDS = new Set(["params", "nodes", "include", ...PLANE_LISTS]);
 // The body is walked in this order whatever order it is written in, as the reference does, so a body
 // with several errors reports the same first one (S91).
-const WALK_ORDER = ["nodes", ...PLANE_LISTS] as const;
+const WALK_ORDER = ["nodes", ...PLANE_LISTS];
 const REFS = new Set(model.REF_FIELDS);
-const MAP_KEY_FIELDS = new Set(["nodes", "heights"]);
 const ROTATIONS = new Set([0n, 90n, 180n, 270n]);
 
 export function buildComponentTable(components: Source | undefined, libraries: readonly Library[]): ComponentTable {
@@ -129,22 +127,22 @@ function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: 
   for (const k of decls.keys()) {
     const names = new Set<string>();
     const d = defaultOf(k);
-    for (const src of d === undefined ? [] : expressionsIn(d, undefined)) {
+    for (const { source } of d === undefined ? [] : expressionsIn(d, undefined)) {
       try {
-        namesIn(parseExpr(src, []), names);
+        namesIn(parseExpr(source, []), names);
       } catch {
         continue;
       }
     }
     deps.set(k, [...names].filter((n) => decls.has(n)).sort());
   }
+  const args = readTable(given, "params");
   const cenv: { [key: string]: Value } = seesDocument ? { ...x.params } : {};
   inDependencyOrder([...decls.keys()], deps, ["components", name, "params"], (k) => {
     let value: Data;
     const d = defaultOf(k);
-    // A parameter is not a field (SPEC 3.5), so its value is walked under none, whatever its name.
-    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], undefined);
-    else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], undefined);
+    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], args.childKey(k));
+    else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], args.childKey(k));
     else throw new EvalError("EVL-08", givenAt, `component "${name}" needs parameter "${k}"`);
     put(cenv, k, dataToValue(value));
   });
@@ -170,7 +168,7 @@ export function renameFragment(fragment: DataMap, prefix: string): DataMap {
     if (isDataMap(d)) {
       const out: MutableDataMap = {};
       for (const [k, v] of Object.entries(d)) {
-        const nk = key !== undefined && MAP_KEY_FIELDS.has(key) && local.has(k) ? prefix + k : k;
+        const nk = key !== undefined && NODE_ID_TABLES.has(key) && local.has(k) ? prefix + k : k;
         const ownId = (k === "id" || k === "group") && typeof v === "string" && local.has(v);
         put(out, nk, ownId ? prefix + v : fix(v, k));
       }

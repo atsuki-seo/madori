@@ -150,6 +150,12 @@ describe("the YAML reader reads numbers from their text (exact-literals S1-S4, S
     },
   );
 
+  it("rejects a huge exponent before computing the power: 1e100000000 within 200 ms (S4)", () => {
+    const start = performance.now();
+    expect(rejection("site: {v: 1e100000000}\n").code).toBe("EVL-12");
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   it("rejects !!float 1e100000000 for its tag (S4)", () => {
     expect(rejection("v: !!float 1e100000000\n")).toEqual({
       code: "EVL-12",

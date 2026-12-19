@@ -50,7 +50,7 @@
 
 ### D5. Exponent bound [Decided]
 
-- **Decision:** a decimal literal whose written exponent exceeds 4,000 in absolute value is rejected with EVL-12 as a limit of this implementation (`BEYOND_SPEC`), like the reader's other limits; in a change document it becomes CHG-01 and in its base CHG-04, as the reader's errors do there. The bound is checked before the power is computed. README's limit table lists it. (2026-12-19, decided on the recommendation, revised after the plan audit: 10^4000 has 4,001 digits, under Python's 4,300-digit limit for reading an integer, so the reference can still read every output; the first draft's 10,000 let a short literal make an output PyYAML refuses.)
+- **Decision:** a decimal literal whose written exponent exceeds 4,000 in absolute value is rejected with EVL-12 as a limit of this implementation (`BEYOND_SPEC`), like the reader's other limits; in a change document it becomes CHG-01 and in its base CHG-04, as the reader's errors do there. The bound is checked before the power is computed. README's limit table lists it. (2026-12-19, decided on the recommendation, revised after the plan audit: 10^4000 has 4,001 digits, under Python's 4,300-digit limit for reading an integer, so a bare power of ten stays readable by the reference; the first draft's 10,000 let a 6-character literal make an output PyYAML refuses. The bound counts the written exponent, so many digits before `e4000` can still pass 4,300 digits, as a long integer literal always could.)
 - A long fraction without an exponent is not bounded by the reader; its denominator meets the 65,536-bit limit at the first arithmetic.
 
 ---
@@ -75,6 +75,7 @@
 - **S11** A YAML number equals an expression's number with the same text: with `p: 0.30000000000000001`, `=p == 0.30000000000000001` is true and `=p == 0.3` false, through `--param` too.
 - **S12** Values that a double would have made equal no longer are: `--param p=0.10000000000000001` against `choices: [0.1, 0.2]` is EVL-14; `offset_mm: 400.0000000000000001` is SCH-01 in validation; an include's `at: [100.00000000000000001, 0]` is EVL-03.
 - **S13** Numbers outside the double range read exactly: `1e400` is 10^400 (SCH-01 in validation outside `ext`, 401 digits inside it), `1e-400` is 1/10^400, `2.5e-324` keeps its value; `.inf` and `.nan` stay EVL-12.
+- **S15** A read rational whose numerator and denominator both exceed 2^1024 (`north_deg: 0.333…` with 320 digits) still builds: `build`'s conversions to doubles round exactly (`nearestDouble`), giving the same output as the nearest double, never NaN.
 - **S5** The same reading applies to every YAML the core reads and to every conversion of a read value: a document's body, its parameters and their `choices`, `ext`, a library, a change document, its base, a `--param` value, and the CLI's `validate` and `build` input.
 
 ### 4.2 Round trip and output
@@ -139,9 +140,10 @@ Expected rationals are written by hand from the decimal text.
 | S8 | effects not wanted | `evaluate.test.ts` `12.0` and `1e3` are `bigint`; validation passes the integer fields | keep integer-valued decimals as rationals | P1-1 |
 | S9 | data | `test/divergences.test.ts`, `G-MD-CONFORMANCE` | drop an entry | P1-1 |
 | S11 | normal | `evaluate.test.ts` the comparison, also through `--param` | fix only the YAML side or only the expression side | P1-1 |
-| S12 | real path | `evaluate.test.ts`, `api.test.ts` choices, `offset_mm`, `at` | convert through `Number` | P1-1 |
+| S12 | real path | `evaluate.test.ts` choices, `offset_mm`, `at` | convert through `Number` | P1-1 |
 | S13 | boundary | `num.test.ts`, `evaluate.test.ts` `1e400`, `1e-400`, `2.5e-324`, `.inf` | check finiteness of the text's value | P1-1 |
 | S14 | boundary | `num.test.ts` each form | read with `decimal.ts`'s pattern | P1-1 |
+| S15 | real path | `test/build.test.ts` the long `north_deg` against its nearest double | divide the doubles of numerator and denominator | P1-4 |
 | S10 | document | `test/readme.test.ts`, `G-EL-VERSION` | bump only `package.json`; drop the limit row | P1-1 |
 
 Coverage check (empty output and 0):
@@ -151,6 +153,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/exact-literals.md | grep -oE '\*\*S[0
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/exact-literals.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/exact-literals.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (11): a long `north_deg` made `build` return NaN (S15, fixed here, since this plan let a literal reach it; candidate C14 still merges the conversions), two divergence entries named tests that did not exist and passed only because `%s` matched across ` > ` (the match now stays inside one name part, which caught a third wrong name), and S4's order of checking had no timing test (now within 200 ms); the table's S12 row named the wrong file. Not taken: removing the explicit `Rational` cases in `sourceToData` and `sourceToValue` (`load.ts:158,172`), which say what passes through; numeric keys nested inside a key show the rational (`3/2`), and the package compares numeric keys as doubles, both still EVL-12; a message that quotes a very long literal in full.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): the core float forms (S14), equality with expression numbers (S11), choices and validation outcomes that change (S12), numbers outside the double range (S13), the exponent bound's value, code, and order of checking (D5, S4), the integer type of integer-valued decimals (S8), all the read paths (S5), that no fixture changes (S9), string forms and numeric keys (S3), and the embedded round-trip document (S6) were taken. Not taken: `G-MD-EXAMPLES` and `G-MD-PYYAML` compare through doubles (S7 says so; making them exact is beyond this candidate); `build`'s ruleset option converts numbers through doubles, but it is a JavaScript object, not YAML.
 
@@ -163,6 +167,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-1 | Settle D1–D5 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/exact-literals.md` is 5 |
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main exact-literals` |
 | P1-1 | §4 | the tests pass with 0 skipped; `G-EL-ALL`; `G-EL-FIXTURES`; `G-EL-VERSION`; the §5.3 breakages fail the tests (noted in the commit message) |
+| P1-4 | The coverage audit's findings: S15 (`build/issues.ts` and `build/ruleset.ts` use `nearestDouble`), two divergence entries that named missing tests and the template match that let them pass, and a timing test for S4 | the tests pass; `G-EL-ALL` |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-G | Pull request | `G-EL-PR` |
 | P1-3 | Merge into `main`, push | `G-EL-MAIN` |

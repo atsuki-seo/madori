@@ -51,7 +51,7 @@ describe("divergences.yaml", () => {
         `^${listed
           .replaceAll('\\"', '"')
           .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-          .replace(/%[sdifjo#]/g, ".+")}$`,
+          .replace(/%[sdifjo#]/g, "(?:(?! > ).)+")}$`,
       );
     const exists = (name: string) => {
       const file = name.split(" > ")[0]!;

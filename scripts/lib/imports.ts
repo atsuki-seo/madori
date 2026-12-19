@@ -167,7 +167,8 @@ export function* forms(text: string, code: string, allowDefault: boolean): Gener
       if (m[4] !== undefined && raw(m, 6).startsWith(".")) throw new Unsupported(`import * as ${m[4]}`);
       const names = m[3] === undefined ? [] : braceItems(m[3]).map(([name]) => name);
       readTo = at + m[0].length;
-      yield { kind: "import", spec: raw(m, 6), names: m[2] === undefined ? names : ["default", ...names], typeOnly: m[1] !== undefined };
+      const all = m[2] === undefined ? names : ["default", ...names];
+      yield { kind: "import", spec: raw(m, 6), names: all, typeOnly: m[1] !== undefined };
     } else if ((m = matchAt(EXPORT_LIST, code, at)) !== null) {
       readTo = at + m[0].length;
       if (m[4] === undefined) throw new Unsupported(`export {…} without from: ${text.slice(at, readTo)}`);

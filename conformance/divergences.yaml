@@ -313,3 +313,99 @@
   reference: "evaluates defaults in the order declared, so the condition of a's cases reads b before b has a value: EVL-02 at its when"
   ts: "defaults are evaluated in the order their references set (5.5), the conditions of cases included: a is 1, c_p at [1, 0]"
   test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads b, declared later, in a template default and a cases default, where the reference reports EVL-02"
+- case: changes/case-changes-remove_target_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "finds the table {id: ghost} in the building's ext as the target, then removes nothing (it deletes only from arrays) and applies the document"
+  ts: "the contents of ext are outside the spec's computations (11), so ghost does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects remove, replace, and set of an id that exists only inside ext, and changes nothing (S1)"
+- case: changes/case-changes-replace_target_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "finds the table {id: ghost} in the building's ext as the target and replaces it there with {id: ghost, note: y}"
+  ts: "the contents of ext are outside the spec's computations (11), so ghost does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects remove, replace, and set of an id that exists only inside ext, and changes nothing (S1)"
+- case: changes/case-changes-set_target_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "finds the table {id: ghost} in the building's ext as the target and sets its note to y"
+  ts: "the contents of ext are outside the spec's computations (11), so ghost does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects remove, replace, and set of an id that exists only inside ext, and changes nothing (S1)"
+- case: changes/case-changes-add_parent_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "finds the table {id: ghost} in the building's ext as the parent and appends {id: z} to a new items array inside ext"
+  ts: "the contents of ext are outside the spec's computations (11), so the parent ghost does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects an add whose parent exists only inside ext (S3)"
+- case: changes/case-changes-remove_scoped_target_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "finds the table {id: ghost_s} in the level's ext as type_1k/ghost_s, then removes nothing (it deletes only from arrays) and applies the document"
+  ts: "the contents of ext are outside the spec's computations (11), so type_1k/ghost_s does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects remove, replace, and set of an id that exists only inside ext, and changes nothing (S1)"
+- case: changes/case-changes-target_id_also_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "counts the tables {id: room} in the room's ext and in a list in the level's ext as targets too: CHG-01 at changes/0, type_1k/room is not unique"
+  ts: "the contents of ext are outside the spec's computations (11), so type_1k/room is the room alone and its floor_finish becomes tatami"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > finds an element whose id also sits in ext tables, scoped at two depths and in the document scope (S2)"
+- case: changes/case-changes-document_target_id_also_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "counts the table {id: u101} in the building's ext as a target too: CHG-01 at changes/0, u101 is not unique"
+  ts: "the contents of ext are outside the spec's computations (11), so u101 is the unit alone and its room_number becomes 101A"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > finds an element whose id also sits in ext tables, scoped at two depths and in the document scope (S2)"
+- case: changes/case-changes-scope_lists_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "reads the unit_types list in the building's ext as unit types, so its {id: type_1k} is a second scope type_1k holding a room: CHG-01 at changes/0, type_1k/room is not unique"
+  ts: "the contents of ext are outside the spec's computations (11), so a unit_types key inside ext makes no scope; type_1k/room is the room alone and its floor_finish becomes tatami"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > makes no scope and no hit of unit_types or floors inside ext (S10)"
+- case: changes/case-changes-remove_scope_element_in_ext.json
+  type: spec-governs
+  spec: "7, 11"
+  reference: "reads the unit_types list in the building's ext as unit types, finds {id: ghost_t} there as a document-scope target, and removes it from that list"
+  ts: "the contents of ext are outside the spec's computations (11), so ghost_t does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > makes no scope and no hit of unit_types or floors inside ext (S10)"
+- case: changes/case-changes-remove_target_in_provenance.json
+  type: spec-governs
+  spec: "7, 4.10"
+  reference: "finds the table {id: pghost} in provenance.params as the target and removes it from that list, rewriting the record of the parameters"
+  ts: "provenance is the evaluator's record (4.10), not part of any scope (3.2), so pghost does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects a target or parent that exists only under provenance, and finds an element also named there (S7)"
+- case: changes/case-changes-target_id_also_in_provenance.json
+  type: spec-governs
+  spec: "7, 4.10"
+  reference: "counts the table {id: u101} in provenance.params as a target too: CHG-01 at changes/0, u101 is not unique"
+  ts: "provenance is the evaluator's record (4.10), not part of any scope (3.2), so u101 is the unit alone and its room_number becomes 101A"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects a target or parent that exists only under provenance, and finds an element also named there (S7)"
+- case: changes/case-changes-scope_lists_in_provenance.json
+  type: spec-governs
+  spec: "7, 4.10"
+  reference: "reads the unit_types list in provenance.params as unit types, so its {id: type_1k} is a second scope type_1k holding a room: CHG-01 at changes/0, type_1k/room is not unique"
+  ts: "provenance is the evaluator's record (4.10), not part of any scope (3.2), so type_1k/room is the room alone and its floor_finish becomes tatami"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > rejects a target or parent that exists only under provenance, and finds an element also named there (S7)"
+- case: changes/case-changes-scope_address_names_scope_unit_type.json
+  type: spec-governs
+  spec: "7, 3.2"
+  reference: "counts the unit type type_1k itself as the element type_1k/type_1k and sets its name to SELF"
+  ts: "scope/id names an element inside the scope (7), so with no element type_1k inside the unit type, type_1k/type_1k does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > reads scope/id as an element inside the scope, never the scope element itself (S8)"
+- case: changes/case-changes-scope_address_names_scope_floor.json
+  type: spec-governs
+  spec: "7, 3.2"
+  reference: "counts the building floor bf2 itself as the element bf2/bf2 and sets its elevation_mm to 3000"
+  ts: "scope/id names an element inside the scope (7), so with no element bf2 inside the building floor, bf2/bf2 does not exist: CHG-01 at changes/0"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > reads scope/id as an element inside the scope, never the scope element itself (S8)"
+- case: changes/case-changes-scope_address_inner_unit_type.json
+  type: spec-governs
+  spec: "7, 3.2"
+  reference: "counts the unit type type_1k itself and its equipment type_1k as type_1k/type_1k: CHG-01 at changes/0, the target is not unique"
+  ts: "scope/id names an element inside the scope (7), so type_1k/type_1k is the equipment alone and its status becomes optional"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > reads scope/id as an element inside the scope, never the scope element itself (S8)"
+- case: changes/case-changes-scope_address_inner_floor.json
+  type: spec-governs
+  spec: "7, 3.2"
+  reference: "counts the building floor bf1 itself and its space bf1 as bf1/bf1: CHG-01 at changes/0, the target is not unique"
+  ts: "scope/id names an element inside the scope (7), so bf1/bf1 is the space alone and its name becomes Z"
+  test: "test/changes.test.ts > targets are never looked up inside ext or provenance (changes-ext, SPEC 7, 11, 4.10) > reads scope/id as an element inside the scope, never the scope element itself (S8)"

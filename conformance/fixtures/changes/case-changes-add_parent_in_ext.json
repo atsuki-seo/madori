@@ -1,0 +1,168 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "an add whose parent exists only inside ext is CHG-01",
+ "claims": [
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: ext_base.yaml, sha256: \"03333e839e8aee2c58ebda1e03830e9beec5ff7dcaaf69a1f4674db248455c1a\"}\nchanges:\n  - {op: add, parent: ghost, collection: items, value: {id: z}}\n",
+   "ext_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    ext: {com.acme: {id: ghost, note: x}, org.example: {id: u101}}\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 2\n    built: 2015-04\n    unit_types:\n      - id: type_1k\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            ext: {com.acme: {rooms: [{id: room, note: deep}], probe: {id: ghost_s}}}\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring, ext: {com.acme: {id: room}}}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, floor: 1, north_deg: 0}\n"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "bldg",
+     "ext": {
+      "com.acme": {
+       "id": "ghost",
+       "note": "x",
+       "items": [
+        {
+         "id": "z"
+        }
+       ]
+      },
+      "org.example": {
+       "id": "u101"
+      }
+     },
+     "name": "Wakaba",
+     "kind": "apartment",
+     "structure": "w",
+     "floors_above": 2,
+     "built": "2015-04",
+     "unit_types": [
+      {
+       "id": "type_1k",
+       "levels": [
+        {
+         "id": "lv",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "ext": {
+          "com.acme": {
+           "rooms": [
+            {
+             "id": "room",
+             "note": "deep"
+            }
+           ],
+           "probe": {
+            "id": "ghost_s"
+           }
+          }
+         },
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           3640,
+           0
+          ],
+          "c": [
+           3640,
+           3640
+          ],
+          "d": [
+           0,
+           3640
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_da",
+           "from": "d",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "boundary": [
+            "a",
+            "b",
+            "c",
+            "d"
+           ],
+           "floor_finish": "flooring",
+           "ext": {
+            "com.acme": {
+             "id": "room"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u101",
+       "room_number": "101",
+       "type": "type_1k",
+       "mirror": false,
+       "floor": 1,
+       "north_deg": 0
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "changes": [
+     "74308261d7372779a5b27e9b9e3a435d68b4750ccd2be5ed0523067a5510a4b5"
+    ]
+   }
+  }
+ }
+}

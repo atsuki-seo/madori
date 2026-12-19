@@ -1,0 +1,155 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "a table in a unit_types list inside ext is no target (CHG-01)",
+ "claims": [
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: ext_scopes_base.yaml, sha256: \"8cd9800ad0a528416ecbdd0f9248eced10adaff2fbfd46fcc2d8589047eb4327\"}\nchanges:\n  - {op: remove, target: ghost_t}\n",
+   "ext_scopes_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    ext: {com.acme: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}, {id: ghost_t}]}}\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 2\n    built: 2015-04\n    unit_types:\n      - id: type_1k\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, floor: 1, north_deg: 0}\n"
+  }
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "bldg",
+     "ext": {
+      "com.acme": {
+       "unit_types": [
+        {
+         "id": "type_1k",
+         "levels": [
+          {
+           "id": "lv",
+           "spaces": [
+            {
+             "id": "room"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     "name": "Wakaba",
+     "kind": "apartment",
+     "structure": "w",
+     "floors_above": 2,
+     "built": "2015-04",
+     "unit_types": [
+      {
+       "id": "type_1k",
+       "levels": [
+        {
+         "id": "lv",
+         "name": "1F",
+         "kind": "storey",
+         "order": 0,
+         "default_ceiling_height_mm": 2400,
+         "nodes": {
+          "a": [
+           0,
+           0
+          ],
+          "b": [
+           3640,
+           0
+          ],
+          "c": [
+           3640,
+           3640
+          ],
+          "d": [
+           0,
+           3640
+          ]
+         },
+         "edges": [
+          {
+           "id": "w_ab",
+           "from": "a",
+           "to": "b",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_bc",
+           "from": "b",
+           "to": "c",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_cd",
+           "from": "c",
+           "to": "d",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          },
+          {
+           "id": "w_da",
+           "from": "d",
+           "to": "a",
+           "kind": "wall",
+           "wall": {
+            "thickness_mm": 150,
+            "beyond": "outdoor"
+           }
+          }
+         ],
+         "spaces": [
+          {
+           "id": "room",
+           "kind": "western",
+           "boundary": [
+            "a",
+            "b",
+            "c",
+            "d"
+           ],
+           "floor_finish": "flooring"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "units": [
+      {
+       "id": "u101",
+       "room_number": "101",
+       "type": "type_1k",
+       "mirror": false,
+       "floor": 1,
+       "north_deg": 0
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "changes": [
+     "9eb9b51106d85d4e8c5be7218468d6c1adc2a3ed6f7d83f9befd00a4bec9976f"
+    ]
+   }
+  }
+ }
+}

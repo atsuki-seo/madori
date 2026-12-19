@@ -3,18 +3,52 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { DOCUMENT_FIELDS, ID, NODE_ID_TABLES, PLANE_ELEMENTS, PLANE_LISTS } from "../src/core/data/lists.ts";
-import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
+import { classify, expressionsIn } from "../src/core/evaluate/expressions.ts";
+import { parseSource, type Source, sourceToData } from "../src/core/evaluate/load.ts";
+import type { ev, evalExpr } from "../src/core/expr/eval.ts";
+import type { Path } from "../src/core/expr/value.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
+import schemas from "../src/core/generated/schemas.json" with { type: "json" };
 import { applyChanges, type Data, evaluate, type EvalResult } from "../src/core/index.ts";
 import { decimalString } from "../src/core/num/decimal.ts";
 import { Rational } from "../src/core/num/rational.ts";
+
+// Each evaluation the walk makes, as [path, expression] (evaluator-dedupe S2). Only the walk and its
+// templates call evalExpr. The walk calls ev only for the two ends rangeEnds has just read; rules and
+// parameters call it at paths that do not end in repeat.
+const walked = vi.hoisted(() => ({ list: undefined as string[] | undefined, ends: [] as string[] }));
+vi.mock("../src/core/expr/eval.ts", async (importOriginal) => {
+  const actual = await importOriginal<{ ev: typeof ev; evalExpr: typeof evalExpr }>();
+  return {
+    ...actual,
+    evalExpr: (...args: Parameters<typeof evalExpr>) => {
+      walked.list?.push(JSON.stringify([args[2], args[0]]));
+      return actual.evalExpr(...args);
+    },
+    ev: (...args: Parameters<typeof ev>) => {
+      if (args[2].at(-1) === "repeat" && walked.ends.length > 0) walked.list?.push(JSON.stringify([args[2], walked.ends.shift()]));
+      return actual.ev(...args);
+    },
+  };
+});
+vi.mock("../src/core/evaluate/expressions.ts", async (importOriginal) => {
+  const actual = await importOriginal<{ rangeEnds: (range: Source) => readonly [string, string] | undefined }>();
+  return {
+    ...actual,
+    rangeEnds: (range: Source) => {
+      const ends = actual.rangeEnds(range);
+      if (ends !== undefined) walked.ends.push(...ends);
+      return ends;
+    },
+  };
+});
 
 const encoder = new TextEncoder();
 const ENTRY = "doc.yaml";
@@ -1056,12 +1090,152 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
 
 describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
   const sourceOf = (file: string) => readFileSync(join("src/core/evaluate", file), "utf8");
+  const NOT_EXPANDED = ["params", "components", "imports", "rules", "provenance"];
+
+  // What the walk may evaluate, as [path, expression]: the document body, each component body (those
+  // of libraries under the name *, since the walk names them as an include writes them), each default,
+  // and each rule's additions. Parameters and rule conditions are evaluated outside the walk.
+  function listed(files: Record<string, string>, entry: string): { pairs: Set<string>; components: Set<string> } {
+    const pairs = new Set<string>();
+    const add = (node: Source, path: Path) => {
+      for (const { path: at, source } of expressionsIn(node, undefined, path)) pairs.add(JSON.stringify([at, source]));
+    };
+    const components = new Set<string>();
+    for (const [file, text] of Object.entries(files)) {
+      let doc: Source;
+      try {
+        doc = parseSource(encoder.encode(text), []);
+      } catch {
+        continue;
+      }
+      if (!(doc instanceof Map)) continue;
+      if (file === entry) add(new Map([...doc].filter(([k]) => !NOT_EXPANDED.includes(k as string))), []);
+      const comps = doc.get("components");
+      for (const [name, def] of comps instanceof Map ? comps : []) {
+        if (!(def instanceof Map)) continue;
+        const at = ["components", file === entry ? String(name) : "*"];
+        if (file === entry) components.add(String(name));
+        add(new Map([...def].filter(([k]) => k !== "params")), at);
+        const params = def.get("params");
+        for (const [k, decl] of params instanceof Map ? params : []) {
+          if (decl instanceof Map && decl.has("default")) add(decl.get("default")!, [...at, "params", String(k)]);
+        }
+      }
+      const rules = doc.get("rules");
+      for (const [i, r] of (file === entry && Array.isArray(rules) ? rules : []).entries()) {
+        const adds = r instanceof Map ? r.get("add") : undefined;
+        for (const [j, a] of (Array.isArray(adds) ? adds : []).entries()) add(a, ["rules", i, "add", j]);
+      }
+    }
+    return { pairs, components };
+  }
+
+  function evaluated(run: () => unknown, components: ReadonlySet<string>): Set<string> {
+    const record: string[] = [];
+    walked.list = record;
+    walked.ends = [];
+    try {
+      run();
+    } finally {
+      walked.list = undefined;
+    }
+    return new Set(
+      record.map((pair) => {
+        const [path, source] = JSON.parse(pair) as [(string | number)[], string];
+        if (path[0] === "components" && !components.has(String(path[1]))) path[1] = "*";
+        return JSON.stringify([path, source]);
+      }),
+    );
+  }
+
+  function agreement(files: Record<string, string>, entry: string, run: () => { ok: boolean }) {
+    const { pairs, components } = listed(files, entry);
+    let ok = false;
+    const done = evaluated(() => (ok = run().ok), components);
+    return { unlisted: [...done].filter((p) => !pairs.has(p)), unwalked: [...pairs].filter((p) => !done.has(p)), ok };
+  }
+
+  // Paths a successful walk does not reach, and why.
+  const NOT_REACHED: ReadonlyMap<string, readonly (readonly [Path, string])[]> = new Map([
+    ["case-components-library_hash_recorded.json", [[["components", "*"], "it imports components it never includes"]]],
+    ["case-evaluate-cases_first_true.json", [[["site", "v", "cases", 1], "the first case holds"]]],
+    ["case-evaluate-repeat_empty_range.json", [[["site", "xs", 1], "the range is empty"]]],
+    ["empty range", [[["site", "ys", 0], "the range is empty"]]],
+    [
+      "cases",
+      [
+        [["site", "name", "cases", 1], "the first case holds"],
+        [["site", "nodes", "cases", 1], "the first case holds"],
+      ],
+    ],
+  ]);
+  const reached = (name: string) => (pair: string) => {
+    const path = (JSON.parse(pair) as [Path, string])[0];
+    return (NOT_REACHED.get(name) ?? []).every(([skip]) => skip.some((p, i) => path[i] !== p));
+  };
+
+  it.each(fixtureFiles("evaluate"))("lists what the walk evaluates in %s, at the same paths (S2)", (file) => {
+    const { input } = JSON.parse(readFileSync(join("conformance/fixtures/evaluate", file), "utf8")) as {
+      input: { entry: string; files: Record<string, string> };
+    };
+    const r = agreement(input.files, input.entry, () => ({ ok: "ok" in (evaluateAdapter(input as never) as object) }));
+    expect(r.unlisted).toEqual([]);
+    if (r.ok) expect(r.unwalked.filter(reached(file))).toEqual([]);
+  });
+
+  const component = `components:
+  c:
+    params: {name: {default: 0}, w: {default: 1}}
+    nodes: {a: [0, 0]}
+`;
+  const level = (body: string) => `buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, ${body}}]}]}]`;
+  it.each([
+    ["cases", 'site: {name: {cases: [{when: "=k > 0", then: "=k {k}"}, {else: "{k}"}]}, nodes: {cases: [{when: "=k > 0", then: {"a{k}": "=k"}}, {else: {b: "=k"}}]}}'],
+    ["ext in an id table", 'site: {nodes: {ext: "=k + 1", "n{k}": "=k * 2"}, ext: {v: "=1/0"}}'],
+    ["ranges", 'site: {xs: [{repeat: [{i: "1..k + 1"}, {j: ["=k", "{k}", "=k * 3"]}], v: "{i}-{j}"}]}'],
+    ["empty range", 'site: {ys: [{repeat: {i: "1..0"}, v: "=i"}]}'],
+    ["an argument named like a text field", `${component}${level('include: [{component: c, as: x, params: {name: "=k + 1", w: "{k}"}}]')}`],
+    ["an argument named like a text field that fails", `${component}${level('include: [{component: c, as: x, params: {name: "=1/0"}}]')}`],
+    ["a key with a format", 'site: {nodes: {"p{k:02}": [0, "=k"]}}'],
+  ])("lists what the walk evaluates in a document with %s, at the same paths (S2)", (name, body) => {
+    const src = doc(`params: {k: 1}\n${body}`);
+    const r = agreement({ [ENTRY]: src }, ENTRY, () => run(src));
+    expect(r.unlisted).toEqual([]);
+    expect(r.ok).toBe(!name.endsWith("fails"));
+    if (r.ok) expect(r.unwalked.filter(reached(name))).toEqual([]);
+  });
+
+  it("walks an argument named like a text field as an expression", () => {
+    expect(fail(doc(`${component}${level('include: [{component: c, as: x, params: {name: "=1/0"}}]')}`))).toEqual({
+      code: "EVL-03",
+      path: ["buildings", 0, "unit_types", 0, "levels", 0, "include", 0, "params", "name"],
+    });
+  });
+
+  it("decides text, expressions, templates, and id keys in the classifier alone (S1)", () => {
+    expect(sourceOf("walk.ts")).not.toMatch(/\b(TEXT_FIELDS|NODE_ID_TABLES|RANGE)\b/);
+  });
 
   it("builds TOP_LEVEL from the document schema and NOT_EXPANDED from TOP_LEVEL_ONLY (S4)", () => {
     const index = sourceOf("index.ts");
     expect(/const TOP_LEVEL = (.*);/.exec(index)?.[1]).toBe("new Set([...DOCUMENT_FIELDS, ...TOP_LEVEL_ONLY])");
     expect(/const NOT_EXPANDED = (.*);/.exec(index)?.[1]).toBe('new Set([...TOP_LEVEL_ONLY, "provenance"])');
     expect(DOCUMENT_FIELDS).toEqual(["madori", "listing", "site", "buildings", "provenance"]);
+  });
+
+  it("reads a = value as text exactly under model.json's text fields (S6)", () => {
+    const fields = new Set<string>(model.text_fields);
+    const collect = (node: unknown): void => {
+      if (node === null || typeof node !== "object") return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === "properties" && v !== null && typeof v === "object") for (const name of Object.keys(v)) fields.add(name);
+        collect(v);
+      }
+    };
+    collect(schemas);
+    const text = [...fields].filter((f) => classify("=1", f).kind === "template").sort();
+    expect(text).toEqual([...model.text_fields].sort());
+    expect(classify("=1", undefined)).toEqual({ kind: "expression", source: "1" });
   });
 
   it("reads the element arrays of a level, their kinds, the node id tables, and the id pattern from the schemas (S6)", () => {
@@ -1075,5 +1249,40 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
     ]);
     expect(NODE_ID_TABLES).toEqual(new Set(["nodes", "heights"]));
     expect(ID.source).toBe("^[a-z][a-z0-9_]*$");
+  });
+
+  it("walks a component body in the order of a level's element arrays (S91)", () => {
+    const body = (lists: string) => doc(`components:\n  c: {${lists}}\n${level("include: [{component: c, as: x}]")}`);
+    expect(fail(body('spaces: [{v: "=1/0"}], edges: [{v: "=nope"}]'))).toEqual({ code: "EVL-02", path: ["components", "c", "edges", 0, "v"] });
+    expect(fail(body('spaces: [{v: "=1/0"}]'))).toEqual({ code: "EVL-03", path: ["components", "c", "spaces", 0, "v"] });
+  });
+
+  it("checks the form of cases only as far as it chooses, and templates as it renders them", () => {
+    expect(site('site: {a: {cases: [{when: "=true", then: 1}, {bogus: 1}, {else: 2}]}}')).toEqual({ a: 1n });
+    expect(fail(doc('site: {a: {cases: [{when: "=1/0", then: 1}, {bogus: 1}, {else: 2}]}}'))).toEqual({
+      code: "EVL-03",
+      path: ["site", "a", "cases", 0, "when"],
+    });
+    expect(fail(doc('site: {a: "{1/0} {"}'))).toEqual({ code: "EVL-03", path: ["site", "a"] });
+  });
+
+  it("leaves the additions of a rule that holds for no unit unrendered", () => {
+    const { input } = JSON.parse(readFileSync("conformance/fixtures/evaluate/case-rules-rule_no_units_hit.json", "utf8")) as {
+      input: { entry: string; files: Record<string, string> };
+    };
+    const files = { ...input.files, [input.entry]: input.files[input.entry]!.replace("    equipment: []", '    equipment: [{id: z, v: "x}y"}]') };
+    expect(files[input.entry]).toContain('"x}y"');
+    expect("ok" in (evaluateAdapter({ ...input, files } as never) as object)).toBe(true);
+  });
+
+  it("orders component defaults by the names their expressions and templates read (SPEC 5.5)", () => {
+    const src = doc(`components:
+  c:
+    params: {a: {default: "=b * 2"}, b: {default: "{c}"}, c: {default: 3}}
+    nodes: {"p{a}": [0, 0]}
+${level("include: [{component: c, as: x}]")}`);
+    expect(fail(src)).toEqual({ code: "EVL-03", path: ["components", "c", "params", "a"] });
+    const ok2 = ok(src.replace('"=b * 2"', '"{b}{b}"'));
+    expect(Object.keys((ok2 as { buildings: { unit_types: { levels: { nodes: Plain }[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0]!.nodes as object)).toEqual(["x_p33"]);
   });
 });

@@ -152,10 +152,10 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
       `the rule adds ${clash.join(", ")}, which the facts its condition reads (${[...used].join(", ")}) are computed from`,
     );
   }
-  for (const src of expressionsIn(a, undefined)) {
+  for (const { source } of expressionsIn(a, undefined)) {
     let ast: Ast;
     try {
-      ast = parseExpr(src, at);
+      ast = parseExpr(source, at);
     } catch {
       continue;
     }

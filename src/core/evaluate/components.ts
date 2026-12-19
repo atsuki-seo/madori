@@ -6,7 +6,7 @@ import type { Rotation } from "../geom/transform.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { parseExpr } from "../expr/parser.ts";
 import { Rational } from "../num/rational.ts";
-import { expressionsIn } from "./expressions.ts";
+import { expressionsIn, readTable } from "./expressions.ts";
 import type { Library } from "./imports.ts";
 import { type Source, type SourceMap, sourceKey } from "./load.ts";
 import { inDependencyOrder, namesIn } from "./params.ts";
@@ -127,22 +127,22 @@ function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: 
   for (const k of decls.keys()) {
     const names = new Set<string>();
     const d = defaultOf(k);
-    for (const src of d === undefined ? [] : expressionsIn(d, undefined)) {
+    for (const { source } of d === undefined ? [] : expressionsIn(d, undefined)) {
       try {
-        namesIn(parseExpr(src, []), names);
+        namesIn(parseExpr(source, []), names);
       } catch {
         continue;
       }
     }
     deps.set(k, [...names].filter((n) => decls.has(n)).sort());
   }
+  const args = readTable(given, "params");
   const cenv: { [key: string]: Value } = seesDocument ? { ...x.params } : {};
   inDependencyOrder([...decls.keys()], deps, ["components", name, "params"], (k) => {
     let value: Data;
     const d = defaultOf(k);
-    // A parameter is not a field (SPEC 3.5), so its value is walked under none, whatever its name.
-    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], undefined);
-    else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], undefined);
+    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], args.childKey(k));
+    else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], args.childKey(k));
     else throw new EvalError("EVL-08", givenAt, `component "${name}" needs parameter "${k}"`);
     put(cenv, k, dataToValue(value));
   });

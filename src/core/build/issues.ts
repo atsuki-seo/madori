@@ -1,21 +1,19 @@
 import type { Data, DataMap } from "../data/index.ts";
 import { Rational } from "../num/rational.ts";
-import type { Severity } from "../validate/issue.ts";
-import { issue } from "../validate/issue.ts";
+import type { DeriveCode } from "../generated/rule-codes.ts";
+import type { Issue, Severity } from "../validate/issue.ts";
+import { severityOf } from "../validate/issue.ts";
 import { nearestDouble } from "../validate/schema.ts";
 
 export interface BuildIssue {
-  readonly code: string;
+  readonly code: Issue["code"] | DeriveCode;
   readonly severity: Severity;
   readonly message: string;
   readonly refs?: readonly string[];
 }
 
-type DrvCode = "DRV-01" | "DRV-02" | "DRV-03" | "DRV-04" | "DRV-05";
-
-export function drv(code: DrvCode, refs: readonly string[], message: string): BuildIssue {
-  const { severity } = issue(code, message);
-  return { code, severity, refs, message };
+export function drv(code: DeriveCode, refs: readonly string[], message: string): BuildIssue {
+  return { code, severity: severityOf(code), refs, message };
 }
 
 export function field(d: DataMap | undefined, key: string): Data | undefined {

@@ -10,7 +10,7 @@ import { Rational } from "../num/rational.ts";
 export type ReadFile = (path: string) => Uint8Array | undefined;
 
 // `readFile` is the caller's code, so it may throw or return something other than bytes.
-export function readSource(readFile: ReadFile, file: string, code: string, path: Path, what: string): Uint8Array {
+export function readSource(readFile: ReadFile, file: string, code: EvalError["code"], path: Path, what: string): Uint8Array {
   let bytes: unknown;
   try {
     bytes = readFile(file);

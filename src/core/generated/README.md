@@ -1,6 +1,6 @@
 # Generated definition data
 
-The JSON files in this directory are generated from the spec bundle in `spec/`. Do not edit them by hand. This README is the only hand-written file here.
+The files in this directory are generated from the spec bundle in `spec/`. Do not edit them by hand. This README is the only hand-written file here.
 
 Regenerate them with:
 
@@ -15,4 +15,5 @@ The script needs PyYAML (`python3 -m venv .venv && .venv/bin/pip install pyyaml=
 | `model.json` | `spec/definitions/model.py` | `text_fields`: field names read as free text, never as expressions (`model.text_fields()`). `REF_FIELDS`: field names holding ids, rewritten when a component is included (`model.REF_FIELDS`, sorted). `vocab`: the vocabularies, including `space_group`, the category of each space kind (`model.vocab`; the script checks it equals `spec/vocab.ja.json`). |
 | `schemas.json` | `spec/schemas/*.schema.json` | The seven normative JSON Schemas, keyed by `$id`. `spec/schemas/source/` is not included. |
 | `rules.json` | `spec/definitions/rules.yaml` | All rule codes, in file order, each with `code`, `stage`, `severity`, and `text`. |
+| `rule-codes.ts` | `spec/definitions/rules.yaml` | `RULE_CODES`: all rule codes, in file order. `CODES_BY_STAGE`: the codes of each `stage`, in file order. `RuleCode` and one union per stage (`EvaluateCode`, `SchemaCode`, `ValidateCode`, `ChangeCode`, `DeriveCode`), so the type check rejects a code that does not exist. |
 | `ruleset-jp-fair-display.json` | `spec/rulesets/jp-fair-display.yaml` | The default ruleset used by `build` when no ruleset is passed. |

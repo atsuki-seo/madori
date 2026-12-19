@@ -131,12 +131,17 @@ describe("check-layers", { timeout: 30_000 }, () => {
     expect(r).toEqual(passed(8, 11));
   });
 
+  it.each(["index.ts", "walk.ts", "rules.ts", "components.ts"])("names a file of changes that imports evaluate/%s (S4)", (file) => {
+    const r = check({
+      ...CLEAN,
+      "src/core/evaluate/rules.ts": ["export const rules = 1;"],
+      "src/core/evaluate/components.ts": ["export const components = 1;"],
+      "src/core/changes/index.ts": [`import "../evaluate/${file}";`],
+    });
+    expect(r).toEqual(failed(`src/core/changes/index.ts -> src/core/evaluate/${file} ${LOADS_EVALUATOR}`));
+  });
+
   it.each([
-    [
-      "directly",
-      { "src/core/changes/index.ts": ['import { evaluate } from "../evaluate/index.ts";'] },
-      ["src/core/changes/index.ts -> src/core/evaluate/index.ts"],
-    ],
     [
       "through a path with ./ in it",
       { "src/core/changes/index.ts": ['import { evaluate } from "../evaluate/./index.ts";'] },
@@ -152,6 +157,26 @@ describe("check-layers", { timeout: 30_000 }, () => {
     ],
   ])("names a file of changes that loads the evaluator %s (S4)", (_, extra, chains) => {
     expect(check({ ...CLEAN, ...extra })).toEqual(failed(...chains.map((c) => `${c} ${LOADS_EVALUATOR}`)));
+  });
+
+  it("names every file of changes that loads the evaluator and every cycle (S5)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/changes/index.ts": ['import { walk } from "../evaluate/walk.ts";', "export const change = walk;"],
+      "src/core/changes/other.ts": ['import { evaluate } from "../evaluate/index.ts";', "export const other = evaluate;"],
+      "src/core/evaluate/a.ts": ['import { b } from "./b.ts";', "export const a = () => b;"],
+      "src/core/evaluate/b.ts": ['import { a } from "./a.ts";', "export const b = () => a;"],
+      "src/cli/x.ts": ['import { y } from "./y.ts";', "export const x = () => y;"],
+      "src/cli/y.ts": ['import { x } from "./x.ts";', "export const y = () => x;"],
+    });
+    expect(r).toEqual(
+      failed(
+        `src/core/changes/index.ts -> src/core/evaluate/walk.ts ${LOADS_EVALUATOR}`,
+        `src/core/changes/other.ts -> src/core/evaluate/index.ts ${LOADS_EVALUATOR}`,
+        "cycle: src/cli/x.ts -> src/cli/y.ts -> src/cli/x.ts",
+        "cycle: src/core/evaluate/a.ts -> src/core/evaluate/b.ts -> src/core/evaluate/a.ts",
+      ),
+    );
   });
 
   it("passes a file of changes that imports only types of the evaluator (S4)", () => {
@@ -213,6 +238,18 @@ describe("check-layers", { timeout: 30_000 }, () => {
     expect(r).toEqual(failed("cycle: src/core/evaluate/a.ts -> src/core/evaluate/b.ts -> src/core/evaluate/a.ts"));
   });
 
+  it("counts a re-export of names all marked type in a cycle, and not an export type statement (S11)", () => {
+    const tree = (reexport: string) => ({
+      ...CLEAN,
+      "src/core/evaluate/a.ts": ['import { b } from "./b.ts";', "export type A = number;", "export const a = () => b;"],
+      "src/core/evaluate/b.ts": [reexport, "export const b = 1;"],
+    });
+    expect(check(tree('export { type A } from "./a.ts";'))).toEqual(
+      failed("cycle: src/core/evaluate/a.ts -> src/core/evaluate/b.ts -> src/core/evaluate/a.ts"),
+    );
+    expect(check(tree('export type { A } from "./a.ts";'))).toEqual(passed(10, 12));
+  });
+
   it.each([
     [
       "a top module with no rank",
@@ -270,11 +307,16 @@ describe("check-layers", { timeout: 30_000 }, () => {
     });
   });
 
-  it("exits 2 when no import crosses a top module (S6)", () => {
-    expect(check({ "src/core/num/rational.ts": ["export const one = 1;"] })).toEqual({
-      status: 2,
-      stdout: "",
-      stderr: "no import between top modules\n",
-    });
+  it.each([
+    ["no import", { "src/core/num/rational.ts": ["export const one = 1;"] }],
+    [
+      "imports inside one module only",
+      {
+        "src/core/num/rational.ts": ['import { two } from "./two.ts";', "export const one = two - 1;"],
+        "src/core/num/two.ts": ["export const two = 2;"],
+      },
+    ],
+  ])("exits 2 when no import crosses a top module: %s (S6, S10)", (_, tree) => {
+    expect(check(tree)).toEqual({ status: 2, stdout: "", stderr: "no import between top modules\n" });
   });
 });

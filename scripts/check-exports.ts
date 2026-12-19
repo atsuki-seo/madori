@@ -65,7 +65,7 @@ function main(): number {
     const inSrc = file.startsWith("src/");
     const exported: Export[] = [];
     try {
-      for (const form of forms(text, code, !inSrc)) {
+      for (const form of forms(text, code, inSrc)) {
         if (form.kind === "import") {
           use(file, form.spec, form.names);
         } else if (form.kind === "reexport") {

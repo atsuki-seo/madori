@@ -1,12 +1,12 @@
-// Exits 1 on an import of src/core against the order of its top modules, and on a cycle of value imports
-// between files of src/; exits 2 on a file it cannot place or read.
+// Exits 1 on an import between the top modules of src/ against their order, on a file of changes that loads
+// the evaluator, and on a cycle of value imports between files of src/; exits 2 on a file it cannot place or
+// read, and when it reads no file or no import between modules.
 import { readFileSync } from "node:fs";
-import { blankCommentsAndLiterals, forms, gitFiles, resolveImport, Unsupported } from "./lib/imports.ts";
+import { blankCommentsAndLiterals, forms, gitFiles, resolveImport, type TypeMark, Unsupported } from "./lib/imports.ts";
 
-const CORE = "src/core/";
 const ROOT_FILE = "src/core/index.ts";
-// A file may import a file of its own top module or of a lower rank.
-const RANKS: ReadonlyMap<string, number> = new Map([
+// A file may import a file of its own top module or of a lower rank, not one of another module of its rank.
+const CORE_RANKS: ReadonlyMap<string, number> = new Map([
   ["generated", 0],
   ["num", 0],
   ["expr", 1],
@@ -18,14 +18,15 @@ const RANKS: ReadonlyMap<string, number> = new Map([
   ["changes", 7],
 ]);
 const ROOT_RANK = 8;
-const OUTSIDE_THE_ORDER = new Set(["package.json"]);
-// Loading the evaluator's entry loads all of it.
-const ROOT_ONLY = new Set(["src/core/evaluate/index.ts"]);
+const CLI_RANK = 9;
+const OUTSIDE_THE_ORDER = "package.json";
+const CHANGES = "src/core/changes/";
+const EVALUATOR = new Set(["index.ts", "walk.ts", "rules.ts", "components.ts"].map((f) => `src/core/evaluate/${f}`));
 
 interface Edge {
   from: string;
   to: string;
-  typeOnly: boolean;
+  type: TypeMark;
 }
 
 interface Place {
@@ -35,22 +36,29 @@ interface Place {
 
 function place(file: string): Place | string {
   if (file === ROOT_FILE) return { module: "index", rank: ROOT_RANK };
+  if (file.startsWith("src/cli/")) return { module: "cli", rank: CLI_RANK };
   const parts = file.split("/");
-  if (parts.length < 4) return "not in a top module of src/core";
-  const rank = RANKS.get(parts[2]!);
+  if (parts[1] !== "core" || parts.length < 4) return "not in a top module of src/";
+  const rank = CORE_RANKS.get(parts[2]!);
   return rank === undefined ? `the top module ${parts[2]} has no rank` : { module: parts[2]!, rank };
 }
 
-function cycles(edges: readonly Edge[]): string[] {
+const loads = ({ type }: Edge) => type !== "statement";
+
+function valueImports(edges: readonly Edge[]): Map<string, string[]> {
   const next = new Map<string, string[]>();
-  for (const { from, to, typeOnly } of edges) if (!typeOnly) next.set(from, [...(next.get(from) ?? []), to]);
+  for (const e of edges.filter(loads)) next.set(e.from, [...new Set([...(next.get(e.from) ?? []), e.to])].sort());
+  return next;
+}
+
+function cycles(next: ReadonlyMap<string, readonly string[]>): string[] {
   const state = new Map<string, "open" | "done">();
   const path: string[] = [];
   const found = new Set<string>();
   const visit = (file: string) => {
     state.set(file, "open");
     path.push(file);
-    for (const to of [...new Set(next.get(file) ?? [])].sort()) {
+    for (const to of next.get(file) ?? []) {
       if (state.get(to) === "open") {
         const loop = path.slice(path.indexOf(to));
         const start = loop.indexOf([...loop].sort()[0]!);
@@ -67,18 +75,38 @@ function cycles(edges: readonly Edge[]): string[] {
   return [...found].sort();
 }
 
+function evaluatorLoads(next: ReadonlyMap<string, readonly string[]>): string[] {
+  const found: string[] = [];
+  for (const start of [...next.keys()].filter((f) => f.startsWith(CHANGES)).sort()) {
+    const via = new Map<string, string>([[start, start]]);
+    const queue = [start];
+    for (let i = 0; i < queue.length; i++) {
+      const file = queue[i]!;
+      for (const to of next.get(file) ?? []) {
+        if (via.has(to)) continue;
+        via.set(to, file);
+        queue.push(to);
+        if (!EVALUATOR.has(to)) continue;
+        const chain = [to];
+        while (chain[0] !== start) chain.unshift(via.get(chain[0]!)!);
+        found.push(`${chain.join(" -> ")} (changes may not load the evaluator)`);
+      }
+    }
+  }
+  return found;
+}
+
 function main(): number {
   const listed = new Set(gitFiles());
   const files = gitFiles("src").filter((f) => /\.(ts|mjs)$/.test(f));
   const errors: string[] = [];
   const places = new Map<string, Place>();
   for (const file of listed) {
-    if (!file.startsWith(CORE) || !/\.(ts|mjs|json)$/.test(file)) continue;
+    if (!file.startsWith("src/") || !/\.(ts|mjs|json)$/.test(file)) continue;
     const p = place(file);
     if (typeof p === "string") errors.push(`${file}: ${p}`);
     else places.set(file, p);
   }
-  if (places.size === 0 && errors.length === 0) errors.push("no tracked .ts, .mjs, or .json file under src/core");
 
   const edges: Edge[] = [];
   for (const file of files) {
@@ -87,7 +115,7 @@ function main(): number {
       for (const form of forms(text, blankCommentsAndLiterals(text), true)) {
         if (form.kind !== "import" && form.kind !== "reexport") continue;
         const to = resolveImport(listed, file, form.spec);
-        if (to !== undefined) edges.push({ from: file, to, typeOnly: form.typeOnly });
+        if (to !== undefined) edges.push({ from: file, to, type: form.type });
       }
     } catch (err) {
       if (!(err instanceof Unsupported)) throw err;
@@ -96,23 +124,27 @@ function main(): number {
   }
 
   const findings: string[] = [];
+  let between = 0;
   for (const { from, to } of edges) {
     const a = places.get(from);
     const b = places.get(to);
-    if (a === undefined || OUTSIDE_THE_ORDER.has(to)) continue;
+    if (a === undefined || to === OUTSIDE_THE_ORDER) continue;
     if (b === undefined) {
-      if (!to.startsWith(CORE)) errors.push(`${from}: imports ${to}, which is outside src/core`);
-    } else if (ROOT_ONLY.has(to) && from !== ROOT_FILE) {
-      findings.push(`${from} -> ${to} (only ${ROOT_FILE} may import it)`);
-    } else if (b.rank > a.rank) {
-      findings.push(`${from} -> ${to} (${a.module} ${a.rank} imports ${b.module} ${b.rank})`);
+      if (!to.startsWith("src/")) errors.push(`${from}: imports ${to}, which is outside src/`);
+      continue;
     }
+    if (a.module === b.module) continue;
+    between++;
+    if (b.rank >= a.rank) findings.push(`${from} -> ${to} (${a.module} ${a.rank} imports ${b.module} ${b.rank})`);
   }
+  if (files.length === 0) errors.push("no tracked .ts or .mjs file under src/");
+  else if (between === 0 && errors.length === 0) errors.push("no import between top modules");
   if (errors.length > 0) {
     for (const e of errors) console.error(e);
     return 2;
   }
-  findings.push(...cycles(edges));
+  const next = valueImports(edges);
+  findings.push(...evaluatorLoads(next), ...cycles(next));
   if (findings.length > 0) {
     for (const f of findings) console.log(f);
     return 1;

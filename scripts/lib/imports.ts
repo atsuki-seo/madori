@@ -7,9 +7,14 @@ const ID = "[A-Za-z_$][\\w$]*";
 
 export class Unsupported extends Error {}
 
+// "statement" for `import type {…}` and `export type {…} from`; "specifiers" when every name in the braces
+// is marked `type` but the statement is not, which verbatimModuleSyntax keeps as an import that loads the
+// module.
+export type TypeMark = "statement" | "specifiers" | "none";
+
 export type Form =
-  | { kind: "import"; spec: string; names: string[]; typeOnly: boolean }
-  | { kind: "reexport"; spec: string; items: [string, string][]; typeOnly: boolean; span: [number, number] }
+  | { kind: "import"; spec: string; names: string[]; type: TypeMark }
+  | { kind: "reexport"; spec: string; items: [string, string][]; type: TypeMark; span: [number, number] }
   | { kind: "declaration"; name: string; value: boolean; span: [number, number] };
 
 export function gitFiles(...paths: string[]): string[] {
@@ -38,6 +43,12 @@ function braceItems(list: string): [string, string][] {
       return [m[1]!, m[2] ?? m[1]!];
     });
 }
+function typeMark(statement: string | undefined, list: string | undefined): TypeMark {
+  if (statement !== undefined) return "statement";
+  const items = (list ?? "").split(",").map((item) => item.trim()).filter((item) => item !== "");
+  return items.length > 0 && items.every((item) => /^type\s/.test(item)) ? "specifiers" : "none";
+}
+
 function regexMayStart(text: string, at: number): boolean {
   let k = at - 1;
   while (k >= 0 && /\s/.test(text[k]!)) k--;
@@ -148,14 +159,15 @@ const EXPORT_DECL = new RegExp(
 );
 const DESTRUCTURED_IMPORT = /\bconst\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*(["'])([^"']+)\2\s*\)/dg;
 const LITERAL_IMPORT = /\bimport\(\s*(["'])([^"']+)\1\s*\)/dg;
+const DYNAMIC_IMPORT = /(?<![\w$.])import(?:\s+\(|\(\s*(?!["'][^"']*["']\s*\)))/g;
 
 function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
   re.lastIndex = at;
   return re.exec(text);
 }
 
-// `import { type A }` is not type-only: under verbatimModuleSyntax it still loads the module.
-export function* forms(text: string, code: string, allowDefault: boolean): Generator<Form> {
+// Under src/, `export default` and an `import(…)` of anything but a quoted string are not read.
+export function* forms(text: string, code: string, inSrc: boolean): Generator<Form> {
   const raw = (m: RegExpExecArray, group: number) => text.slice(...m.indices![group]!);
   const heads = [...code.matchAll(KEYWORD)].map((k) => k.index);
   let readTo = 0;
@@ -168,12 +180,12 @@ export function* forms(text: string, code: string, allowDefault: boolean): Gener
       const names = m[3] === undefined ? [] : braceItems(m[3]).map(([name]) => name);
       readTo = at + m[0].length;
       const all = m[2] === undefined ? names : ["default", ...names];
-      yield { kind: "import", spec: raw(m, 6), names: all, typeOnly: m[1] !== undefined };
+      yield { kind: "import", spec: raw(m, 6), names: all, type: typeMark(m[1], m[3]) };
     } else if ((m = matchAt(EXPORT_LIST, code, at)) !== null) {
       readTo = at + m[0].length;
       if (m[4] === undefined) throw new Unsupported(`export {…} without from: ${text.slice(at, readTo)}`);
       const items = braceItems(m[2]!);
-      yield { kind: "reexport", spec: raw(m, 4), items, typeOnly: m[1] !== undefined, span: [at, readTo] };
+      yield { kind: "reexport", spec: raw(m, 4), items, type: typeMark(m[1], m[2]), span: [at, readTo] };
     } else if ((m = matchAt(EXPORT_DECL, code, at)) !== null) {
       const kind = m[1] ?? m[2]!;
       readTo = statementEnd(code, at, limit, /function|class|interface/.test(kind));
@@ -182,7 +194,7 @@ export function* forms(text: string, code: string, allowDefault: boolean): Gener
       }
       yield { kind: "declaration", name: m[3]!, value: m[1] !== undefined, span: [at, readTo] };
     } else if (/^export\s+default\b/.test(code.slice(at))) {
-      if (!allowDefault) throw new Unsupported("export default");
+      if (inSrc) throw new Unsupported("export default");
       readTo = statementEnd(code, at, limit, true);
     } else {
       throw new Unsupported(`cannot read: ${text.slice(at).split("\n", 1)[0]}`);
@@ -192,11 +204,15 @@ export function* forms(text: string, code: string, allowDefault: boolean): Gener
   for (const m of code.matchAll(DESTRUCTURED_IMPORT)) {
     destructured.add(m.index + m[0].indexOf("import("));
     const names = m[1]!.split(",").map((item) => item.split(":")[0]!.trim()).filter((n) => n !== "");
-    yield { kind: "import", spec: raw(m, 3), names, typeOnly: false };
+    yield { kind: "import", spec: raw(m, 3), names, type: "none" };
   }
   for (const m of code.matchAll(LITERAL_IMPORT)) {
     if (raw(m, 2).startsWith(".") && !destructured.has(m.index)) {
       throw new Unsupported(`${text.slice(m.index, m.index + m[0].length)} without destructuring`);
     }
+  }
+  const computed = inSrc ? [...code.matchAll(DYNAMIC_IMPORT)][0] : undefined;
+  if (computed !== undefined) {
+    throw new Unsupported(`import( of a computed specifier: ${text.slice(computed.index).split("\n", 1)[0]}`);
   }
 }

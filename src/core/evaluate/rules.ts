@@ -173,7 +173,7 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
 // fields, the `{...}` parts of templates, keys only under the fields whose keys the walk expands, and
 // both ends of repeat ranges. `ext` is not evaluated (5.1). As in the walk, a node id or a repeat
 // variable is not a field (3.5).
-function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
+export function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
     for (const [k, v] of node) {
       if (k === "ext") continue;

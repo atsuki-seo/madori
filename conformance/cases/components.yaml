@@ -412,3 +412,27 @@ cases:
                   levels:
                     - id: lv
                       include: [{component: pt, as: c}]
+  - name: default_order
+    claims: [S21, S30]
+    title: defaults read the component's own as_of and w, declared after them (SPEC 5.5, 5.9)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {as_of: "2026-12-14", w: 1}
+          components:
+            pt:
+              params:
+                age: {default: '=years_since("2019-12")'}
+                as_of: {default: "2030-01-01"}
+                x: {default: =w}
+                w: {default: 500}
+              nodes:
+                p: [=age, =x]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include: [{component: pt, as: c}]

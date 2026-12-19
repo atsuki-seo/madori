@@ -470,3 +470,40 @@ describe("component parameters named like text fields (evaluate-fixes S6, S8)", 
     ]);
   });
 });
+
+describe("the order of component defaults (evaluate-fixes, SPEC 5.5)", () => {
+  const comp = (params: string) => `params: {as_of: "2026-12-14", w: 1}\ncomponents:\n  pt:\n    params: ${params}\n    nodes: {p: [=a, 0]}`;
+
+  it("reads the component's own as_of and w declared after the defaults that use them", () => {
+    // age: 2019-12 to the component's as_of 2030-01-01 is ten years; x reads the component's w, not the document's.
+    expect(level(ok(caseFiles("evaluate/case-components-default_order"))).nodes).toEqual({ c_p: [10n, 500n] });
+  });
+
+  it("reads a given parameter declared after the default that uses it", () => {
+    expect(levelOf(comp("{a: {default: =b + 1}, b: {}}"), "include: [{component: pt, as: c, params: {b: 2}}]").nodes).toEqual({ c_p: [3n, 0n] });
+  });
+
+  it("is EVL-04 for defaults that read each other, also through as_of", () => {
+    expect(fail({ "doc.yaml": src(comp("{a: {default: =b}, b: {default: =a}}"), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-04",
+      path: ["components", "pt", "params", "a"],
+    });
+    const asOf = comp(`{a: {default: '=years_since("2019-12")'}, as_of: {default: =a}}`);
+    expect(fail({ "doc.yaml": src(asOf, "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-04",
+      path: ["components", "pt", "params", "a"],
+    });
+  });
+
+  it("lets a parameter named as_of set the date years_since reads inside the component (SPEC 5.6)", () => {
+    const top = comp(`{as_of: {default: "2026-12-14"}, a: {default: '=years_since("2020-01")'}}`);
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {as_of: '2030-01-01'}}]").nodes).toEqual({ c_p: [10n, 0n] });
+    expect(levelOf(top, "include: [{component: pt, as: c}]").nodes).toEqual({ c_p: [6n, 0n] });
+  });
+
+  it("does not give a library component the document's as_of (SPEC 5.10): EVL-11", () => {
+    const lib = 'madori_library: "1.0"\ncomponents:\n  pt:\n    nodes:\n      p: [\'=years_since("2019-12")\', 0]\n';
+    const text = src(`params: {as_of: "2026-12-14"}\nimports:\n  mx: {path: l.yaml, sha256: "${sha(lib)}"}`, "include: [{component: mx.pt, as: c}]");
+    expect(fail({ "doc.yaml": text, "l.yaml": lib })).toEqual({ code: "EVL-11", path: ["components", "mx.pt", "nodes", "p", 0] });
+  });
+});

@@ -277,3 +277,9 @@
   reference: "walks a default under the parameter's name, so name keeps \"=2*m\" as text, and crashes with an uncaught TypeError transforming the node"
   ts: "text is a property of fields, not of parameter names (3.5): the node c_p is at [1820, 0]"
   test: "test/evaluate.components.test.ts > component parameters named like text fields (evaluate-fixes S6, S8) > evaluates the default =2*m of a parameter named name or line, where the reference crashes"
+- case: evaluate/case-components-default_order.json
+  type: spec-governs
+  spec: "5.5, 5.9"
+  reference: "evaluates defaults in the order declared, so age reads the document's as_of and x the document's w: c_p at [7, 1]"
+  ts: "defaults are evaluated in the order their references set (5.5), reading the component's as_of and w: c_p at [10, 500]"
+  test: "test/evaluate.components.test.ts > the order of component defaults (evaluate-fixes, SPEC 5.5) > reads the component's own as_of and w declared after the defaults that use them"

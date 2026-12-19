@@ -1,0 +1,53 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "defaults read the component's own as_of and w, declared after them (SPEC 5.5, 5.9)",
+ "claims": [
+  "S21",
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {as_of: \"2026-12-14\", w: 1}\ncomponents:\n  pt:\n    params:\n      age: {default: '=years_since(\"2019-12\")'}\n      as_of: {default: \"2030-01-01\"}\n      x: {default: =w}\n      w: {default: 500}\n    nodes:\n      p: [=age, =x]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: pt, as: c}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "c_p": [
+           7,
+           1
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "61721a5ac78b7c9310358efcaa9b29bbc849343c7887d9b6e4e634a8aeddfcb5",
+    "params": {
+     "as_of": "2026-12-14",
+     "w": 1
+    }
+   }
+  }
+ }
+}

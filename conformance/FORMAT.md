@@ -2,19 +2,17 @@
 
 `conformance/fixtures/` holds input and expected-output pairs written by running the madori 1.0
 reference implementation (`spec/tools/*.py`). The TypeScript implementation is checked against them and
-never runs Python. This file is the only description of their format.
+never runs Python. This file describes their format, what an adapter of the comparison takes and returns
+("Adapters"), the report of the comparison ("Report"), and the entries of `conformance/divergences.yaml`
+("Divergences"). The plan decisions (D9, D14), risks, and spec items (S1...) it names are those of
+`plans/ts-conformant-impl.md`.
 
 ## Regenerating
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r conformance/requirements.txt
-.venv/bin/python3 conformance/export.py
-```
+`README.md`, "Regenerate the fixtures", gives the commands.
 
 `export.py` copies `spec/` to a temporary directory and runs everything there, so `spec/` is never
-written. It deletes `conformance/fixtures/` and writes it again. Running it twice gives identical files
-(`git status --porcelain -- conformance/fixtures` stays empty). It exits non-zero when a reference test
+written. It deletes `conformance/fixtures/` and writes it again. It exits non-zero when a reference test
 suite fails, when an example's output differs from the bundled file in `spec/examples/build/`, when a
 recorded entry point falls below its minimum count (see "Recording"), when the fixtures exceed 20 MB, or
 when `spec/` changed during the run.
@@ -40,7 +38,7 @@ Each file is a JSON object with these fields, in this order:
 | `origin` | always | `recorded:test_eval`, `recorded:test_rules`, `recorded:test_build`, `example`, `random`, or `case:<file>.yaml` |
 | `title` | always | The reference test's title (Japanese, from the test source), the example file, or the case title. May be `null` |
 | `site` | recorded only | `<test file>:<line>` of the top-level statement in the test that made the call |
-| `claims` | cases only | Spec item IDs (`S1`...) from `plans/ts-conformant-impl.md` that the case exercises |
+| `claims` | cases only | Spec item IDs (`S1`...) that the case exercises |
 | `input` | always | Arguments; shape depends on `kind` |
 | `expect` | always | `{"ok": <value>}` or `{"error": <error>}` |
 | `float_check` | `build`, `geom_area`, `geom_offset`, `geom_edge_points` with `ok` | Double-precision check (see "float_check") |
@@ -144,14 +142,8 @@ these entry points with recording wrappers:
 - `test_rules.py` runs through its own `main()`. Validation of a base document has the title
   `base document`; the others carry the broken rule's code and title.
 
-`MIN_RECORDED` in `export.py` fixes the minimum record count per test suite and kind, measured when the
-fixtures were first written. A count below it fails the export (spec item S76). Today's counts:
-
-| Suite | Kind | Records |
-| --- | --- | --- |
-| `test_eval` | `expr` 27, `render` 5, `to_json` 3, `rename` 1, `transform` 1, `evaluate` 40, `changes` 6, `validate` 2 | 85 |
-| `test_rules` | `validate` 84 | 84 |
-| `test_build` | `build` 9, `geom_offset` 1, `geom_edge_points` 1 | 11 |
+`MIN_RECORDED` in `export.py` fixes the minimum record count per test suite and kind. A count below it
+fails the export (spec item S76).
 
 ## Examples
 
@@ -160,8 +152,8 @@ For every `spec/examples/*.yaml`, `export.py` records `evaluate` (or `changes` f
 `*.src.yaml` and `*.changes.yaml`, plus `spec/examples/build/*.resolved.yaml`) it records `validate` and
 `build` with `source` set to the file name, as `build.py <file>` does. It checks that each output equals
 the bundled file in `spec/examples/build/` (resolved documents compared without `provenance`) and fails
-otherwise. Example outputs are stored in full; the total stays under 20 MB (about 10 MB today), so they
-do not refer to `spec/examples/build/` (risk R4 in the plan did not trigger).
+otherwise. Example outputs are stored in full; the total stays under 20 MB, so they do not
+refer to `spec/examples/build/` (risk R4 did not trigger).
 
 ## Random cases
 
@@ -218,7 +210,7 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
   difference is allowed. These are not counted in `min_margin` or `near`.
 - `min_margin`: the smallest margin of the other sites (6 significant digits), or `null`.
 - `near`: sites whose margin is below their tolerance, as `{site, exact, margin}` (`exact` has 30
-  significant digits). A mismatch in such a fixture may be a `float-last-unit` exception (D9).
+  significant digits). A mismatch in such a fixture may pass as `floatLastUnit` (D9, "Adapters").
 - `reference_matches_exact`: whether the reference's double-precision result equals the result of the
   50-digit run (for `build`, the whole output; for `geom_area` and `geom_offset`, the rounded area).
 - `correctly_rounded`: the reference's C library (glibc) returns the double next to the correctly
@@ -266,16 +258,28 @@ array index, or `key[field=value]`, which selects the element of array `key` who
 
 `scripts/conformance.ts` checks the TypeScript implementation against every fixture. For each kind it
 loads `scripts/adapters/<kind>.ts`; a kind without that file counts as `unimplemented`. An adapter
-default-exports `(input) => result` (it may return a Promise):
+default-exports one function, which may return a Promise:
+
+```ts
+import type { Value } from "../lib/fixtures.ts";
+
+export default (input: Value): unknown => {
+  // call the TypeScript implementation and return the fixture's `expect` shape
+};
+```
 
 - `input` is the fixture's `input` decoded by `decode` in `scripts/lib/fixtures.ts`. Numbers are `Num`
   (exact `bigint` numerator and denominator, reduced), `$date` and `$datetime` are `DateValue`, and
-  everything else is plain JSON.
-- `result` has the shape of `expect`: `{"ok": <value>}`, `{"error": {"kind": "eval", "code", "path"}}`
-  (`message` optional), or `{"error": {"kind": "rejected"}}` when `build` returns `{ok: false}`. Values
-  use the encoding in "Values"; a number may also be a JS `number`, a `bigint`, or a `Num`.
+  everything else is plain JSON. The adapter converts these into whatever the implementation takes.
+- The result has the shape of `expect`: `{"ok": <value>}`, `{"error": {"kind": "eval", "code", "path"}}`
+  (`message` allowed and ignored), or `{"error": {"kind": "rejected"}}` when `build` returns
+  `{ok: false}`. Values use the encoding in "Values"; a number may also be a JS `number`, a `bigint`, or
+  a `Num`.
+- An adapter lets implementation bugs throw; "Divergences" says how such a case counts.
+- `compareExpect` in `scripts/lib/fixtures.ts` decides what is compared, not the adapter, so an adapter
+  returns every field, the ones the comparison ignores included.
 
-The runner decodes both sides and compares them in the units of plan decision D14:
+The runner decodes both sides and compares them in the units of decision D14:
 
 | Kind | Compared |
 | --- | --- |
@@ -290,8 +294,8 @@ The runner decodes both sides and compares them in the units of plan decision D1
 "As data" ignores object key order, compares array order, and compares numbers by rational value (`1`,
 `1.0`, and `{"$frac": "1/1"}` are equal). Messages are never compared.
 
-A case whose only differences are accepted by one of these rules also passes, as kind `float-last-unit`
-(plan D9):
+A case of a kind that carries `float_check` (see "Layout") whose only differences are accepted by one of
+these rules also passes, and counts as `floatLastUnit` (D9):
 
 - A fixture whose `float_check.near` is non-empty accepts differences in numbers or strings. `near` does
   not say where a rounding site lands in the output, so the whole case is accepted, but a difference in
@@ -300,18 +304,57 @@ A case whose only differences are accepted by one of these rules also passes, as
   that path equals the listed `value`. A value equal to neither the reference's nor the listed one still
   fails.
 
-`conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
-document instead of the reference. Each entry needs `case` (the fixture path relative to
-`conformance/fixtures`), `type` (`spec-governs` or `float-last-unit`), `spec`, `reference`, `ts`, and
-`test`; a `float-last-unit` entry needs only `case`. A listed case that still differs passes. A listed
-case that matches, or that does not exist, is `stale`; an entry missing a field is `incomplete`.
+## Report
 
 `npx tsx scripts/conformance.ts [--json] [--require]` prints `checked`, `passed`,
 `failed` (mismatches, adapter exceptions, and `unimplemented`), `unimplemented`, `divergences` (entries
 in the file), `diverged` (cases those entries accepted), `floatLastUnit`, `stale`, `incomplete`,
 `byKind`, and `failures` (the first 50, stale and incomplete entries first). With `--require` it exits 1
-when any case of any kind is failed, stale, or incomplete; without it, it exits 0. It exits 2 when it
-cannot run (a fixture or `divergences.yaml` that does not parse, an adapter without a default export)
-or when `--require` is given a value.
+when any case of any kind is failed, stale, or incomplete; without it, it exits 0. It exits 2, with no
+report, when it cannot run: an unknown option, an argument that is not an option, a value given to
+`--json` or `--require`, a fixture directory that cannot be read or a fixture that does not parse, a
+`divergences.yaml` that is missing, does not parse, or is not a list, or an adapter that does not load
+or whose default export is not a function.
 `--fixtures`, `--adapters`, and `--divergences` replace the default paths.
 `scripts/test-conformance-runner.sh` checks the runner itself on a copy of a few fixtures.
+
+## Divergences
+
+`conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
+document instead of the reference, so its result differs from the fixture (D9). The file is a YAML list
+of mappings:
+
+```yaml
+- case: geom_overlap/case-geom-overlap_triangle_half.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (area > 1 mm2)
+  ts: overlap true (area > 0, SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > a triangular overlap of 0.5 mm2 is an overlap
+```
+
+| Field | Content |
+| --- | --- |
+| `case` | The fixture path relative to `conformance/fixtures/` |
+| `type` | `spec-governs` or `float-last-unit` |
+| `spec` | The SPEC section that governs |
+| `reference` | What the reference implementation does |
+| `ts` | What the TypeScript implementation does |
+| `test` | The TypeScript test that checks the behavior the spec requires |
+
+- An entry of type `float-last-unit` needs only `case` and `type`; every other entry needs all six
+  fields. A field counts as present only when it is a non-empty string, so a section number is written
+  in quotes (`"8.2"`).
+- `test` is written `<file> > <describe> > <it>`; outer `describe` blocks may be left out.
+  `test/divergences.test.ts` checks that such a test exists and that its file holds the fixture path.
+- A listed case passes, and counts as `diverged`, only when its adapter ran and its result differs from
+  the fixture, a `crash` error included. A result without the shape of `expect` differs too. A case
+  whose adapter threw, or whose kind has no adapter, fails even when it is listed.
+- A listed case that matches the fixture, by a rule in "Adapters" included, or that names no fixture, is
+  `stale`.
+- An entry that is not a mapping, lacks a field its type needs or has it empty, has another `type`, or
+  repeats the `case` of an earlier entry is `incomplete`. An incomplete entry still accepts its case as
+  `diverged`; only `--require` fails on it.
+- Both fail `--require`, so the file cannot keep old exceptions.
+- A last-unit difference that the rules in "Adapters" accept needs no entry; a `float-last-unit` entry is
+  for one that they do not accept.

@@ -25,7 +25,7 @@ The `G-MD-SPEC-UNCHANGED` goal fails if anything under `spec/` changes.
 ## Requirements
 
 - Node.js 24 or later, with npm.
-- Python 3.14, for `npm run gates` and to regenerate the fixtures.
+- Python 3.14, for `npm test` and `npm run gates`, and to regenerate the fixtures.
 
 Install the dependencies from the repository root:
 
@@ -103,7 +103,7 @@ Delete `scratch/` when you are done.
 
 ## Library API
 
-`src/core/index.ts` exports four functions and two error classes:
+`src/core/index.ts` exports these values (and their types):
 
 - `evaluate(entryPath, { readFile, params })` evaluates a source document. `params` maps parameter names to raw `--param` values. It returns `{ ok: true, doc }` or `{ ok: false, error }`, where `error` is an `EvalError` with `code`, `path`, and `message`.
 - `applyChanges(changesPath, { readFile })` applies a change document. It returns the same result shape as `evaluate`.
@@ -180,21 +180,20 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Absolute value of a number outside `ext` in a document that is validated or built (`numberMagnitude`) | 9,007,199,254,740,992 | `SCH-01` |
 | Points that approximate one arc edge (`arcPoints`) | 1,000 | none |
 
-- The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
+- The elements counted toward the `elements` limit are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
 - The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
 - Every YAML file and `--param` value is read with its numbers exact: each number is the rational its text denotes, so `0.30000000000000001` is 30000000000000001/10^17 and not the double 0.3 (SPEC 5.2). The exponent limit counts the exponent as written, so `0.001e4002` is past it although its value is 10^3999; it keeps the integers the CLI writes within the 4,300 digits that Python reads by default. A change document reports it as `CHG-01` and its base as `CHG-04`.
 - The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It compares exact values, so 2^53 + 1 is past it. It does not apply to `evaluate` without rules. Through rules it shows as `EVL-16`, and through a change document as `CHG-04`, as other validation errors do.
-- An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
+- An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with as many points as the `arcPoints` limit allows. A half circle reaches it once its radius passes about 400 m.
 - Each document read and each `--param` value is checked for its YAML depth, and so is each document `evaluate` (`EVL-12`) and `applyChanges` (`CHG-04`) give, so that `validate` and `build` can read back what they write. `validate` and `build` report a document deeper than this, one that contains itself, or one that holds a value other than document data, such as a JavaScript number, as `SCH-01`.
 - The CLI exits 1 with `EVL-06` when the YAML it would write is longer than a JavaScript string can be.
 
 ## Checking conformance
 
-`conformance/fixtures/` holds 1438 fixtures.
-Each fixture is one input and the output that the reference implementation gave for it.
+Each fixture in `conformance/fixtures/` is one input and the output that the reference implementation gave for it.
 They come from the reference implementation's own tests, from `spec/examples/`, from inputs generated with a fixed seed, and from the hand-written cases in `conformance/cases/`.
 `conformance/FORMAT.md` describes their format.
-The TypeScript tests never run Python. They compare against these files.
+The conformance comparison never runs Python. It compares against these files.
 
 Compare the TypeScript implementation with every fixture:
 
@@ -202,8 +201,7 @@ Compare the TypeScript implementation with every fixture:
 npm run conformance -- --json --require
 ```
 
-The report gives `checked`, `passed`, `failed`, `divergences`, `stale`, and `incomplete`, with counts for each kind of fixture.
-With `--require`, it exits 1 when any case fails or any entry of `conformance/divergences.yaml` is stale or incomplete.
+`conformance/FORMAT.md`, "Report", describes what it prints and what `--require` does.
 
 Run the unit tests, or every goal in `scripts/gates.sh`:
 
@@ -213,7 +211,7 @@ npm run gates
 ```
 
 `npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
-It needs the Python virtual environment described below at `.venv/`.
+`npm test` and `npm run gates` need the Python virtual environment described below at `.venv/`.
 To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
 To run every goal but some, name them after `--except`, for example `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`; the goals run in the usual order, and `--except` must come first.
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.
@@ -254,26 +252,7 @@ The goals `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` run them and fail when `g
 ### Reading `conformance/divergences.yaml`
 
 `conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec document, and so gives a different result from the fixture.
-For example, the reference implementation misses overlaps of 1 mm² or less, and SPEC 8.2 sets no such threshold.
-Each entry has these fields, and all of them are required:
-
-| Field | Content |
-| --- | --- |
-| `case` | The fixture path relative to `conformance/fixtures/` |
-| `type` | `spec-governs` |
-| `spec` | The SPEC section that governs |
-| `reference` | What the reference implementation does |
-| `ts` | What the TypeScript implementation does |
-| `test` | The TypeScript test that checks the behavior the spec requires |
-
-The comparison accepts a listed case only while the case still differs from the fixture.
-A listed case that matches the fixture, or that does not exist, is reported as `stale`.
-An entry with a missing field is reported as `incomplete`.
-Both fail `--require`, so the file cannot keep old exceptions.
-
-Differences in the last unit of a double-precision value need no entry.
-SPEC 3.6 allows them when the exact value lies next to a rounding boundary.
-Each such fixture carries a `float_check` record, and the comparison accepts these cases automatically as `floatLastUnit`.
+`conformance/FORMAT.md`, "Divergences", describes the fields of an entry and how the comparison treats them.
 
 ## Version
 

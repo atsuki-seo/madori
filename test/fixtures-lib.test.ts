@@ -168,4 +168,43 @@ describe("divergences", () => {
     expect(partial!.problems).toEqual(["missing test"]);
     expect(float!.problems).toEqual([]);
   });
+
+  it("needs all six fields for any type but float-last-unit", () => {
+    const rest = ["missing spec", "missing reference", "missing ts", "missing test"];
+    const [bare, unknown, untyped] = parseDivergences(`
+- {case: a/b.json, type: spec-governs}
+- {case: a/c.json, type: other}
+- {case: a/d.json}
+`);
+    expect(bare!.problems).toEqual(rest);
+    expect(unknown!.problems).toEqual([...rest, "type must be one of spec-governs, float-last-unit"]);
+    expect(untyped!.problems).toEqual(["missing type", ...rest]);
+  });
+
+  it("flags an unknown type even when every field is there", () => {
+    const [entry] = parseDivergences(`- {case: a/b.json, type: spec, spec: "8.2", reference: r, ts: t, test: x}`);
+    expect(entry!.problems).toEqual(["type must be one of spec-governs, float-last-unit"]);
+  });
+
+  it("counts an empty or non-string value as missing", () => {
+    const [empty, number, noCase] = parseDivergences(`
+- {case: a/b.json, type: spec-governs, spec: "", reference: r, ts: t, test: x}
+- {case: a/c.json, type: spec-governs, spec: 8.2, reference: r, ts: t, test: x}
+- {case: "", type: float-last-unit}
+`);
+    expect(empty!.problems).toEqual(["missing spec"]);
+    expect(number!.problems).toEqual(["missing spec"]);
+    expect([noCase!.case, noCase!.problems]).toEqual([undefined, ["missing case"]]);
+  });
+
+  it("flags an entry that is not a mapping", () => {
+    expect(parseDivergences("- a/b.json\n- [a/c.json]\n")).toEqual([
+      { case: undefined, type: undefined, problems: ["entry 0 is not a mapping"] },
+      { case: undefined, type: undefined, problems: ["entry 1 is not a mapping"] },
+    ]);
+  });
+
+  it("rejects a file that is not a list", () => {
+    expect(() => parseDivergences("case: a/b.json\n")).toThrow("must be a YAML list");
+  });
 });

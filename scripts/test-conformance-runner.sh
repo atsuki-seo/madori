@@ -50,6 +50,7 @@ console.log("expr/" + file);') || setup_failed "picking an expr case"
 # (messages, issue order and repetition, build.generator, provenance.evaluator, key order).
 # FAKE_CR=rounded answers with the float_check.correctly_rounded values in place of the reference's;
 # FAKE_CR=other answers with a value there that equals neither.
+# FAKE_SHAPE=bad answers with a result that has neither the ok nor the error shape.
 cat > "$TMP/adapters/_fake.ts" <<EOF
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -103,6 +104,7 @@ export function fake(kind: string): (input: Value) => unknown {
   return (input) => {
     const hit = cases.find((c) => valuesEqual(c.input, input));
     if (hit === undefined) throw new Error("no oracle case for this input");
+    if (process.env.FAKE_SHAPE === "bad") return { ok: 1, error: {} };
     return withCorrectlyRounded(perturb(kind, hit.expect), hit.correctlyRounded);
   };
 }
@@ -157,6 +159,13 @@ change_expect() {
     fs.writeFileSync(f, JSON.stringify(j));' "$TMP/fixtures/$EXPR_OK"
 }
 
+change_input() {
+  node -e '
+    const fs = require("fs"), f = process.argv[1], j = JSON.parse(fs.readFileSync(f, "utf8"));
+    j.input.src = "(" + j.input.src + ") + 0";
+    fs.writeFileSync(f, JSON.stringify(j));' "$TMP/fixtures/$EXPR_OK"
+}
+
 restore() {
   cp "$TMP/oracle/$EXPR_OK" "$TMP/fixtures/$EXPR_OK"
   printf '[]\n' > "$TMP/divergences.yaml"
@@ -175,12 +184,36 @@ divergence "$EXPR_OK" full
 run "3a divergence listing a matching case is stale" 1 "r.stale === 1 && r.failed === 0 && r.incomplete === 0" --require
 restore
 run "3b removing it passes" 0 "r.stale === 0" --require
+printf -- '- case: test_rules-0001.json\n  type: float-last-unit\n' > "$TMP/divergences.yaml"
+run "3c divergence whose case names no kind is stale" 1 "r.stale === 1 && r.incomplete === 0 && r.failed === 0" --require
+divergence expr/no-such-case.json full
+run "3d divergence whose case names no fixture of its kind is stale" 1 \
+  "r.stale === 1 && r.byKind.expr.stale === 1 && r.incomplete === 0 && r.failed === 0" --require
+restore
 
 change_expect
 divergence "$EXPR_OK" partial
 run "4a divergence missing a field is incomplete" 1 "r.incomplete === 1 && r.stale === 0 && r.failed === 0" --require
 divergence "$EXPR_OK" full
 run "4b completing it accepts the changed case" 0 "r.incomplete === 0 && r.failed === 0 && r.divergences === 1" --require
+cat "$TMP/divergences.yaml" "$TMP/divergences.yaml" > "$TMP/twice.yaml" && mv "$TMP/twice.yaml" "$TMP/divergences.yaml"
+run "4c a second entry for the same case is incomplete" 1 \
+  "r.incomplete === 1 && r.diverged === 1 && r.failed === 0 && r.divergences === 2" --require
+divergence "$EXPR_OK" partial
+run "4d an incomplete entry still accepts its case, and passes without --require" 0 \
+  "r.incomplete === 1 && r.diverged === 1 && r.failed === 0"
+restore
+
+change_input
+divergence "$EXPR_OK" full
+run "4e a listed case whose adapter threw fails" 1 "r.failed === 1 && r.diverged === 0 && r.stale === 0" --require
+restore
+divergence "$EXPR_OK" full
+run "4f a listed case whose kind has no adapter fails" 1 \
+  "r.unimplemented === $EXPR_CASES && r.diverged === 0 && r.stale === 0" \
+  --fixtures "$TMP/expr-only" --adapters "$TMP/no-adapters" --require
+FAKE_SHAPE=bad run "4g a listed case whose adapter result is malformed is diverged" 1 \
+  "r.diverged === 1 && r.failed === $CASES - 1 && r.stale === 0" --require
 restore
 
 run "5a kind with no adapter is unimplemented" 1 "r.checked === $EXPR_CASES && r.unimplemented === $EXPR_CASES" \
@@ -194,20 +227,33 @@ run "6b a value equal to neither the reference nor the correctly rounded one fai
   "r.failed === 1 && r.floatLastUnit === 0" --require
 unset FAKE_CR
 
-# --require is a flag; the old value form is a usage error.
-for arg in "--require all" "--require expr" "--require=all"; do
-  # shellcheck disable=SC2086
+usage_error() {
+  local name=$1 rc
+  shift
   npx --no tsx scripts/conformance.ts --json --fixtures "$TMP/fixtures" --adapters "$TMP/adapters" \
-    --divergences "$TMP/divergences.yaml" $arg > "$TMP/stdout" 2>"$TMP/stderr"
+    --divergences "$TMP/divergences.yaml" "$@" > "$TMP/stdout" 2>"$TMP/stderr"
   rc=$?
   if [ "$rc" -eq 2 ] && [ ! -s "$TMP/stdout" ]; then
-    echo "PASS 7 $arg is a usage error (exit 2)"
+    echo "PASS $name (exit 2)"
   else
-    echo "FAIL 7 $arg is a usage error (exit $rc, wanted 2)"
+    echo "FAIL $name (exit $rc, wanted 2 and no report)"
     grep -v '^npm notice' "$TMP/stderr"
     failures=$((failures + 1))
   fi
-done
+}
+
+# --require is a flag; the old value form is a usage error.
+usage_error "7a --require all is a usage error" --require all
+usage_error "7b --require expr is a usage error" --require expr
+usage_error "7c --require=all is a usage error" --require=all
+usage_error "7d an unknown option is a usage error" --bogus
+usage_error "7e a missing divergences file cannot run" --divergences "$TMP/missing.yaml"
+printf 'case: x\n' > "$TMP/divergences.yaml"
+usage_error "7f a divergences file that is not a list cannot run"
+restore
+mkdir -p "$TMP/bad-adapters" && cp "$TMP/adapters/package.json" "$TMP/bad-adapters/" &&
+  printf 'export default 1;\n' > "$TMP/bad-adapters/expr.ts" || setup_failed "the bad adapter"
+usage_error "7g a default export that is not a function cannot run" --adapters "$TMP/bad-adapters"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures runner self-test check(s) failed"

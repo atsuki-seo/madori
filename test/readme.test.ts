@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -32,6 +32,37 @@ const NOT_RUN: { pattern: RegExp; why: string }[] = [
   { pattern: /^\.venv\/bin\/python3 conformance\/export_model\.py$/, why: "G-MD-MODEL-FRESH runs it" },
   { pattern: /^npm run conformance -- --json --require$/, why: "G-MD-CONFORMANCE runs it" },
 ];
+
+function indexValues(): string[] {
+  const index = readFileSync(join(ROOT, "src/core/index.ts"), "utf8");
+  return [
+    ...[...index.matchAll(/^export (?:function|class|const) (\w+)/gm)].map((m) => m[1]!),
+    ...[...index.matchAll(/^export \{([^}]*)\} from/gm)].flatMap((m) =>
+      m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
+    ),
+  ];
+}
+
+function cut(text: string, from: string, to?: string): string {
+  const start = text.indexOf(from);
+  expect(start, from).toBeGreaterThan(-1);
+  if (to === undefined) return text.slice(start);
+  const end = text.indexOf(to, start + from.length);
+  expect(end, to).toBeGreaterThan(-1);
+  return text.slice(start, end);
+}
+
+function tracked(...pathspecs: string[]): { path: string; text: string }[] {
+  const r = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...pathspecs], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  expect(r.status, r.stderr).toBe(0);
+  // `.venv/` in .gitignore does not ignore a .venv that is a symlink, so --others lists it.
+  const paths = new Set(r.stdout.split("\0").filter((p) => p !== ""));
+  const files = [...paths].filter((p) => existsSync(join(ROOT, p)) && statSync(join(ROOT, p)).isFile());
+  return files.map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
+}
 
 const skipped = (line: string) => NOT_RUN.some((s) => s.pattern.test(line));
 
@@ -108,15 +139,9 @@ describe("README contents", () => {
   });
 
   it("lists every value src/core/index.ts exports (S15)", () => {
-    const index = readFileSync(join(ROOT, "src/core/index.ts"), "utf8");
-    const values = [
-      ...[...index.matchAll(/^export (?:function|class|const) (\w+)/gm)].map((m) => m[1]!),
-      ...[...index.matchAll(/^export \{([^}]*)\} from/gm)].flatMap((m) =>
-        m[1]!.split(",").map((x) => x.trim()).filter((x) => x !== "" && !x.startsWith("type ")),
-      ),
-    ];
+    const values = indexValues();
     expect(values.sort()).toEqual(["EvalError", "RulesetError", "applyChanges", "build", "evaluate", "validate"]);
-    const api = README.slice(README.indexOf("## Library API"), README.indexOf("## Limits of this implementation"));
+    const api = cut(README, "## Library API", "## Limits of this implementation");
     for (const v of values) expect(api).toContain(`\`${v}`);
   });
 
@@ -214,6 +239,130 @@ describe("README contents", () => {
     expect(README).toContain(`The version is ${version}.`);
     const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")) as { version: string; packages: Record<string, { version?: string }> };
     expect([lock.version, lock.packages[""]?.version]).toEqual([version, version]);
+  });
+
+  it("leaves the fields of a divergence entry and the report to conformance/FORMAT.md (docs-agree S1)", () => {
+    const heading = "### Reading `conformance/divergences.yaml`";
+    const section = cut(README, heading, "## Version");
+    expect(section).toContain('`conformance/FORMAT.md`, "Divergences", describes the fields of an entry');
+    expect(README).toContain('`conformance/FORMAT.md`, "Report", describes what it prints and what `--require` does.');
+    const yaml = readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8");
+    const lines = yaml.split("\n");
+    const comments = lines.filter((l) => l.startsWith("#"));
+    const header = lines.slice(0, lines.findIndex((l) => !l.startsWith("#")));
+    // scripts/test-gates.sh runs this test on a copy whose divergences.yaml is a bare `[]`.
+    if (yaml.trim() !== "[]") expect(header.join("\n")).toContain('conformance/FORMAT.md, "Divergences"');
+
+    const source = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
+    const strings = (name: string) =>
+      [...new RegExp(`^(?:export )?const ${name} = \\[([^\\]]*)\\] as const;$`, "m").exec(source)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+    const fields = strings("REQUIRED_FIELDS");
+    const types = strings("DIVERGENCE_TYPES");
+    expect(fields.length * types.length, "REQUIRED_FIELDS and DIVERGENCE_TYPES read").toBeGreaterThan(0);
+
+    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
+    const owner = cut(format, "## Divergences");
+    const table = [...owner.matchAll(/^\| `(\w+)` \| (.*) \|$/gm)];
+    expect(table.map((m) => m[1])).toEqual(fields);
+    expect([...table.find((m) => m[1] === "type")![2]!.matchAll(/`([\w-]+)`/g)].map((m) => m[1])).toEqual(types);
+
+    expect(README).not.toMatch(/^\| `\w+` \|/m);
+    const named = new Set(section.slice(heading.length).match(new RegExp(`\\b(${fields.join("|")})\\b`, "gi")));
+    expect(named.size, `field names in README's divergences section: ${[...named].join(", ")}`).toBeLessThan(3);
+    for (const field of fields) {
+      expect(README, field).not.toContain(`\`${field}\``);
+      expect(README, field).not.toMatch(new RegExp(`^\\W*${field}:`, "m"));
+      for (const line of comments) expect(line, field).not.toMatch(new RegExp(`\\b${field}:`));
+    }
+    for (const type of types) {
+      expect(README, type).not.toContain(type);
+      expect(comments.join("\n"), type).not.toContain(type);
+    }
+  });
+
+  it("is the only file that gives the regeneration commands, and only requirements.txt pins a Python package (docs-agree S2)", () => {
+    for (const path of ["conformance/FORMAT.md", "src/core/generated/README.md"]) {
+      const text = readFileSync(join(ROOT, path), "utf8");
+      expect(text, path).toContain('`README.md`');
+      expect(text, path).toContain('"Regenerate the fixtures"');
+      expect(text, path).not.toMatch(/pip install|\.venv\/bin\/python3|python3 -m venv/);
+    }
+    expect(README).toMatch(/^### Regenerate the fixtures$/m);
+    const commands = tracked("*.md", ":!README.md", ":!plans", ":!spec").filter((f) =>
+      /pip install|-m venv|python3 conformance\/export/.test(f.text),
+    );
+    expect(commands.map((f) => f.path)).toEqual([]);
+    const pins = tracked(".", ":!conformance/requirements.txt", ":!plans", ":!spec").filter((f) =>
+      /(pyyaml|shapely|mpmath|jsonschema|numpy|referencing|attrs|rpds-py)[=<>~]=|\bpip install [a-z]/i.test(f.text),
+    );
+    expect(pins.map((f) => f.path)).toEqual([]);
+  });
+
+  it("leaves the adapter contract to conformance/FORMAT.md (docs-agree S3)", () => {
+    const fixtures = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
+    const pointers = {
+      "scripts/adapters/README.md": readFileSync(join(ROOT, "scripts/adapters/README.md"), "utf8"),
+      "scripts/lib/fixtures.ts": cut(fixtures, "", "\nimport "),
+    };
+    for (const [path, text] of Object.entries(pointers)) {
+      expect(text, path).toMatch(/conformance\/FORMAT\.md`?, "Adapters"/);
+      expect(text, path).not.toMatch(/\{\s*"?ok"?:|"?kind"?:\s*"?(eval|rejected)|default-export/);
+    }
+    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
+    expect(cut(format, "## Adapters", "## Report")).toContain('`{"error": {"kind": "rejected"}}`');
+  });
+
+  it("does not have FORMAT.md call itself the only description (docs-agree S4)", () => {
+    expect(readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8")).not.toMatch(/\b(only|sole) (description|place)\b/i);
+  });
+
+  it("states no count of fixtures, tests, or divergences (docs-agree S5)", () => {
+    const counts = README.match(/\b\d+(?:,\d{3})*(?:\s+[A-Za-z-]+){0,3}\s+(fixture|test|divergence|entr(?:y|ies)|case)s?\b/gi);
+    expect(counts).toBeNull();
+  });
+
+  it("states each other count as the repository has it (docs-agree S5)", () => {
+    const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const after = (start: string) => cut(README, start).slice(start.length).split("\n\n")[0]!;
+    const parts = /^It has (\w+) parts:\n\n((?:- .*\n)+)/m.exec(README)!;
+    expect(parts[1]).toBe(WORDS[parts[2]!.trimEnd().split("\n").length]);
+
+    const rules = parse(readFileSync(join(ROOT, "spec/definitions/rules.yaml"), "utf8")) as { code: string }[];
+    expect(rules.every((r) => typeof r.code === "string")).toBe(true);
+    expect(README).toContain(`Together they report all ${rules.length} rule codes in \`spec/definitions/rules.yaml\`.`);
+
+    const main = readFileSync(join(ROOT, "src/cli/main.ts"), "utf8");
+    const usages = cut(main, "const USAGE", "`;").split("\n").filter((l) => l.startsWith("  madori "));
+    expect(README).toContain(`It has ${WORDS[usages.length]} usages:`);
+
+    const ci = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
+    };
+    expect(README).toContain(`in ${WORDS[Object.keys(ci.jobs).length]} jobs that run in parallel`);
+    const pin = (action: string, key: string) => ci.jobs.gates!.steps.find((s) => s.uses?.startsWith(action))!.with![key]!;
+    const engines = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { engines: { node: string } }).engines.node;
+    expect(engines).toBe(`>=${pin("actions/setup-node@", "node-version").split(".")[0]}`);
+    expect(README).toContain(`- Node.js ${engines.slice(2)} or later, with npm.`);
+    expect(README).toContain(`- Python ${pin("actions/setup-python@", "python-version").split(".").slice(0, 2).join(".")}, for`);
+
+    const layers = readFileSync(join(ROOT, "scripts/check-layers.ts"), "utf8");
+    const ranks = new Map([...layers.matchAll(/^ {2}\["(\w+)", (\d+)\],$/gm)].map((m) => [`\`${m[1]}\``, Number(m[2])]));
+    ranks.set("`src/core/index.ts`", Number(/^const ROOT_RANK = (\d+);$/m.exec(layers)![1]));
+    ranks.set("`src/cli`", Number(/^const CLI_RANK = (\d+);$/m.exec(layers)![1]));
+    const listed = new Map<string, number>();
+    for (const item of after("of the same or a higher rank (").split(")")[0]!.split(", ")) {
+      const m = /^(.+) (\d+)$/.exec(item)!;
+      for (const name of m[1]!.split(" and ")) listed.set(name, Number(m[2]));
+    }
+    expect(listed).toEqual(ranks);
+
+    expect(README).toContain(`The magnitude limit is 2^${Math.log2(LIMITS.numberMagnitude)},`);
+    const tolMm = Number(/^const ARC_TOL_MM = ([\d.]+);$/m.exec(readFileSync(join(ROOT, "src/core/geom/arc.ts"), "utf8"))![1]);
+    expect(README).toContain(`to stay within the ${tolMm} mm of SPEC 8.2`);
+    // edgePoints in src/core/geom/arc.ts takes steps of 2 acos(1 - tol / r), so a half circle needs
+    // arcPoints of them from this radius on.
+    const radiusM = tolMm / (1 - Math.cos(Math.PI / 2 / LIMITS.arcPoints)) / 1000;
+    expect(README).toContain(`once its radius passes about ${Math.round(radiusM / 100) * 100} m.`);
   });
 
   it("documents that CI runs on main and pull requests in two jobs", () => {

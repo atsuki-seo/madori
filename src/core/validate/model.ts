@@ -22,6 +22,7 @@
 //   straight edges share one exact coordinate system (SPEC 8.2, S54, S55).
 
 import type { Data, DataMap } from "../data/index.ts";
+import { PLANE_ELEMENTS } from "../data/lists.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { edgeLength, GRID, gridRing, type Point, type RingVertex } from "../geom/arc.ts";
 import { type IPoint, type IRegion, isValidRegion, twiceSignedArea } from "../geom/exact.ts";
@@ -299,23 +300,34 @@ export class Plane {
   }
 }
 
-export type ElementKind =
-  | "site"
-  | "parking"
-  | "building"
-  | "roof_plane"
-  | "unit"
-  | "building_floor"
-  | "unit_type"
-  | "level"
-  | "edge"
-  | "space"
-  | "opening"
-  | "fixture"
-  | "equipment"
-  | "circuit"
-  | "layout"
-  | "layout_item";
+const ELEMENT_KINDS = [
+  "site",
+  "parking",
+  "building",
+  "roof_plane",
+  "unit",
+  "building_floor",
+  "unit_type",
+  "level",
+  "edge",
+  "space",
+  "opening",
+  "fixture",
+  "equipment",
+  "circuit",
+  "layout",
+  "layout_item",
+] as const;
+export type ElementKind = (typeof ELEMENT_KINDS)[number];
+
+const isElementKind = (kind: string): kind is ElementKind => (ELEMENT_KINDS as readonly string[]).includes(kind);
+
+// The level's element arrays and their kinds come from the schemas (evaluator-dedupe S5), so a kind
+// validation does not know stops the module from loading rather than passing as an ElementKind.
+const PLANE_KINDS = PLANE_ELEMENTS.map(({ list, kind }) => {
+  if (!isElementKind(kind)) throw new Error(`the schemas give the level array ${list} the element kind ${kind}, which validation does not know`);
+  return { list, kind };
+});
 
 interface IdEntry {
   readonly id: string;
@@ -343,7 +355,7 @@ export class IdScope {
   }
 
   addPlane(plane: DataMap): void {
-    for (const [key, kind] of PLANE_ELEMENTS) {
+    for (const { list: key, kind } of PLANE_KINDS) {
       for (const el of list(plane, key)) {
         this.add(kind, el);
         if (kind === "equipment") this.addCircuits(el);
@@ -357,13 +369,6 @@ export class IdScope {
   }
 }
 
-const PLANE_ELEMENTS: readonly (readonly [string, ElementKind])[] = [
-  ["edges", "edge"],
-  ["spaces", "space"],
-  ["openings", "opening"],
-  ["fixtures", "fixture"],
-  ["equipment", "equipment"],
-];
 
 type LevelKind = "storey" | "mezzanine";
 

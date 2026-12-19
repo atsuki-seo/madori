@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -57,25 +56,23 @@ def rules():
     return [{k: r[k] for k in fields} for r in entries]
 
 
+# rules.yaml names its stages only in a comment, so the export lists them and stops on any other.
+STAGES = ("evaluate", "schema", "validate", "change", "derive")
+
+
 # TypeScript cannot narrow the strings of a JSON import to literals, so the codes are also written as TypeScript.
 def rule_codes_ts(entries):
-    stages = list(dict.fromkeys(r["stage"] for r in entries))
-    for s in stages:
-        if not re.fullmatch(r"[a-z]+", s):
-            sys.exit(f"rules.yaml: stage {s!r} cannot name a type")
-    lines = [
-        "// Generated from spec/definitions/rules.yaml by conformance/export_model.py. Do not edit by hand.",
-        "",
-        "export const RULE_CODES = [",
-        *(f"  {json.dumps(r['code'])}," for r in entries),
-        "] as const;",
-        "",
-        "export const CODES_BY_STAGE = {",
-    ]
-    for s in stages:
-        lines += [f"  {s}: [", *(f"    {json.dumps(r['code'])}," for r in entries if r["stage"] == s), "  ],"]
-    lines += ["} as const;", "", "export type RuleCode = (typeof RULE_CODES)[number];"]
-    lines += [f"export type {s.capitalize()}Code = (typeof CODES_BY_STAGE.{s})[number];" for s in stages]
+    unknown = sorted({r["stage"] for r in entries} - set(STAGES))
+    if unknown:
+        sys.exit(f"rules.yaml: unknown stage {', '.join(unknown)}")
+    lines = ["// Generated from spec/definitions/rules.yaml by conformance/export_model.py. Do not edit by hand.", ""]
+    for s in STAGES:
+        codes = [r["code"] for r in entries if r["stage"] == s]
+        if not codes:
+            sys.exit(f"rules.yaml: no code of stage {s}")
+        lines += [f"export const {s.upper()}_CODES = [", *(f"  {json.dumps(c)}," for c in codes), "] as const;", ""]
+    lines += [f"export type {s.capitalize()}Code = (typeof {s.upper()}_CODES)[number];" for s in STAGES]
+    lines.append(f"export type RuleCode = {' | '.join(f'{s.capitalize()}Code' for s in STAGES)};")
     return "\n".join(lines) + "\n"
 
 

@@ -1,0 +1,35 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "an include entry's params written as cases gives the parameters of the branch chosen (SPEC 6.2)",
+ "claims": [
+  "S28",
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {big: true}\ncomponents:\n  pt:\n    params:\n      w: {}\n    nodes:\n      p: [=w, 0]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include:\n              - component: pt\n                as: c\n                params:\n                  cases:\n                    - when: =big\n                      then: {w: 1}\n                    - else: {w: 2}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-08",
+   "path": [
+    "buildings",
+    0,
+    "unit_types",
+    0,
+    "levels",
+    0,
+    "include",
+    0,
+    "params",
+    "cases"
+   ],
+   "message": "部品「pt」にパラメータ「cases」はありません"
+  }
+ }
+}

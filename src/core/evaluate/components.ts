@@ -108,11 +108,12 @@ export function expandInclude(
 function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: SourceMap, env: Env, path: Path, x: Expansion): Env {
   const declared = def.get("params") ?? new Map();
   if (!(declared instanceof Map)) throw new EvalError("EVL-12", ["components", name, "params"], "params is a table");
-  const given = inc.get("params") ?? new Map();
-  if (!(given instanceof Map)) throw new EvalError("EVL-12", [...path, "params"], "params is a table");
+  // SPEC 6.2 step 4: params written as cases is the table its branch chooses, under the including scope.
+  const [given, givenAt] = x.resolve(inc.get("params") ?? new Map(), env, [...path, "params"]);
+  if (!(given instanceof Map)) throw new EvalError("EVL-12", givenAt, "params is a table");
   for (const k of given.keys()) {
     if (!declared.has(k)) {
-      throw new EvalError("EVL-08", [...path, "params", String(k)], `component "${name}" has no parameter "${String(k)}"`);
+      throw new EvalError("EVL-08", [...givenAt, String(k)], `component "${name}" has no parameter "${String(k)}"`);
     }
   }
   const decls = new Map<string, Source>();
@@ -142,9 +143,9 @@ function componentEnv(def: SourceMap, seesDocument: boolean, name: string, inc: 
     let value: Data;
     const d = defaultOf(k);
     // A parameter is not a field (SPEC 3.5), so its value is walked under none, whatever its name.
-    if (given.has(k)) value = x.walk(given.get(k)!, env, [...path, "params", k], undefined);
+    if (given.has(k)) value = x.walk(given.get(k)!, env, [...givenAt, k], undefined);
     else if (d !== undefined) value = x.walk(d, cenv, ["components", name, "params", k], undefined);
-    else throw new EvalError("EVL-08", [...path, "params"], `component "${name}" needs parameter "${k}"`);
+    else throw new EvalError("EVL-08", givenAt, `component "${name}" needs parameter "${k}"`);
     put(cenv, k, dataToValue(value));
   });
   return cenv;

@@ -151,7 +151,7 @@ export class Expander implements Expansion {
 
   // SPEC 6.2 step 4: a table of cases alone is the branch it chooses before anything else reads it, so a
   // level, a level list, or an include written as cases expands the include of the branch chosen.
-  private resolve(node: Source, env: Env, path: Path): [Source, Path] {
+  resolve(node: Source, env: Env, path: Path): [Source, Path] {
     let [cur, at] = [node, path];
     while (cur instanceof Map && cur.has("cases")) {
       if (cur.size !== 1) throw new EvalError("EVL-12", at, "cases stands alone in its table");

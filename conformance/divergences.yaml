@@ -289,3 +289,9 @@
   reference: "skips every key named ext, a node id included: the node ext stays at [\"=m\", 0] and its height \"=m\""
   ts: "only the extension field ext is copied unevaluated (5.1); a node id is not a field (3.5): the node ext is at [910, 0] and its height is 910"
   test: "test/evaluate.test.ts > a node named ext (evaluate-fixes S21) > evaluates the point and the height of a node named ext, where the reference keeps the text (S21)"
+- case: evaluate/case-components-include_params_cases.json
+  type: spec-governs
+  spec: "6.2, 5.7, 5.9"
+  reference: "reads the cases table as the parameters given, so cases is a parameter the component does not have: EVL-08 at params.cases"
+  ts: "cases is resolved first and the branch chosen is the parameters given (6.2): w is 1, c_p at [1, 0]"
+  test: "test/evaluate.components.test.ts > params written as cases (evaluate-fixes S22) > gives the parameters of the branch chosen, where the reference reports EVL-08"

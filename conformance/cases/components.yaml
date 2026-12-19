@@ -436,3 +436,31 @@ cases:
                   levels:
                     - id: lv
                       include: [{component: pt, as: c}]
+  - name: include_params_cases
+    claims: [S28, S30]
+    title: an include entry's params written as cases gives the parameters of the branch chosen (SPEC 6.2)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {big: true}
+          components:
+            pt:
+              params:
+                w: {}
+              nodes:
+                p: [=w, 0]
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      include:
+                        - component: pt
+                          as: c
+                          params:
+                            cases:
+                              - when: =big
+                                then: {w: 1}
+                              - else: {w: 2}

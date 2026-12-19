@@ -507,3 +507,22 @@ describe("the order of component defaults (evaluate-fixes, SPEC 5.5)", () => {
     expect(fail({ "doc.yaml": text, "l.yaml": lib })).toEqual({ code: "EVL-11", path: ["components", "mx.pt", "nodes", "p", 0] });
   });
 });
+
+describe("params written as cases (evaluate-fixes S22)", () => {
+  const C = (big: boolean) => `params: {big: ${big}, m: 910}\ncomponents:\n  pt:\n    params: {w: {}}\n    nodes: {p: [=w, 0]}`;
+  const given = (then: string, otherwise: string) => `include: [{component: pt, as: c, params: {cases: [{when: =big, then: ${then}}, {else: ${otherwise}}]}}]`;
+
+  it("gives the parameters of the branch chosen, where the reference reports EVL-08", () => {
+    expect(level(ok(caseFiles("evaluate/case-components-include_params_cases"))).nodes).toEqual({ c_p: [1n, 0n] });
+    expect(levelOf(C(true), given("{w: =2*m}", "{w: 2}")).nodes).toEqual({ c_p: [1820n, 0n] });
+    expect(levelOf(C(false), given("{w: 1}", "{w: =m}")).nodes).toEqual({ c_p: [910n, 0n] });
+  });
+
+  it("checks only the branch chosen for parameters the component does not have (EVL-08)", () => {
+    expect(levelOf(C(true), given("{w: 1}", "{zz: 2}")).nodes).toEqual({ c_p: [1n, 0n] });
+    expect(fail({ "doc.yaml": src(C(true), given("{w: 1, zz: 2}", "{w: 2}")) })).toEqual({
+      code: "EVL-08",
+      path: [...INCLUDE, "params", "cases", 0, "then", "zz"],
+    });
+  });
+});

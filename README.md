@@ -46,10 +46,16 @@ madori validate <doc> [<doc> ...]
 madori build <doc> [out]
 ```
 
-- `madori evaluate` evaluates a source document and writes the resolved document. Each `--param name=value` replaces the default value of one parameter. The value is read as YAML, so `top=5` gives the number 5 and `name='"5"'` gives the string `5`. Give `--param` once for each parameter.
-- `madori evaluate --changes` applies a change document to its base document and writes the resolved document. It takes no `--param`.
+- `madori evaluate` evaluates a source document and writes the resolved document. Each `--param name=value` replaces the default value of one parameter. The value is read as YAML, so `top=5` gives the number 5 and `name='"5"'` gives the string `5`. Give `--param` once for each parameter; the same name twice is an error.
+- `madori evaluate --changes` applies a change document to its base document and writes the resolved document. `--changes` comes right after `evaluate`, and it takes no `--param`.
 - `madori validate` validates resolved documents and prints each issue with its severity and rule code.
 - `madori build` validates a resolved document and writes its build output. It uses the bundled ruleset `spec/rulesets/jp-fair-display.yaml`.
+
+Options come after the command.
+After the command, every argument that starts with `-` is an option, and an option the command does not take is an error, so write a path that starts with `-` as `./-name`.
+A lone `-` is not standard input or standard output, and `--` does not end the options; both are errors.
+`--param name=value` is two arguments; the name runs up to the first `=`, and the rest is the value, so `a=b=c` gives `a` the value `b=c`.
+`--help` or `-h` anywhere on the command line prints the usage and exits 0 without running the command.
 
 ### Output paths
 
@@ -65,14 +71,16 @@ Without it, the CLI writes next to the input:
 When the input of `madori build` is already inside a directory named `build`, the output goes into that same directory.
 So `build/mansion.resolved.yaml` builds to `build/mansion.build.yaml`.
 The CLI creates the output directory when it is missing.
+The output path cannot be an input of the command: the source, a library it imports, a change document, or its base document, also through a symbolic link.
 
 ### Exit codes
 
 - `0`: the command succeeded. For `madori validate`, no document has an error. Warnings do not change the exit code.
-- `1`: anything failed. This includes an evaluation error, a change document that does not apply, a document with validation errors, an input that cannot be read, and wrong arguments.
+- `1`: anything failed. This includes an evaluation error, a change document that does not apply, a document with validation errors, an input that cannot be read, an output path that cannot be written, and wrong arguments. Wrong arguments print the usage to stderr.
 
-When `madori evaluate` or `madori build` fails, it writes no output file.
-Errors print the rule code, such as `EVL-02` or `CHG-02`.
+When `madori evaluate` or `madori build` fails, it writes no output file and leaves no new directory.
+An error in a document prints its rule code, such as `EVL-02` or `CHG-02`.
+Wrong arguments and an output path that cannot be written print a message without a rule code, since no rule of the spec covers them.
 All messages are in English.
 
 ### Try it on the examples
@@ -266,6 +274,6 @@ Each such fixture carries a `float_check` record, and the comparison accepts the
 
 ## Version
 
-The version is 0.1.4.
+The version is 0.1.5.
 `package.json` sets `"private": true`, and the package is not published to npm.
 Use it from a clone of this repository.

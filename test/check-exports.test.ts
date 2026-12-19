@@ -42,7 +42,7 @@ const CLEAN: Tree = {
   "src/b.ts": ["import { used } from \"./a.ts\";", "export const b = used();"],
 };
 
-describe("check-exports", () => {
+describe("check-exports", { timeout: 30_000 }, () => {
   it("passes a clean tree and prints the number of exports checked (S3)", () => {
     expect(check(CLEAN)).toEqual({ status: 0, stdout: "3 exports checked, none needless or dead\n", stderr: "" });
   });

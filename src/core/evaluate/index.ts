@@ -2,15 +2,13 @@ import { dataDepth, type DataMap, type MutableDataMap, put, valueToData } from "
 import { toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, kindOf } from "../expr/value.ts";
-import pkg from "../../../package.json" with { type: "json" };
 import { buildComponentTable } from "./components.ts";
+import { EVALUATOR } from "./evaluator.ts";
 import { loadImports, sha256Hex } from "./imports.ts";
 import { parseSource, parseSourceText, type ReadFile, readSource, type Source } from "./load.ts";
 import { evalParams } from "./params.ts";
 import { applyRules } from "./rules.ts";
 import { Expander } from "./walk.ts";
-
-export const EVALUATOR = { name: "madori-ts-evaluator", version: pkg.version } as const;
 
 const TOP_LEVEL = new Set(["madori", "listing", "site", "buildings", "params", "components", "imports", "rules", "provenance"]);
 const NOT_EXPANDED = new Set(["params", "components", "imports", "rules", "provenance"]);

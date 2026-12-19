@@ -1,7 +1,7 @@
 import { type Data, type DataMap, isDataMap, put } from "../data/index.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { EvalError, type Path } from "../expr/value.ts";
-import { EVALUATOR } from "../evaluate/index.ts";
+import { EVALUATOR } from "../evaluate/evaluator.ts";
 import type { Rational } from "../num/rational.ts";
 import type { Issue } from "../validate/issue.ts";
 

@@ -161,6 +161,8 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `1ddc315` on `main`; 17 gates pass; 68 divergences
+- Phase gates:
+  - P1-G — pull request #12, run `50466768341` on `40eac67` (success, both jobs)
 - Changed outputs: none. The two path rules agreed on all 1,243,398 inputs the implementation compared, and the two `coplanar`s on 300,000 random point sets; `validate/ids.ts`' own helper named `list` became `quoted`; `toDouble` takes `unknown`, so `real` calls it without a cast; the placement tests live in `test/paths.test.ts`
 
 ---

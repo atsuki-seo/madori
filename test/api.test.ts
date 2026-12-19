@@ -132,7 +132,7 @@ function runAll(op: "evaluate" | "changes", entry: string, readFile: ReadFile): 
 }
 
 function inspect(doc: DataMap): string[] {
-  const codes = validate(doc).items.map((i) => i.code);
+  const codes: string[] = validate(doc).items.map((i) => i.code);
   const b = build(doc);
   if (!b.ok) codes.push(...b.items.map((i) => i.code));
   else codes.push(...b.result.issues.map((i) => i.code));

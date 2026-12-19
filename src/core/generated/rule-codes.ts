@@ -1,0 +1,121 @@
+// Generated from spec/definitions/rules.yaml by conformance/export_model.py. Do not edit by hand.
+
+export const EVALUATE_CODES = [
+  "EVL-01",
+  "EVL-02",
+  "EVL-03",
+  "EVL-04",
+  "EVL-05",
+  "EVL-06",
+  "EVL-07",
+  "EVL-08",
+  "EVL-09",
+  "EVL-10",
+  "EVL-11",
+  "EVL-12",
+  "EVL-13",
+  "EVL-14",
+  "EVL-15",
+  "EVL-16",
+  "EVL-17",
+] as const;
+
+export const SCHEMA_CODES = [
+  "SCH-01",
+] as const;
+
+export const VALIDATE_CODES = [
+  "ID-01",
+  "REF-01",
+  "REF-02",
+  "REF-03",
+  "GEO-01",
+  "GEO-02",
+  "GEO-03",
+  "GEO-04",
+  "GEO-05",
+  "GEO-06",
+  "GEO-07",
+  "GEO-08",
+  "ARC-01",
+  "EDG-01",
+  "EDG-02",
+  "EDG-03",
+  "EDG-04",
+  "EDG-05",
+  "EDG-06",
+  "OPN-01",
+  "OPN-02",
+  "OPN-03",
+  "OPN-04",
+  "OPN-05",
+  "OPN-06",
+  "FIX-01",
+  "FIX-02",
+  "EQP-01",
+  "EQP-02",
+  "EQP-03",
+  "EQP-04",
+  "EQP-05",
+  "EQP-06",
+  "EQP-07",
+  "H3D-01",
+  "H3D-02",
+  "H3D-03",
+  "MEZ-01",
+  "MEZ-02",
+  "MEZ-03",
+  "MEZ-04",
+  "STR-01",
+  "STR-02",
+  "STR-03",
+  "UNT-01",
+  "UNT-02",
+  "UNT-03",
+  "BLD-01",
+  "BLD-02",
+  "BLD-03",
+  "BLD-04",
+  "BLD-05",
+  "BLD-06",
+  "BLD-07",
+  "BLD-08",
+  "BLD-09",
+  "BLD-10",
+  "ROOF-01",
+  "ROOF-02",
+  "ROOF-03",
+  "ELE-01",
+  "ELE-02",
+  "ELE-03",
+  "ELE-04",
+  "ELE-05",
+  "LAY-01",
+  "SITE-01",
+  "SITE-02",
+  "SITE-03",
+  "SITE-04",
+  "EXT-01",
+] as const;
+
+export const CHANGE_CODES = [
+  "CHG-01",
+  "CHG-02",
+  "CHG-03",
+  "CHG-04",
+] as const;
+
+export const DERIVE_CODES = [
+  "DRV-01",
+  "DRV-02",
+  "DRV-03",
+  "DRV-04",
+  "DRV-05",
+] as const;
+
+export type EvaluateCode = (typeof EVALUATE_CODES)[number];
+export type SchemaCode = (typeof SCHEMA_CODES)[number];
+export type ValidateCode = (typeof VALIDATE_CODES)[number];
+export type ChangeCode = (typeof CHANGE_CODES)[number];
+export type DeriveCode = (typeof DERIVE_CODES)[number];
+export type RuleCode = EvaluateCode | SchemaCode | ValidateCode | ChangeCode | DeriveCode;

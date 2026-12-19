@@ -178,6 +178,8 @@ None. Every claim is decided by a command.
 - Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures; `test/readme.test.ts` 25 tests
 - Phase gates:
   - P1-G — pull request #13, run `50470403075` on `bb082c9` (success, both jobs)
+  - P1-G after P1-3 — run `50473005987` on `2d7aad2` (success, both jobs)
+- End: every goal passes on `main` after the merge: 17 gates; 68 divergences
 - Changed outputs: none (documents, comments, and tests only). `FORMAT.md` gained `## Divergences` and `## Report`, written from the code, and names `plans/ts-conformant-impl.md` once for its decision IDs. README's prose counts that stay are compared with their sources (the rule codes, the CLI usages, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m); 100,000, 1,000, 1 mm², and the export count went. Kept without a comparison: Python's 4,300 digits (the readme test does not run Python) and the exit codes (the CLI tests check them). The yaml header's pointer is checked only when the header exists, because `scripts/test-gates.sh` runs the readme test on a bare `[]`. `test/readme.test.ts` has 31 tests
 - P1-3: the runner counts a case without a kind directory as stale and exits 2 on a missing `--divergences` file; `scripts/test-conformance-runner.sh` gained cases for both, for repeated and incomplete entries, a case whose adapter threw or is missing, and a malformed result; `test/fixtures-lib.test.ts` tests each rule of `parseDivergences`; `FORMAT.md`'s Report lists every exit-2 case. The readme test's file scan reads only files (the gate self-test's checkout links `.venv`)
 

@@ -1,0 +1,166 @@
+# Implementation plan: one copy of each evaluator rule and list (evaluator-dedupe)
+
+- Created: 2026-12-19
+- Target: this repository, branch `evaluator-dedupe` from `main` at `669951a`. `src/core/evaluate/`, `src/core/data/`, `src/core/validate/model.ts`
+- Ground rules: the maintainer's working rules and the campaign's U4 (definitions in one place: vocabularies and lists that the spec's definitions hold are generated, never copied by hand). Prerequisite goals: the 17 `G-MD-*` gates (including `G-MD-IMPORT-ORDER` of `plans/layer-order.md`), the commit-time hooks, CI on pull requests. Candidate C12 of the maintainer's structure-review campaign
+
+## 0. How to read this plan
+
+- Every done condition is a command. Human checks go to §8.
+- Routine run, no individual confirmation: 0 decisions came from the campaign's "decide beforehand" (it has none), and 4 were decided on the recommendation.
+- Each verifiable claim in §4 has an ID `S1`…; §5.3 maps every S item to a test or a goal.
+
+---
+
+## 1. Goal and scope
+
+**Goal**: the walk and the rules check used to copy the walk's reading of expressions, and the copies drifted (the wrong EVL-13 fixed in `plans/rules-fixes.md`). `plans/layer-order.md` moved the shared constants into `src/core/evaluate/expressions.ts`; what is left is (a) the decision "is this value an expression, a text, or a template, and is this key a template" is still written twice, once in `walk.ts` as it evaluates and once in `expressions.ts` as it lists, (b) pairs of constants that say the same thing under two names, and (c) the list of a level's element arrays written by hand in three places, which `schemas.json` already holds.
+
+### In scope
+
+- One classifier of values and keys in `expressions.ts`, used by the walk (to evaluate) and by `expressionsIn` (to list)
+- One constant per meaning: `KEY_TEMPLATE_FIELDS` (and no `MAP_KEY_FIELDS`), `RESERVED_NAMES` (and no `FACT_SCOPES`), `TOP_LEVEL_ONLY` with `NOT_EXPANDED` derived from it
+- The plane element arrays (`edges`, `spaces`, `openings`, `fixtures`, `equipment`) derived from the level schema in `src/core/generated/schemas.json`, in `src/core/data/`, used by `walk.ts`, `components.ts`, and `validate/model.ts`
+- No behavior change, no version change
+
+### Out of scope (with reasons)
+
+- **A gate that forbids hand-written lists of generated words** (the campaign item asks this plan to decide): D4
+- **The `rules.ts` table of facts and the element kinds each reads** (`rules.ts:14-19`): it is the spec's rule table (SPEC 5.11), not a copy of a generated list
+
+---
+
+## 2. Design decisions
+
+### D1. Working branch and phase gate [Decided]
+
+- **Decision:** branch `evaluator-dedupe` from `main`; the phase gate opens a pull request and reads its run; then merge into `main` with `--no-ff`, push `main` alone, and read that run. (2026-12-19, decided on the recommendation.)
+
+### D2. Version number [Decided]
+
+- **Decision:** unchanged (0.1.6). (2026-12-19, decided on the recommendation: the campaign marks C12 "version: unchanged"; no behavior changes.)
+
+### D3. Where the plane list comes from [Decided]
+
+- **Decision:** from the level object's properties in the generated `schemas.json` whose schema is an array of element objects, read once at module load in `src/core/data/`; a test pins it to the five names in SPEC's level table, so a schema change that adds a list shows up as a failing test with the new name. (2026-12-19, decided on the recommendation: U4; `data` sits above `generated` in the module order, so every user may import it.)
+
+### D4. A gate against hand-written lists [Decided]
+
+- **Decision:** no new gate. After this plan no hand-written copy is left, and a word-level lint would have to guess which literal arrays are vocabulary. A test pins each derived list instead (S6). (2026-12-19, decided on the recommendation; the campaign item left the choice to this plan.)
+
+---
+
+## 3. Current state (2026-12-19, on `669951a`)
+
+- `walk.ts:41` decides text by `TEXT_FIELDS.has(key)`, `walk.ts:117` decides a template key by `KEY_TEMPLATE_FIELDS.has(key)`, `walk.ts:253` splits ranges with `RANGE`; `expressions.ts:14-26` repeats the same three decisions to list expressions for the rules check and for component defaults.
+- `components.ts:27` `MAP_KEY_FIELDS = {nodes, heights}` equals `expressions.ts:5` `KEY_TEMPLATE_FIELDS`.
+- `rules.ts:26` `FACT_SCOPES = {unit, building}` equals `params.ts:8` `RESERVED_NAMES`.
+- `index.ts:14` `NOT_EXPANDED` is `walk.ts:14` `TOP_LEVEL_ONLY` plus `provenance`.
+- `walk.ts:15` and `components.ts:21` write `PLANE_LISTS = [edges, spaces, openings, fixtures, equipment]`; `validate/model.ts:360` writes the same names with their element kinds.
+- Behavior is pinned by `test/evaluate*.test.ts`, the conformance fixtures, and the examples.
+
+---
+
+## 4. Behavior specification
+
+- **S1** `expressions.ts` exports one classifier that, given a value and the key it sits under, says whether it is a text, an expression, a template, or neither, and whether the keys of a table under that key are templates; `walk.ts` and `expressionsIn` both call it, and neither tests `TEXT_FIELDS`, `KEY_TEMPLATE_FIELDS`, or `RANGE` on its own.
+- **S2** For every value the walk evaluates in the fixtures and examples, `expressionsIn` lists exactly the expressions and template parts the walk evaluates (a test drives both over the examples and compares).
+- **S3** `MAP_KEY_FIELDS` and `FACT_SCOPES` no longer exist; their users use `KEY_TEMPLATE_FIELDS` and `RESERVED_NAMES`.
+- **S4** `NOT_EXPANDED` is built from `TOP_LEVEL_ONLY` and `provenance`, not written out.
+- **S5** The plane element arrays are derived from `schemas.json` in one module of `src/core/data/`, and `walk.ts`, `components.ts`, and `validate/model.ts` use it; no file under `src/core` writes the five names as an array literal.
+- **S6** A test pins the derived plane list to `edges`, `spaces`, `openings`, `fixtures`, `equipment` (SPEC's level table), and the classifier's text fields to `model.json`'s `text_fields`.
+- **S7** No behavior changes: all tests, fixtures, examples, and determinism checks give the same results as at `669951a`.
+
+### 4.1 What is added or changed
+
+| Kind | ID / path |
+| --- | --- |
+| Source | `src/core/evaluate/expressions.ts`, `walk.ts`, `components.ts`, `rules.ts`, `index.ts`, `params.ts`, `src/core/data/` (a lists module), `src/core/validate/model.ts` |
+| Tests | `test/evaluate.test.ts` (S2, S6), tests that import a removed name |
+
+---
+
+## 5. Machine-checkable goals
+
+Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `669951a`.
+
+| ID | Command | Pass condition |
+| --- | --- | --- |
+| `G-ED-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
+| `G-ED-PR` | the pull request's run | both jobs succeed |
+| `G-ED-MAIN` | the push run of `main` after the merge | one run, success |
+| `G-ED-GONE` | `git grep -nE 'MAP_KEY_FIELDS|FACT_SCOPES' -- src; git grep -nE '"edges", "spaces"' -- src/core ':!src/core/generated'` | both exit 1 |
+| `G-ED-SAME` | `git diff --exit-code 669951a -- spec conformance` | no diff |
+
+### 5.2 Tests
+
+| Test | What it checks | Task |
+| --- | --- | --- |
+| `test/evaluate.test.ts` agreement test | S2: over every example and evaluate fixture, the expressions the walk evaluates (recorded through the classifier) equal those `expressionsIn` lists | P1-1 |
+| `test/evaluate.test.ts` list pins | S6 | P1-1 |
+| the full suite, `G-MD-CONFORMANCE`, `G-MD-EXAMPLES`, `G-MD-DETERMINISM` | S7 | P1-1 |
+| `G-ED-GONE`, `G-MD-TYPES` | S3–S5 | P1-1 |
+
+### 5.3 Coverage table
+
+| S item | Aspect | Test or goal | Breakage that must make it fail | Task |
+| --- | --- | --- | --- | --- |
+| S1 | normal | the agreement test; a grep that `walk.ts` does not test `TEXT_FIELDS.has` | let the walk keep its own text test | P1-1 |
+| S2 | data | the agreement test | make `expressionsIn` skip `cases` branches | P1-1 |
+| S3 | normal | `G-ED-GONE` | keep `FACT_SCOPES` | P1-1 |
+| S4 | normal | a test that `NOT_EXPANDED` equals `TOP_LEVEL_ONLY` plus `provenance` | write it out again | P1-1 |
+| S5 | normal | `G-ED-GONE`; `G-MD-TYPES` | write the array in `components.ts` again | P1-1 |
+| S6 | data | the list pins | drop `fixtures` from the derivation | P1-1 |
+| S7 | side effects | the suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
+
+Coverage check (empty output and 0):
+
+```bash
+diff <(sed -n '/^## 4\./,/^## 5\./p' plans/evaluator-dedupe.md | grep -oE '\*\*S[0-9]+\*\*' | tr -d '*' | sort -u) \
+     <(sed -n '/^### 5\.3/,/^## 6\./p' plans/evaluator-dedupe.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
+sed -n '/^## 8\./,/^## 9\./p' plans/evaluator-dedupe.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
+```
+
+Findings of the independent audit that were not taken, and why: none yet.
+
+---
+
+## 6. Phases and tasks
+
+| ID | Task | Done condition |
+| --- | --- | --- |
+| P0-1 | Settle D1–D4 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/evaluator-dedupe.md` is 4 |
+| P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main evaluator-dedupe` |
+| P1-1 | §4 | the tests pass with 0 skipped; `G-ED-ALL`; `G-ED-GONE`; `G-ED-SAME`; the §5.3 breakages fail (noted in the commit message) |
+| P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P1-G | Pull request | `G-ED-PR` |
+| P1-3 | Merge into `main`, push | `G-ED-MAIN` |
+
+---
+
+## 7. Task dependencies and parallelism
+
+| ID | Depends on | Files |
+| --- | --- | --- |
+| P1-1 | P0-2 | the files of §4.1 |
+| P1-2 | P1-1 | `plans/evaluator-dedupe.md` |
+| P1-G | P1-2 | — |
+| P1-3 | P1-G | — |
+
+---
+
+## 8. Checks handed off to the user
+
+None. Every claim is decided by a command.
+
+---
+
+## 9. Log
+
+- Start of scope: `669951a` on `main`; 17 gates pass; 68 divergences
+
+---
+
+## 10. Risks
+
+- **R1. The classifier changes the walk's order of evaluation**: errors carry the first failing path, so a different order changes which error a broken document reports. The fixtures pin the reported code and path; any change shows there.

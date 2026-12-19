@@ -12,7 +12,7 @@ export type IRegion = readonly IRing[];
 
 type Location = "inside" | "boundary" | "outside";
 
-interface Q {
+export interface Q {
   readonly n: bigint;
   readonly d: bigint;
 }
@@ -30,17 +30,17 @@ function qAdd(a: Q, b: Q): Q {
   return q(a.n * b.d + b.n * a.d, a.d * b.d);
 }
 
-function qCmp(a: Q, b: Q): number {
+export function qCmp(a: Q, b: Q): number {
   const l = a.n * b.d;
   const r = b.n * a.d;
   return l < r ? -1 : l > r ? 1 : 0;
 }
 
-function sign(v: bigint): -1 | 0 | 1 {
+export function sign(v: bigint): -1 | 0 | 1 {
   return v < 0n ? -1 : v > 0n ? 1 : 0;
 }
 
-function cross(ax: bigint, ay: bigint, bx: bigint, by: bigint): bigint {
+export function cross(ax: bigint, ay: bigint, bx: bigint, by: bigint): bigint {
   return ax * by - ay * bx;
 }
 

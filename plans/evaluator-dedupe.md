@@ -46,7 +46,7 @@
 
 ### D4. A gate against hand-written lists [Decided]
 
-- **Decision:** no new gate. After this plan no hand-written copy is left, and a word-level lint would have to guess which literal arrays are vocabulary. A test pins each derived list instead (S6). (2026-12-19, decided on the recommendation; the campaign item left the choice to this plan.)
+- **Decision:** no new gate. After this plan no hand-written copy is left among the ones in scope (the ones kept are listed with reasons at the end of §5.3), and a word-level lint would have to guess which literal arrays are vocabulary. A test pins each derived list instead (S6). (2026-12-19, decided on the recommendation; the campaign item left the choice to this plan.)
 
 ---
 
@@ -63,12 +63,15 @@
 
 ## 4. Behavior specification
 
-- **S1** `expressions.ts` exports one classifier that, given a value and the key it sits under, says whether it is a text, an expression, a template, or neither, and whether the keys of a table under that key are templates; `walk.ts` and `expressionsIn` both call it, and neither tests `TEXT_FIELDS`, `KEY_TEMPLATE_FIELDS`, or `RANGE` on its own.
-- **S2** For every value the walk evaluates in the fixtures and examples, `expressionsIn` lists exactly the expressions and template parts the walk evaluates (a test drives both over the examples and compares).
+- **S1** `expressions.ts` exports one classifier that, given a value and the key it sits under, says whether it is a text, an expression, a template, or neither, whether the keys of a table under that key are templates, under which key each child is read (id-table values, repeat value lists, and include arguments under no field; `cases`' `then`/`else` under the parent's key; `when` under `when`), and whether `ext` is skipped (not inside an id table); `walk.ts`, `components.ts`, and `expressionsIn` call it, and none tests `TEXT_FIELDS`, `KEY_TEMPLATE_FIELDS`, `RANGE`, `startsWith("=")`, or `"ext"` for this on its own.
+- **S8** The classifier never throws, checks no structure, and evaluates nothing, so evaluation stays lazy: `[{when: "=true", then: 1}, {bogus: 1}, {else: 2}]` evaluates, `[{when: "=1/0", …}, {bogus: 1}, {else: …}]` is EVL-03 at `…cases.0.when`, `"{1/0} {"` is EVL-03, and `"x}y"` in the add of a rule that hits no unit is no error.
+- **S9** An include argument is read under no field by the walk and by `expressionsIn` alike: `params: {name: "=1/0"}` is evaluated (EVL-03) and listed.
+- **S2** The expressions the walk evaluates (recorded at `evalExpr`, the range ends, and each template part, as path and text) are a subset of what `expressionsIn` lists from the same roots (the document body without `NOT_EXPANDED`, each component body including imported libraries, each parameter default, each rule's add), over every fixture and example and a synthetic document with `cases` under a text field and under `nodes`, `ext` inside an id table, list and `a..b` ranges, an empty range, an include argument named like a text field, and a formatted key `{i:02}`; on documents that evaluate, every listed path is evaluated or has a reason (an unchosen branch, a false `when`, an empty range, a rule that hits nothing, an unused component).
 - **S3** `MAP_KEY_FIELDS` and `FACT_SCOPES` no longer exist; their users use `KEY_TEMPLATE_FIELDS` and `RESERVED_NAMES`.
-- **S4** `NOT_EXPANDED` is built from `TOP_LEVEL_ONLY` and `provenance`, not written out.
-- **S5** The plane element arrays are derived from `schemas.json` in one module of `src/core/data/`, and `walk.ts`, `components.ts`, and `validate/model.ts` use it; no file under `src/core` writes the five names as an array literal.
-- **S6** A test pins the derived plane list to `edges`, `spaces`, `openings`, `fixtures`, `equipment` (SPEC's level table), and the classifier's text fields to `model.json`'s `text_fields`.
+- **S4** `TOP_LEVEL` is built from the top-level properties of `schemas.json` and `TOP_LEVEL_ONLY`, and `NOT_EXPANDED` from `TOP_LEVEL_ONLY` and `provenance`; neither is written out.
+- **S10** `KEY_TEMPLATE_FIELDS` (the tables whose keys are node ids) is derived from `schemas.json` (the properties whose `propertyNames` refer to the id pattern), and the id pattern used by `components.ts` and `rules.ts` comes from `core.schema.json`'s `$defs/id`, in one place.
+- **S5** The plane element arrays are derived from `schemas.json` in one module of `src/core/data/` (the level's array properties whose items refer to an element object, resolving the `$ref` into `equipment.schema.json`), and `walk.ts`, `components.ts`, and `validate/model.ts` use it; no file under `src/core` writes the five names as a list.
+- **S6** A test pins the derived plane list, in order, to `edges`, `spaces`, `openings`, `fixtures`, `equipment` (SPEC's level table) with the kinds `edge`, `space`, `opening`, `fixture`, `equipment`; the order is behavior (`components.ts`' walk order, `mergeFragment`'s key order, validation's id order): a component body with `spaces: [{v: "=1/0"}]` and `edges: [{v: "=nope"}]` reports EVL-02 at the edges path.
 - **S7** No behavior changes: all tests, fixtures, examples, and determinism checks give the same results as at `669951a`.
 
 ### 4.1 What is added or changed
@@ -89,7 +92,7 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `669951a`.
 | `G-ED-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
 | `G-ED-PR` | the pull request's run | both jobs succeed |
 | `G-ED-MAIN` | the push run of `main` after the merge | one run, success |
-| `G-ED-GONE` | `git grep -nE 'MAP_KEY_FIELDS|FACT_SCOPES' -- src; git grep -nE '"edges", "spaces"' -- src/core ':!src/core/generated'` | both exit 1 |
+| `G-ED-GONE` | `git grep -nE 'MAP_KEY_FIELDS|FACT_SCOPES' -- src; git grep -nE '"edges", "spaces", "openings", "fixtures", "equipment"|\["edges", "edge"\]' -- src/core ':!src/core/generated'` | both exit 1 (the second skips `rules.ts`' fact table, which is out of scope) |
 | `G-ED-SAME` | `git diff --exit-code 669951a -- spec conformance` | no diff |
 
 ### 5.2 Tests
@@ -106,11 +109,14 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `669951a`.
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
 | S1 | normal | the agreement test; a grep that `walk.ts` does not test `TEXT_FIELDS.has` | let the walk keep its own text test | P1-1 |
-| S2 | data | the agreement test | make `expressionsIn` skip `cases` branches | P1-1 |
+| S2 | data | the agreement test (subset over all, reasons on success) | pass `undefined` for `then`/`else`; skip `ext` inside id tables; stop descending into repeat value lists | P1-1 |
 | S3 | normal | `G-ED-GONE` | keep `FACT_SCOPES` | P1-1 |
-| S4 | normal | a test that `NOT_EXPANDED` equals `TOP_LEVEL_ONLY` plus `provenance` | write it out again | P1-1 |
+| S4 | normal | a test of the derived sets; `git grep -c '"imports"' -- src/core/evaluate` counts one definition | write `NOT_EXPANDED` out again | P1-1 |
 | S5 | normal | `G-ED-GONE`; `G-MD-TYPES` | write the array in `components.ts` again | P1-1 |
-| S6 | data | the list pins | drop `fixtures` from the derivation | P1-1 |
+| S6 | data | the list pins in order with kinds; the component-body error order | sort the derived list; shift the kinds by one; skip the cross-file `$ref` | P1-1 |
+| S8 | effects not wanted | `evaluate.test.ts` the four inputs' codes and paths | check `cases` up front; check braces before rendering | P1-1 |
+| S9 | real path | `evaluate.components.test.ts` `params: {name: "=1/0"}` evaluated and listed | read include arguments under their names | P1-1 |
+| S10 | data | `evaluate.test.ts` derived `KEY_TEMPLATE_FIELDS` is `{nodes, heights}`; `G-ED-GONE`-style grep for the id pattern | write the set by hand | P1-1 |
 | S7 | side effects | the suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
 Coverage check (empty output and 0):
@@ -121,7 +127,13 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/evaluator-dedupe.md | grep -oE '\*\*S
 sed -n '/^## 8\./,/^## 9\./p' plans/evaluator-dedupe.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-ED-GONE` matched the out-of-scope fact table and missed `model.ts`' one-pair-per-line copy; the plane order is behavior (S6); laziness the fixtures do not pin (S8); the include-argument mismatch and the child-key part of the classifier (S1, S9); how to measure S2; `TOP_LEVEL`, `KEY_TEMPLATE_FIELDS`, and the id pattern as copies (S4, S10); the cross-file `$ref` (S5) were taken. Copies kept, with reasons:
+
+- `ROTATIONS` (`components.ts:28`) and the `Rotation` type: the schema's `rotation_deg` enum; a typed union cannot be derived at run time, and the four values are the spec's quarter turns.
+- `RULE_WRITES` (`rules.ts:27`): SPEC 5.11's list of what a rule may add, a rule of its own, not the plane list.
+- `params.ts`' `isExpression` and `rules.ts:123`: top-level parameters have no text field and a rule's `when` must be an expression, so their tests differ in meaning.
+- The two `namesIn` (`rules.ts:169`, `params.ts:416`): one collects dotted fact names, the other first names plus `as_of`; merging them is a design change for a later review.
+- Vocabulary pieces in validation and build (`plane.ts:134`, `building.ts:45`, `equipment.ts:20-21`, `heights.ts:192`, `features.ts:21`): SPEC's rule tables.
 
 ---
 
@@ -163,4 +175,4 @@ None. Every claim is decided by a command.
 
 ## 10. Risks
 
-- **R1. The classifier changes the walk's order of evaluation**: errors carry the first failing path, so a different order changes which error a broken document reports. The fixtures pin the reported code and path; any change shows there.
+- **R1. The classifier changes the walk's order of evaluation**: errors carry the first failing path, so a different order changes which error a broken document reports. The plan audit showed the fixtures do not catch this (checking `cases` up front or template braces first passed them all); S6 and S8 pin the cases it found.

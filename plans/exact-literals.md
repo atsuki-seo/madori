@@ -196,6 +196,7 @@ None. Every claim is decided by a command.
 - Start of scope: `bb9a675` on `main`; 16 gates pass; 66 divergences
 - Phase gates:
   - P1-G — pull request #8, run `50440974987` on `8725164` (success, both jobs)
+- End: every goal passes on `main` after the merge: 16 gates; 68 divergences; version 0.1.6
 - Changed outputs: no existing fixture or example; 2 hand-written cases added (`evaluate/case-evaluate-decimal_beyond_double`, `changes/case-changes-set_decimal_beyond_double`) with divergence entries (68 in all). `--param` cannot be a fixture (the export records the reference's parsed value), so `test/evaluate.test.ts` checks it
 
 ---

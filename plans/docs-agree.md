@@ -46,11 +46,11 @@
 
 ### D4. Who owns which description [Decided]
 
-- **Decision:** `conformance/FORMAT.md` owns the fixture format, the divergence entry's fields, and the adapter contract; README owns how to run and regenerate things (it is what a user reads first, and `test/readme.test.ts` runs its commands). `divergences.yaml`'s header, `scripts/adapters/README.md`, `scripts/lib/fixtures.ts`' header, and `src/core/generated/README.md` keep one sentence that points to the owner. `FORMAT.md` no longer says "the only description" of its own; it says it is the description of the format. (2026-12-19, decided on the recommendation.)
+- **Decision:** `conformance/FORMAT.md` owns the fixture format, the divergence entries (a new `## Divergences` section, written from `scripts/lib/fixtures.ts` and `scripts/conformance.ts`, which govern), the acceptance of last-unit differences, the runner's report and `--require`, and the adapter contract; README owns the commands that run and regenerate things (it is what a user reads first, and `test/readme.test.ts` runs its commands). Each other place replaces only the duplicated text with one sentence naming the owner's section; a fact found only there moves to the owner first; no file is deleted (`scripts/test-gates.sh` appends to `scripts/adapters/README.md` and `src/core/generated/README.md` to test `G-MD-ENGLISH`). `FORMAT.md` no longer says "the only description" of its own; it says it is the description of the format. (2026-12-19, decided on the recommendation.)
 
 ### D5. Numbers in README [Decided]
 
-- **Decision:** README keeps a number only when `test/readme.test.ts` compares it with the repository (today: the 98 rule codes, the limits table, the pinned versions, the version); the fixture count goes. (2026-12-19, decided on the recommendation: a test is cheaper than a count that drifts, and the count tells a user nothing they need.)
+- **Decision:** README states no count of repository contents except the rule codes (compared with `spec/definitions/rules.yaml` by a new test), the exported functions and classes, the limits table, the pinned versions, and the version, each compared by `test/readme.test.ts`; the fixture count goes. Constants of the spec or the code that README quotes (2^53, 4,300, 400 m, 0.5 mm, 1 mm²) are not counts and stay. The plan audit found `FORMAT.md`'s "Today's counts" and "about 10 MB today"; they go too (the minimums are `MIN_RECORDED` in `conformance/export.py`). (2026-12-19, decided on the recommendation: a test is cheaper than a count that drifts, and the count tells a user nothing they need.)
 
 ---
 
@@ -58,7 +58,9 @@
 
 - `README.md:193` says "`conformance/fixtures/` holds 1438 fixtures" (true now; 1388 at the review, against 1395).
 - `README.md:106` says `src/core/index.ts` "exports four functions and two error classes" (true now; the C5 plan's test compares the value exports with README).
-- Divergence fields: `README.md:254-` ("Reading `conformance/divergences.yaml`"), `conformance/FORMAT.md` (its divergences section), `conformance/divergences.yaml:1-15`.
+- Divergence fields: `README.md:254-` ("Reading `conformance/divergences.yaml`"), the last paragraph of `conformance/FORMAT.md`'s "Adapters" (`:303-307`; no section of its own), `conformance/divergences.yaml:1-15`. All three disagree with the code (`scripts/lib/fixtures.ts:383-407`, `scripts/conformance.ts:94-127`): README makes every field required and lists one type; the yaml header says "all required" and "needs only `case`"; none says that values must be non-empty, that an unknown type, a repeated case, or a non-mapping makes an entry incomplete, that `float-last-unit` needs `type` too, or that a listed case is accepted only when it fails (not when its adapter throws, which only `scripts/adapters/README.md:25-26` says).
+- Last-unit differences: `README.md:274-276` (too broad), `FORMAT.md:293-301`, the yaml header `:13-15`. The runner's report and `--require`: `README.md:205-206` (lists fewer fields), `FORMAT.md:309-317`.
+- `README.md:10` states 98 rule codes; no test compares it (it is right today).
 - Regeneration: README ("Regenerate the fixtures"), `conformance/FORMAT.md:7-13`, `src/core/generated/README.md:5-11` (with `pyyaml==6.0.5` written by hand; `conformance/requirements.txt` pins it).
 - Adapter contract: `conformance/FORMAT.md` ("Adapters", about line 265), `scripts/adapters/README.md`, `scripts/lib/fixtures.ts:1-9`.
 - `conformance/FORMAT.md:5` says "This file is the only description of their format."
@@ -68,13 +70,14 @@
 
 ## 4. Behavior specification
 
-- **S1** The fields of a divergence entry (`case`, `type` with its two values, `spec`, `reference`, `ts`, `test`, and which are required for each type) are described only in `conformance/FORMAT.md`; README and the header of `divergences.yaml` point to it and do not list the fields.
-- **S2** The regeneration commands are written only in README; `FORMAT.md` and `src/core/generated/README.md` point to README, and no file but `conformance/requirements.txt` names a package version.
+- **S1** The divergence entries (their fields, non-empty values, the two types and what each needs, when an entry is incomplete, when a listed case is accepted, the form of `test`) and the acceptance of last-unit differences are described only in `conformance/FORMAT.md`'s `## Divergences`, which agrees with the code; README and the header of `divergences.yaml` point to it and list no field.
+- **S8** The field and type names in `FORMAT.md`'s `## Divergences` are the strings of `REQUIRED_FIELDS` and `DIVERGENCE_TYPES` in `scripts/lib/fixtures.ts`.
+- **S2** No Markdown file but README gives the regeneration commands (`FORMAT.md` and `src/core/generated/README.md` point to README); no file outside `conformance/requirements.txt` pins a Python package.
 - **S3** The adapter contract is described only in `FORMAT.md`; `scripts/adapters/README.md` and `scripts/lib/fixtures.ts` point to it.
 - **S4** `FORMAT.md` does not claim to be the only description of anything.
-- **S5** README states no count of fixtures, tests, or divergences; each number README states is one `test/readme.test.ts` compares with the repository.
+- **S5** README states no count of repository contents except those of D5, and `test/readme.test.ts` compares each (the rule codes with `rules.yaml`).
 - **S6** `plans/ts-conformant-impl.md` begins (after its title) with one line that it is complete and that README describes the current layout; nothing else in it changes.
-- **S7** `test/readme.test.ts` still finds every command and claim it checked before (no check is removed, only moved to the owner it now points to).
+- **S7** `test/readme.test.ts` keeps every check it had (`numTotalTests` of its JSON report at least 25, the count at the start), and a section it cuts out of README must exist.
 
 ### 4.1 What is added or changed
 
@@ -94,28 +97,29 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `0653813`.
 | `G-DA-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines; 68 divergences |
 | `G-DA-PR` | the pull request's run | both jobs succeed |
 | `G-DA-MAIN` | the push run of `main` after the merge | one run, success |
-| `G-DA-ONE` | `git grep -lE 'reference: +what the reference|^ *#? *reference:' -- README.md conformance/FORMAT.md conformance/divergences.yaml`; `git grep -lE 'pyyaml==|PyYAML==' -- ':!conformance/requirements.txt' ':!spec' ':!plans'`; `git grep -n 'the only description' -- conformance` | the field list in `FORMAT.md` only; no pinned version outside `requirements.txt`; no "only description" |
-| `G-DA-CODE` | `git diff --exit-code 0653813 -- src spec conformance/fixtures conformance/cases scripts/*.ts scripts/*.sh` and the diff of `conformance/divergences.yaml` touches only lines starting with `#` | no code change |
-| `G-DA-PLAN` | `git diff 0653813 -- plans/ts-conformant-impl.md` | one added line, nothing removed |
+| `G-DA-ONE` | `grep -nE '^#\s+(case|type|spec|reference|ts|test):' conformance/divergences.yaml`; ``git grep -nE '^\| `(case|type|spec|reference|ts|test)` \|' -- README.md``; `git grep -nE 'pip install|-m venv|python3 conformance/export' -- '*.md' ':!README.md' ':!plans' ':!spec'`; `git grep -niE '(pyyaml|shapely|mpmath|jsonschema|numpy|referencing|attrs|rpds-py)[=<>~]=' -- ':!conformance/requirements.txt' ':!plans' ':!spec'`; `git grep -niE 'only (description|place)|sole (description|place)' -- conformance`; `git grep -nE '\{ ?"?ok"?:|kind: ?"?(eval|rejected)|default-exports?' -- scripts/adapters/README.md` and the same grep on `sed -n '1,/^$/p' scripts/lib/fixtures.ts` | every output empty; both adapter files name `FORMAT.md`'s Adapters |
+| `G-DA-CODE` | `git diff --name-only 0653813 -- . ':!plans/docs-agree.md'`; `diff <(git show 0653813:conformance/divergences.yaml | grep -vE '^(#|$)') <(grep -vE '^(#|$)' conformance/divergences.yaml)`; `diff <(git show 0653813:scripts/lib/fixtures.ts | sed '1,/^$/d') <(sed '1,/^$/d' scripts/lib/fixtures.ts)` | only documents, comments, and tests changed; both diffs empty |
+| `G-DA-PLAN` | `git diff --numstat 0653813 -- plans/ts-conformant-impl.md | cut -f1,2`; `sed -n 2,3p plans/ts-conformant-impl.md` | `1<TAB>0`; the line says complete and names README |
 
 ### 5.2 Tests
 
 | Test | What it checks | Task |
 | --- | --- | --- |
-| `test/readme.test.ts` | S5 (no fixture, test, or divergence count; each stated count compared), S7 (every check kept), S1–S3 (README points to `FORMAT.md` and lists no divergence field) | P1-1 |
+| `test/readme.test.ts` | S5 (no fixture, test, or divergence count; the rule codes compared), S7 (the cut-out sections exist), S1 and S8 (README lists no field; `FORMAT.md`'s names match `fixtures.ts`) | P1-1 |
 | `G-DA-ONE`, `G-DA-CODE`, `G-DA-PLAN` | S1–S4, S6 | P1-1 |
 
 ### 5.3 Coverage table
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | document | `G-DA-ONE`; `readme.test.ts` README lists no field names of an entry | keep the field list in README | P1-1 |
-| S2 | document | `G-DA-ONE` | keep `pyyaml==6.0.5` in `generated/README.md` | P1-1 |
-| S3 | document | a grep that `scripts/adapters/README.md` and `fixtures.ts`' header do not describe the return shape (`{ok:`) | keep the contract in `fixtures.ts` | P1-1 |
-| S4 | document | `G-DA-ONE` | keep "the only description" | P1-1 |
-| S5 | document | `readme.test.ts` a scan of README for a number followed by `fixtures`, `tests`, or `divergences` | write "holds 1438 fixtures" again | P1-1 |
+| S1 | document | `G-DA-ONE`; `readme.test.ts` README lists no field names of an entry | keep the field table in README | P1-1 |
+| S8 | document | `readme.test.ts` the names in `FORMAT.md`'s `## Divergences` against `fixtures.ts` | drop `test` from the section | P1-1 |
+| S2 | document | `G-DA-ONE` | keep `pyyaml==6.0.5` in `generated/README.md`; keep `FORMAT.md`'s regeneration block | P1-1 |
+| S3 | document | `G-DA-ONE` (the adapter greps) | keep the contract in `fixtures.ts` | P1-1 |
+| S4 | document | `G-DA-ONE` | write "the sole description" | P1-1 |
+| S5 | document | `readme.test.ts` a scan of README for a number followed by `fixtures`, `tests`, or `divergences`; the rule codes against `rules.yaml` | write "holds 1438 fixtures" again; write 97 rule codes | P1-1 |
 | S6 | document | `G-DA-PLAN` | edit another line of the old plan | P1-1 |
-| S7 | data | `readme.test.ts` (the count of `it` cases does not drop; the README commands still run) | delete a check | P1-1 |
+| S7 | data | `numTotalTests` at least 25; `readme.test.ts` a cut-out section exists | delete a check; rename `## Limits of this implementation` | P1-1 |
 
 Coverage check (empty output and 0):
 
@@ -125,7 +129,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/docs-agree.md | grep -oE '\*\*S[0-9]+
 sed -n '/^## 8\./,/^## 9\./p' plans/docs-agree.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-DA-ONE`'s first grep matched every entry of the yaml and nothing in README, `G-DA-CODE`'s unquoted globs missed `scripts/lib` and `scripts/adapters`, no test compared the 98 rule codes, `FORMAT.md` had no divergence section and disagreed with the code, S2–S4 had greps that rewording passed, deleting a file would hollow `test-gates.sh`'s English cases, S7 had no command, and more places repeated each other (last-unit differences, the runner's report). All were taken. Not taken: comparing README's layer order and hook list with `scripts/check-layers.ts` and `.githooks/pre-commit` (they agree today; left for the next review).
 
 ---
 
@@ -161,7 +165,7 @@ None. Every claim is decided by a command.
 
 ## 9. Log
 
-- Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures
+- Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures; `test/readme.test.ts` 25 tests
 
 ---
 

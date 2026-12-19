@@ -1,0 +1,22 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "component parameters named name and size take =2*m as an expression (SPEC 3.5)",
+ "claims": [
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 910}\ncomponents:\n  pt:\n    params:\n      name: {}\n      size: {}\n    nodes:\n      p: [=name, =size]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: pt, as: c, params: {name: =2*m, size: =2*m}}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "crash",
+   "exception": "TypeError",
+   "message": "can only concatenate str (not \"int\") to str"
+  }
+ }
+}

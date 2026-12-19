@@ -1,0 +1,39 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "repeat variables named label and size take =2*m as an expression (SPEC 3.5)",
+ "claims": [
+  "S16",
+  "S25"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 910}\nlisting: {title: a, remarks: [{repeat: [{label: [\"=2*m\"]}, {size: [\"=2*m\"]}], line: \"{label}/{size}\"}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "listing": {
+    "title": "a",
+    "remarks": [
+     {
+      "line": "=2*m/1820"
+     }
+    ]
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "4634a25228b23a11941ae0b4bd6a7d602166ba627737d0e5f20641983905cc85",
+    "params": {
+     "m": 910
+    }
+   }
+  }
+ }
+}

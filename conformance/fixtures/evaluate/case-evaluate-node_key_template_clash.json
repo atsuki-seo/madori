@@ -1,0 +1,52 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "the node table keys p1 and p{k} with k = 1 name one node twice (SPEC 5.4, EVL-17)",
+ "claims": [
+  "S19",
+  "S29"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {k: 1}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {p1: [0, 0], \"p{k}\": [5, 5]}}]}]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "p1": [
+           5,
+           5
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "f12c5ae02797d6d9c82e154cc44f6dc1622df4f3ad64b7d12aeca4ec914281e9",
+    "params": {
+     "k": 1
+    }
+   }
+  }
+ }
+}

@@ -837,7 +837,6 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
       "evaluate/case-evaluate-repeat_range_open_paren",
       "evaluate/case-evaluate-repeat_range_equals",
       "evaluate/case-evaluate-repeat_range_two_ranges",
-      "evaluate/case-evaluate-repeat_range_name_open_paren",
     ]) {
       expect(fail(fixtureSource(id)), id).toEqual({
         code: "EVL-06",
@@ -855,14 +854,18 @@ describe("the form of a range (evaluate-fixes S12-S14)", () => {
   ])("keeps the code of an end that parses but does not evaluate: %s is %s (S13)", (r, code) => {
     expect(range(r)).toEqual({ code, path: repeatPath });
   });
+
   it("keeps EVL-01 for an end that parses by SPEC but nests past this implementation's depth limit", () => {
     const deep = `${"(".repeat(300)}1${")".repeat(300)}`;
     expect(range(`1..${deep}`)).toEqual({ code: "EVL-01", path: repeatPath });
     expect(range(`${deep}..2`)).toEqual({ code: "EVL-01", path: repeatPath });
   });
 
-
   it("checks the form of both ends before evaluating either (S12)", () => {
     expect(range("zz..(2")).toEqual({ code: "EVL-06", path: repeatPath });
+    expect(fail(fixtureSource("evaluate/case-evaluate-repeat_range_name_open_paren"))).toEqual({
+      code: "EVL-06",
+      path: ["listing", "remarks", 0, "repeat"],
+    });
   });
 });

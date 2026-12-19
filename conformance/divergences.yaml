@@ -262,9 +262,9 @@
 - case: evaluate/case-evaluate-repeat_range_name_open_paren.json
   type: spec-governs
   spec: "5.6"
-  reference: "parses the end \"(2\" as an expression: EVL-01 at the repeat"
+  reference: "evaluates the start zz before parsing the end \"(2\": EVL-02 at the repeat"
   ts: "both ends are parsed before either is evaluated, and a range whose end does not parse is not of the form start..end (5.6): EVL-06 at the repeat"
-  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)"
+  test: "test/evaluate.test.ts > the form of a range (evaluate-fixes S12-S14) > checks the form of both ends before evaluating either (S12)"
 - case: evaluate/case-components-param_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.9"

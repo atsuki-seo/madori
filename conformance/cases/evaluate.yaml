@@ -311,13 +311,12 @@ cases:
           listing: {title: a, remarks: [{repeat: {i: "1..2..3"}, x: 1}]}
   - name: repeat_range_name_open_paren
     claims: [S26]
-    title: a range whose start is a parameter and whose end (2 does not parse (SPEC 5.6)
+    title: a range whose start zz is undefined and whose end (2 does not parse, so only parsing first gives EVL-06 (SPEC 5.6)
     evaluate:
       files:
         case.src.yaml: |
           madori: "1.0"
-          params: {n: 1}
-          listing: {title: a, remarks: [{repeat: {i: "n..(2"}, x: 1}]}
+          listing: {title: a, remarks: [{repeat: {i: "zz..(2"}, x: 1}]}
   - name: repeat_limit_exact_filtered
     claims: [S26]
     title: a range of exactly 100,000 values filtered by when to one element

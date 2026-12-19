@@ -68,17 +68,19 @@
 
 ## 4. Behavior specification
 
-- **S1** `madori evaluate <src> --param __proto__=7` (and `constructor=7`) is EVL-02, like any name the document lacks; a document that declares a parameter named `constructor` receives the value.
+- **S1** `madori evaluate <src> --param __proto__=7` (and `constructor=7`) is EVL-02, like any name the document lacks; a document that declares a parameter named `__proto__` (or `constructor`) receives the value.
+- **S13** An output path that is the same file as an input (for `--changes`, the change document or its base), compared by real path so a symbolic link counts, exits 1 and writes nothing.
+- **S14** A `--param` name ends at the first `=`; the rest is the value (`a=b=c` gives `b=c`, `a==1+1` the expression 2), and `a=` gives null.
 - **S2** The same `--param` name twice is a usage error naming the parameter.
-- **S3** An unknown option (`--paramm`, `-x`) anywhere after the command is a usage error.
+- **S3** An unknown option (`--paramm`, `-x`, `--param=top=5`, a lone `-`, `--`) anywhere after the command is a usage error and writes no file; `--` is not an end-of-options mark and `-` is not standard input or output.
 - **S4** `--changes` anywhere but right after `evaluate` is a usage error; `madori evaluate minimal_1k.yaml --changes` writes no file.
 - **S5** `--param` with `build`, with `validate`, or with `--changes` is a usage error.
-- **S6** `--help` or `-h` as the command or in any later position prints the usage to stdout, exits 0, and writes no file.
+- **S6** `--help` or `-h` as the command or in any later position prints the usage to stdout, exits 0, and writes no file, before any other check (also right after `--param` or `--changes`, and with an unknown command or option).
 - **S7** A usage error prints the message and the usage to stderr and exits 1, and writes no file.
-- **S8** An empty input file is rejected with a rule code (the code the evaluator and the validator give an empty document today), and exits 1.
-- **S9** An output path that cannot be written (a directory, a missing directory) prints `error: cannot write <path>: …` and exits 1.
+- **S8** An empty input file is rejected with a rule code (EVL-12 for `evaluate`, SCH-01 for `validate` and `build`, CHG-01 for a change document, as today), and exits 1.
+- **S9** A missing output directory is still created (README, the existing tests). An output path that cannot be written (a directory, a path through a file, a directory that cannot be created or written, a default `build` that is a file) prints `error: cannot write <path>: …`, exits 1, and leaves no new directory behind.
 - **S10** A path that starts with `-`, written `./-name`, is read as a path.
-- **S11** README's CLI section says that `--help` works anywhere, that options come after the command, that a path starting with `-` is written `./-name`, and that a repeated `--param` is an error.
+- **S11** README's CLI section says, in prose, that `--help` works anywhere, that options come after the command, that a path starting with `-` is written `./-name` and `-` is not standard input, that a repeated `--param` is an error, that the output cannot be an input, and that document errors print their rule code while usage and write errors do not.
 - **S12** `package.json`, `package-lock.json`, and README say 0.1.5.
 
 ### 4.1 What is added or changed
@@ -118,14 +120,16 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `60e238e`.
 | --- | --- | --- | --- | --- |
 | S1 | boundary | `cli.test.ts` `__proto__`, `constructor`, a declared `constructor` | store params in a plain object | P1-1 |
 | S2 | normal | `cli.test.ts` two `--param w=` | let the later win | P1-1 |
-| S3 | normal | `cli.test.ts` `--paramm`, `-x` before and after paths | ignore unknown options | P1-1 |
+| S3 | normal | `cli.test.ts` `--paramm`, `-x`, `--param=top=5`, `-`, `--`, before and after paths | treat only `-[a-z]…` as options | P1-1 |
 | S4 | real path | `cli.test.ts` trailing `--changes`; the directory has no new file | read it as the output path | P1-1 |
 | S5 | normal | `cli.test.ts` `build`, `validate`, `--changes` with `--param` | accept and ignore | P1-1 |
-| S6 | normal | `cli.test.ts` `--help`, `-h` as command and after each command | recognize only as the command | P1-1 |
-| S7 | real path | `cli.test.ts` every usage error: exit 1, stderr has the usage, no file | exit 0 | P1-1 |
+| S6 | normal | `cli.test.ts` `--help`, `-h` as command, after each command, after `--param`, with an unknown command | handle `--help` while reading the arguments | P1-1 |
+| S7 | real path | `cli.test.ts` every usage error (with `--param =5`, a trailing `--param`, `--changes` twice): exit 1, stderr has the usage, no file | exit 0 | P1-1 |
 | S8 | boundary | `cli.test.ts` empty file for `evaluate`, `validate`, `build` | throw on empty input | P1-1 |
-| S9 | real path | `cli.test.ts` output path that is a directory and one under a missing directory | let the Node error through | P1-1 |
+| S9 | real path | `cli.test.ts` a directory, a path through a file, a default `build` that is a file; no new directory left (the listing includes directories) | let the Node error through; keep the made directory | P1-1 |
 | S10 | effects not wanted | `cli.test.ts` `./-name.yaml` | reject every `-` in a path | P1-1 |
+| S13 | boundary | `cli.test.ts` `evaluate s.yaml s.yaml`, `--changes c.yaml <base>`, an output linked to the input | compare path strings only | P1-1 |
+| S14 | boundary | `cli.test.ts` `a=b=c`, `a==1+1`, `a=` | split at the last `=` | P1-1 |
 | S11 | document | `readme.test.ts` | drop the README lines | P1-1 |
 | S12 | document | `readme.test.ts`, `G-CA-VERSION` | bump only `package.json` | P1-1 |
 
@@ -137,7 +141,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/cli-args.md | grep -oE '\*\*S[0-9]+\*
 sed -n '/^## 8\./,/^## 9\./p' plans/cli-args.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `__proto__` declared (S1), an output that overwrites an input (S13), `--param=`, `-`, `--` (S3), the missing-directory case that README promises (S9), `--help` first (S6), the leftover directory, the default `build` as a file, `=` in values (S14), more usage errors, empty change documents, and README's rule-code sentence were taken. Not taken: typing mistakes such as `build a b` where `b` is a wanted file — no command can tell them from intent.
 
 ---
 

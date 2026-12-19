@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -58,8 +58,10 @@ function tracked(...pathspecs: string[]): { path: string; text: string }[] {
     encoding: "utf8",
   });
   expect(r.status, r.stderr).toBe(0);
-  const paths = [...new Set(r.stdout.split("\0").filter((p) => p !== "" && existsSync(join(ROOT, p))))];
-  return paths.map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
+  // `.venv/` in .gitignore does not ignore a .venv that is a symlink, so --others lists it.
+  const paths = new Set(r.stdout.split("\0").filter((p) => p !== ""));
+  const files = [...paths].filter((p) => existsSync(join(ROOT, p)) && statSync(join(ROOT, p)).isFile());
+  return files.map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
 }
 
 const skipped = (line: string) => NOT_RUN.some((s) => s.pattern.test(line));

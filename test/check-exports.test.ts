@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,7 +16,8 @@ afterEach(() => {
 
 type Tree = Record<string, string[]>;
 
-function check(tree: Tree, untracked: Tree = {}) {
+// `links` maps the path of an untracked symbolic link to its target, relative to the link.
+function check(tree: Tree, untracked: Tree = {}, links: Record<string, string> = {}) {
   dir = mkdtempSync(join(tmpdir(), "madori-exports-"));
   const git = (...args: string[]) => {
     const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -32,6 +33,7 @@ function check(tree: Tree, untracked: Tree = {}) {
   write(tree);
   git("add", "-A");
   write(untracked);
+  for (const [path, target] of Object.entries(links)) symlinkSync(target, join(dir, path));
   const r = spawnSync(TSX, [SCRIPT], { cwd: dir, encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
@@ -88,6 +90,27 @@ describe("check-exports", { timeout: 30_000 }, () => {
     ],
   ])("exits 2 on %s (S4)", (_, extra, message) => {
     expect(check({ ...CLEAN, ...extra })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it.each([
+    // The reader blanks the file before check-exports.ts reads it file by file, so this message names no file.
+    [
+      "a template literal still open at the end of a file",
+      { "src/c.ts": ["export const c = `", 'import { used } from "./a.ts";'] },
+      "a template literal opened on line 1 is still open at the end of the file",
+    ],
+    [
+      "an absolute specifier",
+      { "test/x.test.ts": ['import { used } from "/src/a.ts";'] },
+      "test/x.test.ts: an absolute specifier: /src/a.ts",
+    ],
+  ])("exits 2 on %s, as check-layers does", (_, extra, message) => {
+    expect(check({ ...CLEAN, ...extra })).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("exits 2 on an untracked symbolic link under src/, as check-layers does", () => {
+    const r = check(CLEAN, {}, { "src/c.ts": "./a.ts" });
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/c.ts: a symbolic link\n" });
   });
 
   it("allows export default outside src/ (S4)", () => {

@@ -1,6 +1,7 @@
 // TypeScript 7 has no compiler API, so this reads the source as text. It throws Unsupported on any import or
 // export form it does not know, so a form it misses cannot hide an import or an export.
 import { execFileSync } from "node:child_process";
+import { lstatSync } from "node:fs";
 import { posix } from "node:path";
 
 const ID = "[A-Za-z_$][\\w$]*";
@@ -17,16 +18,24 @@ export type Form =
   | { kind: "reexport"; spec: string; items: [string, string][]; type: TypeMark; span: [number, number] }
   | { kind: "declaration"; name: string; value: boolean; span: [number, number] };
 
+// A symbolic link under src/ loads its target, which the text of the link's own path does not name.
 export function gitFiles(...paths: string[]): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths], {
+  const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths], {
     encoding: "utf8",
   })
     .split("\0")
     .filter(Boolean);
+  const links = files.filter((f) => f.startsWith("src/") && lstatSync(f, { throwIfNoEntry: false })?.isSymbolicLink());
+  if (links.length > 0) throw new Unsupported(links.map((f) => `${f}: a symbolic link`).join("\n"));
+  return files;
 }
 
+// A specifier that names a file: relative, absolute, or a file: URL. Bare names are packages.
+const isPath = (spec: string) => /^(?:\.|\/|file:)/.test(spec);
+
 export function resolveImport(listed: ReadonlySet<string>, from: string, spec: string): string | undefined {
-  if (!spec.startsWith(".")) return undefined;
+  if (!isPath(spec)) return undefined;
+  if (!spec.startsWith(".")) throw new Unsupported(`an absolute specifier: ${spec}`);
   const target = posix.normalize(posix.join(posix.dirname(from), spec));
   if (!listed.has(target)) throw new Unsupported(`cannot resolve: ${spec}`);
   return target;
@@ -49,28 +58,49 @@ function typeMark(statement: string | undefined, list: string | undefined): Type
   return items.length > 0 && items.every((item) => /^type\s/.test(item)) ? "specifiers" : "none";
 }
 
-function regexMayStart(text: string, at: number): boolean {
+// `/` after `)` divides, unless the parentheses hold the condition of `if`, `while`, or `for`, after which a
+// statement, and so a regular expression, may start. `code` is blanked up to `at`.
+function regexMayStart(code: readonly string[], at: number): boolean {
   let k = at - 1;
-  while (k >= 0 && /\s/.test(text[k]!)) k--;
-  if (k < 0 || "(,=:[!&|?{};+-*%<>~^".includes(text[k]!)) return true;
+  while (k >= 0 && /\s/.test(code[k]!)) k--;
+  if (k < 0 || "(,=:[!&|?{};+-*%<>~^".includes(code[k]!)) return true;
+  if (code[k] === ")") return closesCondition(code, k);
   return /(?:^|[^\w$])(?:return|typeof|case|do|else|in|of|void|yield|await|throw|delete|new)$/.test(
-    text.slice(Math.max(0, k - 10), k + 1),
+    code.slice(Math.max(0, k - 10), k + 1).join(""),
   );
 }
 
+function closesCondition(code: readonly string[], close: number): boolean {
+  let depth = 0;
+  for (let k = close; k >= 0; k--) {
+    if (code[k] === ")") depth++;
+    else if (code[k] === "(" && --depth === 0) {
+      return /(?<![\w$.])(?:if|while|for(?:\s+await)?)\s*$/.test(code.slice(Math.max(0, k - 16), k).join(""));
+    }
+  }
+  return false;
+}
+
+const lineOf = (text: string, at: number) => text.slice(0, at).split("\n").length;
+
+// Throws Unsupported when a template literal or block comment is still open at the end of the file: the
+// rest of the file would be blanked, and the imports in it lost.
 export function blankCommentsAndLiterals(text: string): string {
   const out = text.split("");
   const blank = (from: number, to: number) => {
     for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " ";
   };
-  const substitutions: number[] = [];
+  const open = (what: string, at: number) =>
+    new Unsupported(`a ${what} opened on line ${lineOf(text, at)} is still open at the end of the file`);
+  const substitutions: { depth: number; start: number }[] = [];
   let depth = 0;
-  const templateFrom = (from: number): number => {
+  const templateFrom = (from: number, start: number): number => {
     let k = from;
     while (k < text.length && text[k] !== "`" && !text.startsWith("${", k)) k += text[k] === "\\" ? 2 : 1;
+    if (k >= text.length) throw open("template literal", start);
     blank(from, k);
     if (!text.startsWith("${", k)) return k + 1;
-    substitutions.push(depth++);
+    substitutions.push({ depth: depth++, start });
     return k + 2;
   };
   let i = 0;
@@ -83,10 +113,10 @@ export function blankCommentsAndLiterals(text: string): string {
       i = end;
     } else if (text.startsWith("/*", i)) {
       const found = text.indexOf("*/", i + 2);
-      const end = found < 0 ? text.length : found + 2;
-      blank(i, end);
-      i = end;
-    } else if (c === '"' || c === "'" || (c === "/" && regexMayStart(text, i))) {
+      if (found < 0) throw open("block comment", i);
+      blank(i, found + 2);
+      i = found + 2;
+    } else if (c === '"' || c === "'" || (c === "/" && regexMayStart(out, i))) {
       let k = i + 1;
       let inClass = false;
       while (k < text.length && text[k] !== "\n" && (text[k] !== c || inClass)) {
@@ -98,17 +128,17 @@ export function blankCommentsAndLiterals(text: string): string {
       blank(i + 1, k);
       i = k + 1;
     } else if (c === "`") {
-      i = templateFrom(i + 1);
-    } else if (c === "}" && substitutions.at(-1) === depth - 1) {
-      substitutions.pop();
+      i = templateFrom(i + 1, i);
+    } else if (c === "}" && substitutions.at(-1)?.depth === depth - 1) {
       depth--;
-      i = templateFrom(i + 1);
+      i = templateFrom(i + 1, substitutions.pop()!.start);
     } else {
       if (c === "{") depth++;
       else if (c === "}") depth--;
       i++;
     }
   }
+  if (substitutions.length > 0) throw open("template literal", substitutions[0]!.start);
   return out.join("");
 }
 
@@ -175,7 +205,7 @@ export function* forms(text: string, code: string, inSrc: boolean): Generator<Fo
     const limit = heads[k + 1] ?? code.length;
     let m: RegExpExecArray | null;
     if ((m = matchAt(IMPORT, code, at)) !== null) {
-      if (m[4] !== undefined && raw(m, 6).startsWith(".")) throw new Unsupported(`import * as ${m[4]}`);
+      if (m[4] !== undefined && isPath(raw(m, 6))) throw new Unsupported(`import * as ${m[4]}`);
       const names = m[3] === undefined ? [] : braceItems(m[3]).map(([name]) => name);
       readTo = at + m[0].length;
       const all = m[2] === undefined ? names : ["default", ...names];
@@ -206,7 +236,7 @@ export function* forms(text: string, code: string, inSrc: boolean): Generator<Fo
     yield { kind: "import", spec: raw(m, 3), names, type: "none" };
   }
   for (const m of code.matchAll(LITERAL_IMPORT)) {
-    if (raw(m, 2).startsWith(".") && !destructured.has(m.index)) {
+    if (isPath(raw(m, 2)) && !destructured.has(m.index)) {
       throw new Unsupported(`${text.slice(m.index, m.index + m[0].length)} without destructuring`);
     }
   }

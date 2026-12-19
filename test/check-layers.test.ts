@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,7 +15,8 @@ afterEach(() => {
 
 type Tree = Record<string, string[]>;
 
-function check(tree: Tree) {
+// `links` maps the path of a symbolic link to its target, relative to the link.
+function check(tree: Tree, links: Record<string, string> = {}) {
   dir = mkdtempSync(join(tmpdir(), "madori-layers-"));
   const git = (...args: string[]) => {
     const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -26,6 +27,7 @@ function check(tree: Tree) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), `${lines.join("\n")}\n`);
   }
+  for (const [path, target] of Object.entries(links)) symlinkSync(target, join(dir, path));
   git("add", "-A");
   const r = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -159,6 +161,20 @@ describe("check-layers", { timeout: 30_000 }, () => {
     expect(check({ ...CLEAN, ...extra })).toEqual(failed(...chains.map((c) => `${c} ${LOADS_EVALUATOR}`)));
   });
 
+  it.each([".mts", ".cts", ".tsx", ".js", ".cjs"])("reads a %s file of changes that relays the evaluator (S4, S12)", (ext) => {
+    const r = check({
+      ...CLEAN,
+      "src/core/changes/index.ts": [`import { relay } from "./relay${ext}";`, "export const change = relay;"],
+      [`src/core/changes/relay${ext}`]: ['import { walk } from "../evaluate/walk.ts";', "export const relay = walk;"],
+    });
+    expect(r).toEqual(
+      failed(
+        `src/core/changes/index.ts -> src/core/changes/relay${ext} -> src/core/evaluate/walk.ts ${LOADS_EVALUATOR}`,
+        `src/core/changes/relay${ext} -> src/core/evaluate/walk.ts ${LOADS_EVALUATOR}`,
+      ),
+    );
+  });
+
   it("names every file of changes that loads the evaluator and every cycle (S5)", () => {
     const r = check({
       ...CLEAN,
@@ -251,6 +267,44 @@ describe("check-layers", { timeout: 30_000 }, () => {
   });
 
   it.each([
+    ["if", "if (s)"],
+    ["while", "while (s)"],
+    ["for", "for (const c of s)"],
+  ])("reads / after the condition of %s as a regular expression (S13)", (_, head) => {
+    const r = check({
+      ...CLEAN,
+      "src/core/num/rational.ts": [
+        'const s = "x";',
+        `${head} /\`/.test(s);`,
+        'import { load } from "../evaluate/load.ts";',
+        "export const one = load(1);",
+      ],
+    });
+    expect(r).toEqual(failed("src/core/num/rational.ts -> src/core/evaluate/load.ts (num 0 imports evaluate 6)"));
+  });
+
+  it("reads / after other parentheses as a division (S13)", () => {
+    const r = check({
+      ...CLEAN,
+      "src/core/num/rational.ts": [
+        "const n = 4;",
+        "const half = (n) / 2, t = `/`;",
+        'import { load } from "../evaluate/load.ts";',
+        "export const one = load(half) + t.length;",
+      ],
+    });
+    expect(r).toEqual(failed("src/core/num/rational.ts -> src/core/evaluate/load.ts (num 0 imports evaluate 6)"));
+  });
+
+  it("exits 2 on a symbolic link under src/ (S14)", () => {
+    const r = check(
+      { ...CLEAN, "src/core/evaluate/walk.ts": ["export const walk = 1;"], "src/core/changes/index.ts": ['import "./walk.ts";'] },
+      { "src/core/changes/walk.ts": "../evaluate/walk.ts" },
+    );
+    expect(r).toEqual({ status: 2, stdout: "", stderr: "src/core/changes/walk.ts: a symbolic link\n" });
+  });
+
+  it.each([
     [
       "a top module with no rank",
       { "src/core/render/index.ts": ["export const r = 1;"] },
@@ -285,6 +339,39 @@ describe("check-layers", { timeout: 30_000 }, () => {
       "src/core/num/rational.ts: cannot resolve: ./missing.ts",
     ],
     [
+      "a file of src/ that has no place, of an extension it does not read",
+      {
+        "src/core/stray.txt": ["walk"],
+        "src/core/changes/index.ts": ['import "../stray.txt";'],
+      },
+      "src/core/stray.txt: not in a top module of src/\nsrc/core/changes/index.ts: imports src/core/stray.txt, which has no place in the order",
+    ],
+    [
+      "an absolute specifier",
+      { "src/core/changes/index.ts": ['import { walk } from "/src/core/evaluate/walk.ts";'] },
+      "src/core/changes/index.ts: an absolute specifier: /src/core/evaluate/walk.ts",
+    ],
+    [
+      "a file: specifier",
+      { "src/core/changes/index.ts": ['const { walk } = await import("file:///src/core/evaluate/walk.ts");'] },
+      "src/core/changes/index.ts: an absolute specifier: file:///src/core/evaluate/walk.ts",
+    ],
+    [
+      "a template literal still open at the end of a file",
+      { "src/core/num/rational.ts": ["export const one = 1;", "const t = `", 'import { load } from "../evaluate/load.ts";'] },
+      "src/core/num/rational.ts: a template literal opened on line 2 is still open at the end of the file",
+    ],
+    [
+      "a substitution still open at the end of a file",
+      { "src/core/num/rational.ts": ["export const one = 1;", "const t = `${one", 'import { load } from "../evaluate/load.ts";'] },
+      "src/core/num/rational.ts: a template literal opened on line 2 is still open at the end of the file",
+    ],
+    [
+      "a block comment still open at the end of a file",
+      { "src/core/num/rational.ts": ["export const one = 1;", "/*", 'import { load } from "../evaluate/load.ts";'] },
+      "src/core/num/rational.ts: a block comment opened on line 2 is still open at the end of the file",
+    ],
+    [
       "an import( of a template literal",
       { "src/cli/madori.mjs": ["const { main } = await import(`./main.ts`);"] },
       "src/cli/madori.mjs: import( of a computed specifier: import(`./main.ts`);",
@@ -294,7 +381,7 @@ describe("check-layers", { timeout: 30_000 }, () => {
       { "src/cli/madori.mjs": ['const path = "./main.ts";', "const { main } = await import(path);"] },
       "src/cli/madori.mjs: import( of a computed specifier: import(path);",
     ],
-  ])("exits 2 on %s (S6)", (_, extra, message) => {
+  ])("exits 2 on %s (S6, S12-S14)", (_, extra, message) => {
     const r = check({ ...CLEAN, ...extra });
     expect(r).toEqual({ status: 2, stdout: "", stderr: expect.stringContaining(message) });
   });
@@ -303,7 +390,7 @@ describe("check-layers", { timeout: 30_000 }, () => {
     expect(check({ "package.json": ["{}"] })).toEqual({
       status: 2,
       stdout: "",
-      stderr: "no tracked .ts or .mjs file under src/\n",
+      stderr: "no tracked .ts, .mts, .cts, .tsx, .js, .mjs, .cjs file under src/\n",
     });
   });
 

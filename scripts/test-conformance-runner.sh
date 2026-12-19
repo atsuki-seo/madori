@@ -175,6 +175,9 @@ divergence "$EXPR_OK" full
 run "3a divergence listing a matching case is stale" 1 "r.stale === 1 && r.failed === 0 && r.incomplete === 0" --require
 restore
 run "3b removing it passes" 0 "r.stale === 0" --require
+printf -- '- case: test_rules-0001.json\n  type: float-last-unit\n' > "$TMP/divergences.yaml"
+run "3c divergence whose case names no kind is stale" 1 "r.stale === 1 && r.incomplete === 0 && r.failed === 0" --require
+restore
 
 change_expect
 divergence "$EXPR_OK" partial

@@ -290,6 +290,10 @@ sed -i '0,/text: /s/text: /text: changed /' "$COPY/spec/definitions/rules.yaml"
 gate_case "S4 G-MD-MODEL-FRESH fails when the export changes rules.json" fail G-MD-MODEL-FRESH \
   "src/core/generated/rules.json"
 restore
+sed -i '0,/stage: validate/s/stage: validate/stage: schema/' "$COPY/spec/definitions/rules.yaml"
+gate_case "S4 G-MD-MODEL-FRESH fails when a rule's stage changes rule-codes.ts" fail G-MD-MODEL-FRESH \
+  "src/core/generated/rule-codes.ts"
+restore
 rm "$COPY/conformance/export_model.py"
 gate_case "S5 G-MD-MODEL-FRESH fails when its export script is missing" fail G-MD-MODEL-FRESH
 restore

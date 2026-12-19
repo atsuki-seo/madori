@@ -1,11 +1,7 @@
-// Exits 1 on an import between the top modules of src/ against their order, on a file of changes that loads
-// the evaluator, and on a cycle of value imports between files of src/; exits 2 on a file it cannot place or
-// read, and when it reads no file or no import between modules.
 import { readFileSync } from "node:fs";
 import { blankCommentsAndLiterals, forms, gitFiles, resolveImport, type TypeMark, Unsupported } from "./lib/imports.ts";
 
 const ROOT_FILE = "src/core/index.ts";
-// A file may import a file of its own top module or of a lower rank, not one of another module of its rank.
 const CORE_RANKS: ReadonlyMap<string, number> = new Map([
   ["generated", 0],
   ["num", 0],

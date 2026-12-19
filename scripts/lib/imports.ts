@@ -166,7 +166,6 @@ function matchAt(re: RegExp, text: string, at: number): RegExpExecArray | null {
   return re.exec(text);
 }
 
-// Under src/, `export default` and an `import(…)` of anything but a quoted string are not read.
 export function* forms(text: string, code: string, inSrc: boolean): Generator<Form> {
   const raw = (m: RegExpExecArray, group: number) => text.slice(...m.indices![group]!);
   const heads = [...code.matchAll(KEYWORD)].map((k) => k.index);

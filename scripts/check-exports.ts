@@ -1,4 +1,3 @@
-// Exits 2 on an import of a name it did not read as an export, so a form it misses cannot hide an export.
 import { readFileSync } from "node:fs";
 import { blankCommentsAndLiterals, forms, gitFiles, resolveImport, Unsupported } from "./lib/imports.ts";
 

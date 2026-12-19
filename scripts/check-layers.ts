@@ -18,6 +18,7 @@ const CLI_RANK = 9;
 const OUTSIDE_THE_ORDER = "package.json";
 const CHANGES = "src/core/changes/";
 const EVALUATOR = new Set(["index.ts", "walk.ts", "rules.ts", "components.ts"].map((f) => `src/core/evaluate/${f}`));
+const READABLE = [".ts", ".mts", ".cts", ".tsx", ".js", ".mjs", ".cjs"];
 
 interface Edge {
   from: string;
@@ -94,11 +95,11 @@ function evaluatorLoads(next: ReadonlyMap<string, readonly string[]>): string[] 
 
 function main(): number {
   const listed = new Set(gitFiles());
-  const files = gitFiles("src").filter((f) => /\.(ts|mjs)$/.test(f));
+  const files = gitFiles("src").filter((f) => READABLE.some((ext) => f.endsWith(ext)));
   const errors: string[] = [];
   const places = new Map<string, Place>();
   for (const file of listed) {
-    if (!file.startsWith("src/") || !/\.(ts|mjs|json)$/.test(file)) continue;
+    if (!file.startsWith("src/")) continue;
     const p = place(file);
     if (typeof p === "string") errors.push(`${file}: ${p}`);
     else places.set(file, p);
@@ -126,14 +127,14 @@ function main(): number {
     const b = places.get(to);
     if (a === undefined || to === OUTSIDE_THE_ORDER) continue;
     if (b === undefined) {
-      if (!to.startsWith("src/")) errors.push(`${from}: imports ${to}, which is outside src/`);
+      errors.push(`${from}: imports ${to}, which ${to.startsWith("src/") ? "has no place in the order" : "is outside src/"}`);
       continue;
     }
     if (a.module === b.module) continue;
     between++;
     if (b.rank >= a.rank) findings.push(`${from} -> ${to} (${a.module} ${a.rank} imports ${b.module} ${b.rank})`);
   }
-  if (files.length === 0) errors.push("no tracked .ts or .mjs file under src/");
+  if (files.length === 0) errors.push(`no tracked ${READABLE.join(", ")} file under src/`);
   else if (between === 0 && errors.length === 0) errors.push("no import between top modules");
   if (errors.length > 0) {
     for (const e of errors) console.error(e);

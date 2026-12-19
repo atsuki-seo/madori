@@ -114,6 +114,15 @@ describe("build with a malformed ruleset (S14)", () => {
   });
 });
 
+describe("the public build (S15)", () => {
+  it("returns ok with result, or ok with items, and not the model the core builds", () => {
+    const r = evaluate("/d.yaml", { readFile: files({ "/d.yaml": MINIMAL }) });
+    if (!r.ok) throw r.error;
+    expect(Object.keys(build(r.doc))).toEqual(["ok", "result"]);
+    expect(Object.keys(build({ ...r.doc, buildings: [] }))).toEqual(["ok", "items"]);
+  });
+});
+
 // The whole public path on one input: every failure is a result that names a rule code. build throws
 // only RulesetError, and the bundled ruleset is valid.
 function runAll(op: "evaluate" | "changes", entry: string, readFile: ReadFile): string[] {

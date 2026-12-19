@@ -1,3 +1,4 @@
+import { field } from "../data/access.ts";
 import type { DataMap } from "../data/index.ts";
 import { type Point, toGrid } from "../geom/arc.ts";
 import { boxIndex, boxOf, type PointQuery } from "../geom/box.ts";
@@ -13,7 +14,6 @@ import {
   storeyNumber,
   unitTypeOf,
 } from "../validate/model.ts";
-import { field } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 
 type Beyond = "outdoor" | "other_unit" | "common_area";

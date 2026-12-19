@@ -21,6 +21,7 @@
 // - Every IRegion is in grid units (mm × GRID, geom/arc.ts), so arcs approximated within 0.5 mm and
 //   straight edges share one exact coordinate system (SPEC 8.2, S54, S55).
 
+import { field, list } from "../data/access.ts";
 import type { Data, DataMap } from "../data/index.ts";
 import { PLANE_ELEMENTS } from "../data/lists.ts";
 import model from "../generated/model.json" with { type: "json" };
@@ -95,14 +96,6 @@ interface SideConflict {
 type MutableSides = { left: string | undefined; right: string | undefined };
 
 const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
-
-function field(d: DataMap, key: string): Data | undefined {
-  return Object.hasOwn(d, key) ? d[key] : undefined;
-}
-
-function list(d: DataMap, key: string): readonly DataMap[] {
-  return (field(d, key) ?? []) as readonly DataMap[];
-}
 
 function point(d: Data | undefined): Point {
   const [x, y] = d as readonly [bigint, bigint];

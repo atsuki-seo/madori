@@ -1,4 +1,5 @@
 import { type Data, type DataMap, dataNumber, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { PLANE_LISTS } from "../data/plane.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import type { Rotation } from "../geom/transform.ts";
@@ -18,11 +19,10 @@ interface Component {
 export type ComponentTable = ReadonlyMap<string, Component>;
 
 const ID = /^[a-z][a-z0-9_]*$/;
-const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
 const BODY_FIELDS = new Set(["params", "nodes", "include", ...PLANE_LISTS]);
 // The body is walked in this order whatever order it is written in, as the reference does, so a body
 // with several errors reports the same first one (S91).
-const WALK_ORDER = ["nodes", ...PLANE_LISTS] as const;
+const WALK_ORDER = ["nodes", ...PLANE_LISTS];
 const REFS = new Set(model.REF_FIELDS);
 const ROTATIONS = new Set([0n, 90n, 180n, 270n]);
 

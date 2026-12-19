@@ -22,6 +22,7 @@
 //   straight edges share one exact coordinate system (SPEC 8.2, S54, S55).
 
 import type { Data, DataMap } from "../data/index.ts";
+import { PLANE_ELEMENTS } from "../data/plane.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { edgeLength, GRID, gridRing, type Point, type RingVertex } from "../geom/arc.ts";
 import { type IPoint, type IRegion, isValidRegion, twiceSignedArea } from "../geom/exact.ts";
@@ -343,9 +344,9 @@ export class IdScope {
   }
 
   addPlane(plane: DataMap): void {
-    for (const [key, kind] of PLANE_ELEMENTS) {
+    for (const { list: key, kind } of PLANE_ELEMENTS) {
       for (const el of list(plane, key)) {
-        this.add(kind, el);
+        this.add(kind as ElementKind, el);
         if (kind === "equipment") this.addCircuits(el);
       }
     }
@@ -357,13 +358,6 @@ export class IdScope {
   }
 }
 
-const PLANE_ELEMENTS: readonly (readonly [string, ElementKind])[] = [
-  ["edges", "edge"],
-  ["spaces", "space"],
-  ["openings", "opening"],
-  ["fixtures", "fixture"],
-  ["equipment", "equipment"],
-];
 
 type LevelKind = "storey" | "mezzanine";
 

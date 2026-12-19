@@ -1,4 +1,5 @@
 import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { PLANE_LISTS } from "../data/plane.ts";
 import { ev, evalExpr, toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
@@ -12,7 +13,6 @@ import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
 export const TOP_LEVEL_ONLY: ReadonlySet<string> = new Set(["params", "components", "imports", "rules"]);
-const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
 
 interface RepeatVar {
   readonly name: string;

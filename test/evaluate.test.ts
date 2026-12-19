@@ -9,6 +9,7 @@ import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
+import { PLANE_ELEMENTS, PLANE_LISTS } from "../src/core/data/plane.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
 import { applyChanges, type Data, evaluate, type EvalResult } from "../src/core/index.ts";
@@ -1058,5 +1059,10 @@ describe("one copy of each evaluator rule and list (evaluator-dedupe)", () => {
 
   it("builds NOT_EXPANDED from TOP_LEVEL_ONLY and provenance (S4)", () => {
     expect(/const NOT_EXPANDED = (.*);/.exec(sourceOf("index.ts"))?.[1]).toBe('new Set([...TOP_LEVEL_ONLY, "provenance"])');
+  });
+
+  it("reads the element arrays of a level, and their kinds, from the level schema (S6)", () => {
+    expect(PLANE_LISTS).toEqual(["edges", "spaces", "openings", "fixtures", "equipment"]);
+    expect(PLANE_ELEMENTS.map((e) => e.kind)).toEqual(["edge", "space", "opening", "fixture", "equipment"]);
   });
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-GATES=(G-MD-SPEC-UNCHANGED G-MD-EXACT G-MD-LAYER G-MD-ENGLISH G-MD-MODEL-FRESH G-MD-TYPES)
+GATES=(G-MD-SPEC-UNCHANGED G-MD-EXACT G-MD-LAYER G-MD-IMPORT-ORDER G-MD-ENGLISH G-MD-MODEL-FRESH G-MD-TYPES)
 
 top=$(pwd -P)
 objects=$(cd "$(git rev-parse --git-path objects)" && pwd -P)

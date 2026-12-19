@@ -5,7 +5,6 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const TSX = join(ROOT, "node_modules/.bin/tsx");
 const SCRIPT = join(ROOT, "scripts/check-layers.ts");
 
 let dir: string | undefined;
@@ -28,7 +27,7 @@ function check(tree: Tree) {
     writeFileSync(join(dir, path), `${lines.join("\n")}\n`);
   }
   git("add", "-A");
-  const r = spawnSync(TSX, [SCRIPT], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 

@@ -115,12 +115,13 @@ export class Expander implements Expansion {
       }
     }
     // The keys of node and height tables are node ids, not fields (SPEC 3.5), so their values are walked
-    // under no field; a template can make two node ids equal (EVL-17).
+    // under no field, a node named ext is not the ext field (5.1), and a template can make two node ids
+    // equal (EVL-17).
     const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
       if (typeof k !== "string") throw new EvalError("EVL-12", path, `key ${String(k)} is not a string`);
-      if (k === "ext") {
+      if (k === "ext" && !idTable) {
         put(out, k, sourceToData(v, [...path, k]));
         continue;
       }

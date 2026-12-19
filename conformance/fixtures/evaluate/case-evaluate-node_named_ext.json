@@ -1,0 +1,67 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a node named ext is a node, so its point and height are expressions (SPEC 5.1, 3.5)",
+ "claims": [
+  "S6",
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 910}\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            nodes: {ext: [=m, 0], p: [0, 0]}\n            spaces: [{id: s, ceiling: {heights: {ext: =m, p: 2400}}}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "ext": [
+           "=m",
+           0
+          ],
+          "p": [
+           0,
+           0
+          ]
+         },
+         "spaces": [
+          {
+           "id": "s",
+           "ceiling": {
+            "heights": {
+             "ext": "=m",
+             "p": 2400
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "18a76bbd116ef075c92e4d6aa84701863a5dacb149db88730b5f210fcf618580",
+    "params": {
+     "m": 910
+    }
+   }
+  }
+ }
+}

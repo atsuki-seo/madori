@@ -171,13 +171,13 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
 
 // Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
 // fields, the `{...}` parts of templates, keys only under the fields whose keys the walk expands, and
-// both ends of repeat ranges. `ext` is not evaluated (5.1). As in the walk, a node id or a repeat
-// variable is not a field (3.5).
+// both ends of repeat ranges. The `ext` field is not evaluated (5.1). As in the walk, a node id or a
+// repeat variable is not a field (3.5), so a node named ext is evaluated.
 export function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
   if (node instanceof Map) {
+    const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
     for (const [k, v] of node) {
-      if (k === "ext") continue;
-      const idTable = key !== undefined && KEY_TEMPLATE_FIELDS.has(key);
+      if (k === "ext" && !idTable) continue;
       if (typeof k === "string" && idTable) yield* templateParts(k);
       if (k === "repeat") yield* rangeExpressions(v);
       else if (k === "cases") yield* casesExpressions(v, key);

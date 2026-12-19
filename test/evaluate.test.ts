@@ -717,6 +717,20 @@ describe("text is a property of fields, not of variable names or node ids (evalu
   });
 });
 
+describe("a node named ext (evaluate-fixes S21)", () => {
+  const levelOf = (d: { [key: string]: Plain }) => (d as { buildings: { unit_types: { levels: Plain[] }[] }[] }).buildings[0]!.unit_types[0]!.levels[0];
+
+  it("evaluates the point and the height of a node named ext, where the reference keeps the text (S21)", () => {
+    const expected = { id: "lv", nodes: { ext: [910n, 0n], p: [0n, 0n] }, spaces: [{ id: "s", ceiling: { heights: { ext: 910n, p: 2400n } } }] };
+    expect(levelOf(ok(fixtureSource("evaluate/case-evaluate-node_named_ext")))).toEqual(expected);
+  });
+
+  it("keeps the ext field of a level unevaluated beside a node named ext (S21)", () => {
+    const src = doc("params: {m: 910}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {ext: [0, =m]}, ext: {v: =m, nodes: {p: =m}}}]}]}]");
+    expect(levelOf(ok(src))).toEqual({ id: "lv", nodes: { ext: [0n, 910n] }, ext: { v: "=m", nodes: { p: "=m" } } });
+  });
+});
+
 describe("cases before include (evaluate-fixes S10, S11)", () => {
   const top = 'madori: "1.0"\nparams: {big: true}\ncomponents:\n  pt:\n    nodes: {p: [0, 0]}\n';
   const levels = (lv: string) => `${top}buildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - ${lv}\n`;

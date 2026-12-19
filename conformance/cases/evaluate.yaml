@@ -775,3 +775,19 @@ cases:
                             - when: =big
                               then: {component: pt, as: c}
                             - else: {component: pt, as: d}
+  - name: node_named_ext
+    claims: [S6, S19]
+    title: a node named ext is a node, so its point and height are expressions (SPEC 5.1, 3.5)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {m: 910}
+          buildings:
+            - id: b
+              unit_types:
+                - id: t
+                  levels:
+                    - id: lv
+                      nodes: {ext: [=m, 0], p: [0, 0]}
+                      spaces: [{id: s, ceiling: {heights: {ext: =m, p: 2400}}}]

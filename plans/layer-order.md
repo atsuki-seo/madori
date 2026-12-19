@@ -20,9 +20,9 @@
 
 - `src/core/evaluate/data.ts` moves to a new top module `src/core/data/` (the document's data types and their helpers)
 - The evaluator's identity constant (`EVALUATOR`) moves out of `evaluate/index.ts` so `changes` does not load the whole evaluator for it
-- `expressionsIn` (shared by `rules.ts` and `components.ts`) moves to a file that neither `walk.ts` nor `components.ts` cycles through, removing the runtime file cycle
+- `expressionsIn` (shared by `rules.ts` and `components.ts`) moves, with the constants and helpers it uses (`KEY_TEMPLATE_FIELDS`, `RANGE`, `TEXT_FIELDS`, `templateParts`), to a file that imports none of `walk.ts`, `components.ts`, `rules.ts`, removing the runtime file cycle
 - `build` computes the building model once (today `validate/index.ts:29` and `build/index.ts:38` both compute it)
-- `scripts/check-layers.ts` and the gate `G-MD-LAYERS`, run in CI and at commit time
+- `scripts/check-layers.ts` and the gate `G-MD-IMPORT-ORDER`, run in CI and at commit time
 - No behavior change, no version change
 
 ### Out of scope (with reasons)
@@ -44,11 +44,11 @@
 
 ### D3. Ranks of the top modules [Decided]
 
-- **Decision:** `generated` 0, `num` 0, `expr` 1, `geom` 2, `data` 3, `validate` 4, `build` 5, `evaluate` 6, `changes` 7, and `src/core/index.ts` 8. A file may import a file of the same top module or of a lower rank; `import type` follows the same rule (U3 says shared types sit lower). `package.json` and npm packages are outside the order. (2026-12-19, decided on the recommendation: it is U3's order with today's edges `geom → expr` and `changes → evaluate` placed one way.)
+- **Decision:** `generated` 0, `num` 0, `expr` 1, `geom` 2, `data` 3, `validate` 4, `build` 5, `evaluate` 6, `changes` 7, `src/core/index.ts` 8, and `src/cli` 9. A file may import a file of the same top module or of a lower rank (two modules of the same rank may not import each other); `import type` follows the same rule (U3 says shared types sit lower). Only `package.json` and npm packages are outside the order: an import from `src/core` into `src/cli`, `scripts`, or `test` is against it. (2026-12-19, decided on the recommendation: it is U3's order with today's edges `geom → expr` and `changes → evaluate` placed one way.)
 
 ### D4. Runtime file cycles [Decided]
 
-- **Decision:** besides the module order, the check rejects any cycle of value imports between files (type-only imports excluded), anywhere under `src/`. (2026-12-19, decided on the recommendation: today there is one, components → rules → walk → components, safe only because no module uses another's value at load time; the check keeps that from becoming a load-order bug.)
+- **Decision:** besides the module order, the check rejects any cycle of value imports between files, anywhere under `src/`. Only a statement-level `import type {…}` or `export type {…} from` is type-only: with `verbatimModuleSyntax`, `import { type T } from` still loads the file at run time (found by the plan audit). Re-exports, side-effect imports, and destructured `await import("…")` are edges; an `import(…)` whose argument is not a quoted string is exit 2. (2026-12-19, decided on the recommendation: today there is one, components → rules → walk → components, safe only because no module uses another's value at load time; the check keeps that from becoming a load-order bug.)
 
 ### D5. `seam.ts` [Decided]
 
@@ -56,7 +56,7 @@
 
 ### D6. Commit time [Decided]
 
-- **Decision:** `G-MD-LAYERS` runs in the pre-commit hook too, next to the six gates of `plans/commit-hooks.md`; the hook test's gate list follows. (2026-12-19, decided on the recommendation: the campaign item names commit time as the gate that should have caught the cycle, and the check reads files only, in about the time of `G-MD-EXPORTS`, 0.3 s.)
+- **Decision:** `G-MD-IMPORT-ORDER` runs in the pre-commit hook too, next to the six gates of `plans/commit-hooks.md`; the hook test's gate list follows. (2026-12-19, decided on the recommendation: the campaign item names commit time as the gate that should have caught the cycle, and the check reads files only, in about the time of `G-MD-EXPORTS`, 0.3 s.)
 
 ---
 
@@ -77,17 +77,19 @@
 - **S1** No file under `src/core` imports (value or type) a file of a higher-ranked top module than its own, per D3.
 - **S2** No cycle of value imports exists between files under `src/`.
 - **S3** The document's data types and `put` live in `src/core/data/`; nothing imports `src/core/evaluate/data.ts`.
-- **S4** `src/core/changes/` does not import `src/core/evaluate/index.ts`.
+- **S4** No file reached from `src/core/changes/` through value imports, directly or through other files, is `evaluate/index.ts`, `walk.ts`, `rules.ts`, or `components.ts`.
 
 ### 4.2 The check
 
+- **S10** The check exits 2 when it reads no `.ts` file or finds no edge between modules, and on an `import(…)` without a quoted string.
+- **S11** A specifier-level `import { type T }` cycle fails; a statement-level `import type` cycle passes; re-exports, side-effect imports, and `await import` count as edges.
 - **S5** `scripts/check-layers.ts` exits 1 and names `<file> -> <target>` for each import against the order, and each cycle as `cycle: a -> b -> … -> a`; it exits 0 with a count of the files and imports it checked when there is none.
 - **S6** It reads import statements with the same reader as `scripts/check-exports.ts` (one shared reader in `scripts/lib/`), so the forms that reader accepts or rejects are the same; a top module that has no rank, or a file outside the known modules, is exit 2.
-- **S7** `G-MD-LAYERS` runs the check in `bash scripts/gates.sh`, in CI, and in the pre-commit hook; `scripts/test-gates.sh`'s gate list and `test/hooks.test.ts`'s commit-time list name it.
+- **S7** `G-MD-IMPORT-ORDER` runs the check in `bash scripts/gates.sh`, in CI, and in the pre-commit hook; `scripts/test-gates.sh`'s gate list and `test/hooks.test.ts`'s commit-time list name it.
 
 ### 4.3 The work done twice
 
-- **S8** One `build` call computes the building model once (validation reuses the model `build` computes, or the reverse).
+- **S8** One `build` call computes the building model once, and one `evaluate` with rules computes it once too (`rules.ts:53` builds and `:63` built the model again); a document that fails the schema computes none.
 
 ### 4.4 No behavior change
 
@@ -97,9 +99,9 @@
 
 | Kind | ID / path |
 | --- | --- |
-| Source | `src/core/data/` (new), `src/core/evaluate/*`, `src/core/validate/*`, `src/core/build/*`, `src/core/changes/*`, `src/core/index.ts` (imports) |
+| Source | `src/core/data/` (new), `src/core/evaluate/*`, `src/core/validate/*`, `src/core/build/*`, `src/core/changes/*`, `src/core/index.ts` (imports), `src/cli/main.ts`, `scripts/adapters/validate.ts` (imports) |
 | Scripts | `scripts/check-layers.ts` (new), `scripts/lib/imports.ts` (new, the shared reader), `scripts/check-exports.ts`, `scripts/gates.sh`, `scripts/test-gates.sh`, `.githooks/pre-commit` (and `pre-merge-commit` if it lists gates) |
-| Tests | `test/check-layers.test.ts` (new), `test/check-exports.test.ts` (unchanged behavior), `test/hooks.test.ts`, tests whose imports name `evaluate/data.ts` |
+| Tests | `test/check-layers.test.ts` (new), `test/check-exports.test.ts` (unchanged behavior), `test/hooks.test.ts`, `test/readme.test.ts`, tests whose imports name `evaluate/data.ts` |
 | Docs | `README.md` (the gate and the commit-time list) |
 
 ---
@@ -110,18 +112,18 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a772e65`.
 
 | ID | Command | Pass condition |
 | --- | --- | --- |
-| `G-LO-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines (with `G-MD-LAYERS`); 68 divergences |
+| `G-LO-ALL` | `bash scripts/gates.sh` | exit 0, `All gates passed.`, 17 `PASS G-MD-*` lines (with `G-MD-IMPORT-ORDER`); 68 divergences |
 | `G-LO-PR` | the pull request's run | both jobs succeed |
 | `G-LO-MAIN` | the push run of `main` after the merge | one run, success |
 | `G-LO-SAME` | `git diff --exit-code a772e65 -- spec conformance` and the test count equals the start's minus 0 plus the new tests | no diff; no test removed |
-| `G-LO-OLD-PATH` | `git grep -n 'evaluate/data' -- src test scripts` | exit 1 (no match) |
+| `G-LO-OLD-PATH` | `git grep -n --untracked 'evaluate/\(\./\)*data' -- src test scripts; git ls-files src/core/evaluate/data.ts` | grep exits 1; ls-files prints nothing |
 
 ### 5.2 Tests
 
 | Test | What it checks | Task |
 | --- | --- | --- |
 | `test/check-layers.test.ts` | S5, S6 on small trees in a temporary git repository, as `test/check-exports.test.ts` does | P1-1 |
-| `G-MD-LAYERS` on the repository | S1–S4 | P1-1 |
+| `G-MD-IMPORT-ORDER` on the repository | S1–S4 | P1-1 |
 | `test/build.test.ts` (a counting probe) | S8: one `build` call calls the model builder once | P1-1 |
 | every existing test, `G-MD-CONFORMANCE`, `G-MD-EXAMPLES`, `G-MD-DETERMINISM` | S9 | P1-1 |
 | `scripts/test-gates.sh`, `test/hooks.test.ts` | S7 | P1-1 |
@@ -130,16 +132,18 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `a772e65`.
 
 | S item | Aspect | Test or goal | Breakage that must make it fail | Task |
 | --- | --- | --- | --- | --- |
-| S1 | normal | `G-MD-LAYERS`; `check-layers.test.ts` an upward import | add `import type { Data } from "../evaluate/…"` to a validate file | P1-1 |
+| S1 | normal | `G-MD-IMPORT-ORDER`; `check-layers.test.ts` an upward import | add `import type { Data } from "../evaluate/…"` to a validate file | P1-1 |
 | S1 | boundary | `check-layers.test.ts` a type-only upward import | exempt `import type` | P1-1 |
-| S2 | normal | `G-MD-LAYERS`; `check-layers.test.ts` a three-file cycle | import `expressionsIn` from `rules.ts` again | P1-1 |
+| S2 | normal | `G-MD-IMPORT-ORDER`; `check-layers.test.ts` a three-file cycle | import `expressionsIn` from `rules.ts` again | P1-1 |
 | S2 | boundary | `check-layers.test.ts` a type-only cycle passes | count type imports in cycles | P1-1 |
 | S3 | normal | `G-LO-OLD-PATH` | keep a re-export at the old path | P1-1 |
-| S4 | normal | `G-MD-LAYERS` with a rule that `changes` may not import `evaluate/index.ts`, or a test of the import list | import `EVALUATOR` from the index again | P1-1 |
+| S4 | normal | `G-MD-IMPORT-ORDER`'s reachability rule; `check-layers.test.ts` a relay file and `../evaluate/./index.ts` | import `EVALUATOR` through a relay | P1-1 |
 | S5 | normal | `check-layers.test.ts` output lines and count | exit 0 always | P1-1 |
-| S6 | data | `check-layers.test.ts` an unranked module, a file outside `src/core` modules; `check-exports.test.ts` still passes on the shared reader | default an unknown module to rank 0 | P1-1 |
-| S7 | real path | `test-gates.sh` list, `hooks.test.ts` list, `G-LO-ALL` | leave the gate out of the hook | P1-1 |
-| S8 | cost | `build.test.ts` counting probe | compute the model in both places again | P1-1 |
+| S6 | data | `check-layers.test.ts` an unranked module, a core file importing `src/cli`, `scripts`, `test`; `src/cli` importing core internals passes; a `.mjs` is read; `num` and `generated` may not import each other; `check-exports.test.ts` still passes on the shared reader | default an unknown module to rank 0 | P1-1 |
+| S7 | real path | `test-gates.sh` list and gate cases (an upward import, an unreadable form, in the copy), `hooks.test.ts` list, `readme.test.ts` commit-time list, `G-LO-ALL` | leave the gate out of the hook; make the gate ignore the check's status | P1-1 |
+| S8 | cost | `build.test.ts` counting probe for `build`, `evaluate` with rules, and a schema failure | compute the model in both places again | P1-1 |
+| S10 | boundary | `check-layers.test.ts` an empty tree, a tree with no cross-module edge, a template-literal `import()` | list `src/core/*.ts` only; ignore the dynamic form | P1-1 |
+| S11 | boundary | `check-layers.test.ts` the four import forms in cycles and edges | treat all-`type` specifiers as type-only; build edges from used names only | P1-1 |
 | S9 | side effects | the full suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
 Coverage check (empty output and 0):
@@ -150,7 +154,7 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/layer-order.md | grep -oE '\*\*S[0-9]
 sed -n '/^## 8\./,/^## 9\./p' plans/layer-order.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
-Findings of the independent audit that were not taken, and why: none yet.
+Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): specifier-level `type` imports load at run time (D4, S11), re-exports, side-effect and dynamic imports as edges (S11), non-literal `import()` (S10), only `package.json` outside the order and `src/cli` ranked 9 (D3, S6), an empty read (S10), reachability for S4, gate cases and lists (S7), the constants that move with `expressionsIn`, the gate's name (`G-MD-IMPORT-ORDER`, not one letter from `G-MD-LAYER`), the model built twice in rules (S8), same-rank modules, and the file list were taken. None was left out.
 
 ---
 

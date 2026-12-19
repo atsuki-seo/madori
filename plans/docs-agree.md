@@ -21,7 +21,7 @@
 - One owner per description (D4); the other places point to it in one sentence
 - README states no count of fixtures, tests, or divergences in prose; a count it does state (the 98 rule codes, the limits table) is compared with the repository by `test/readme.test.ts`
 - `plans/ts-conformant-impl.md` gets one line at the top that the plan is complete and README describes the current layout (D3)
-- No code change, no version change
+- No code change except the one the coverage audit found (a divergence whose case names no kind was not counted stale, S9), no version change
 
 ### Out of scope (with reasons)
 
@@ -75,7 +75,10 @@
 - **S2** No Markdown file but README gives the regeneration commands (`FORMAT.md` and `src/core/generated/README.md` point to README); no file outside `conformance/requirements.txt` pins a Python package.
 - **S3** The adapter contract is described only in `FORMAT.md`; `scripts/adapters/README.md` and `scripts/lib/fixtures.ts` point to it.
 - **S4** `FORMAT.md` does not claim to be the only description of anything.
-- **S5** README states no count of repository contents except those of D5, and `test/readme.test.ts` compares each (the rule codes with `rules.yaml`).
+- **S5** README states no count of fixtures, tests, divergences, entries, or cases, and every other count it states (the rule codes, the CLI usages, the parts of the layout, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m) is compared with its source by `test/readme.test.ts`.
+- **S9** A divergence whose `case` names no fixture is `stale` and fails `--require`, whether or not its directory names a kind (`scripts/conformance.ts`, checked by `scripts/test-conformance-runner.sh`).
+- **S10** Each statement of `FORMAT.md`'s `## Divergences` has a test that fails when the code stops doing it: empty values, non-mapping entries, unknown types, repeated cases, the fields each type needs, and acceptance only of a `failed` case (`test/fixtures-lib.test.ts`, `scripts/test-conformance-runner.sh`).
+- **S11** README says what runs Python truthfully: the conformance comparison never does; `npm test` needs `.venv` (`test/ci.test.ts`, `test/hooks.test.ts`).
 - **S6** `plans/ts-conformant-impl.md` begins (after its title) with one line that it is complete and that README describes the current layout; nothing else in it changes.
 - **S7** `test/readme.test.ts` keeps every check it had (`numTotalTests` of its JSON report at least 31, the count after P1-1; 25 at the start), and a section it cuts out of README must exist.
 
@@ -116,9 +119,12 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `0653813`.
 | S8 | document | `readme.test.ts` the names in `FORMAT.md`'s `## Divergences` against `fixtures.ts` | drop `test` from the section | P1-1 |
 | S2 | document | `G-DA-ONE` | keep `pyyaml==6.0.5` in `generated/README.md`; keep `FORMAT.md`'s regeneration block | P1-1 |
 | S3 | document | `G-DA-ONE` (the adapter greps) | keep the contract in `fixtures.ts` | P1-1 |
-| S4 | document | `G-DA-ONE` | write "the sole description" | P1-1 |
-| S5 | document | `readme.test.ts` a scan of README for a number followed by `fixtures`, `tests`, or `divergences`; the rule codes against `rules.yaml` | write "holds 1438 fixtures" again; write 97 rule codes | P1-1 |
+| S4 | document | `G-DA-ONE`; `readme.test.ts` | write "the sole description" | P1-1, P1-3 |
+| S5 | document | `readme.test.ts` a scan of README for a number followed within a few words by `fixture`, `test`, `divergence`, `entry`, or `case`; the rule codes against `rules.yaml` | write "holds 1438 fixtures" again; write 97 rule codes | P1-1 |
 | S6 | document | `G-DA-PLAN` | edit another line of the old plan | P1-1 |
+| S9 | normal | `scripts/test-conformance-runner.sh` a case `test_rules-0001.json` without its directory | stop counting it stale | P1-3 |
+| S10 | boundary | `test/fixtures-lib.test.ts`, `scripts/test-conformance-runner.sh` | accept an empty value; drop the unknown-type check; drop the duplicate check; accept a case whose adapter threw | P1-3 |
+| S11 | document | `test/readme.test.ts` | write "The TypeScript tests never run Python" again | P1-3 |
 | S7 | data | `numTotalTests` at least 31; `readme.test.ts` a cut-out section exists | delete a check; rename `## Limits of this implementation` | P1-1 |
 
 Coverage check (empty output and 0):
@@ -128,6 +134,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/docs-agree.md | grep -oE '\*\*S[0-9]+
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/docs-agree.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/docs-agree.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (P1-3): a case without its kind directory passed `--require` (S9, a code fix); `FORMAT.md`'s divergence rules had name checks only (S10); README said the tests never run Python (S11); "the sole description", a reworded count, a field list without backticks, and commands or pins in another Markdown file passed every permanent check, so `G-DA-ONE`'s greps moved into `test/readme.test.ts`; the yaml header could be deleted; `near` was called `float-last-unit`; and the report's exit 2 cases were missing. All were taken. No fact went missing in the move.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-DA-ONE`'s first grep matched every entry of the yaml and nothing in README, `G-DA-CODE`'s unquoted globs missed `scripts/lib` and `scripts/adapters`, no test compared the 98 rule codes, `FORMAT.md` had no divergence section and disagreed with the code, S2–S4 had greps that rewording passed, deleting a file would hollow `test-gates.sh`'s English cases, S7 had no command, and more places repeated each other (last-unit differences, the runner's report). All were taken. Not taken: comparing README's layer order and hook list with `scripts/check-layers.ts` and `.githooks/pre-commit` (they agree today; left for the next review).
 
@@ -141,6 +149,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main docs-agree` |
 | P1-1 | §4 | `npx vitest run test/readme.test.ts` passes with 0 skipped; `G-DA-ALL`; `G-DA-ONE`; `G-DA-CODE`; `G-DA-PLAN`; the §5.3 breakages fail (noted in the commit message) |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
+| P1-3 | The coverage audit's fixes (S9–S11, the permanent greps) | `G-DA-ALL`; the §5.3 breakages of S9–S11 fail |
 | P1-G | Pull request | `G-DA-PR` |
 | P1-3 | Merge into `main`, push | `G-DA-MAIN` |
 

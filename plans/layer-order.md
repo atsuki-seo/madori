@@ -192,7 +192,8 @@ None. Every claim is decided by a command.
 
 ## 9. Log
 
-- Start of scope: `a772e65` on `main`; 16 gates pass; 68 divergences
+- Start of scope: `a772e65` on `main`; 16 gates pass; 68 divergences; 2,774 tests
+- Changed outputs: none. `scripts/check-exports.ts` now shares the reader, so a non-literal `import(` under `src/` is exit 2 for it too; the gate runs with node's type stripping instead of `tsx`, which leaves `tsx-*` directories in `TMPDIR`
 
 ---
 

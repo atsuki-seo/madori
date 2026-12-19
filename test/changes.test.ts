@@ -408,9 +408,16 @@ describe("targets are never looked up inside ext or provenance (changes-ext, SPE
     expect(ids(get(level(docOf(onBase(EXT_BASE, add))), "equipment"))).toEqual(["light1"]);
   });
 
+  it("skips the ext of a table without an id too, such as listing (S1)", () => {
+    const base = `${EXT_BASE}listing: {ext: {com.acme: {id: lghost, note: x}}}\n`;
+    expect(errorOf(onBase(base, "  - {op: set, target: lghost, path: note, value: y}"))).toEqual(notFound("lghost"));
+  });
+
   it("sets the found element's whole ext through path ext; a path cannot name a domain-form ext key (S4)", () => {
     const doc = docOf(onBase(EXT_BASE, "  - {op: set, target: type_1k/room, path: ext, value: {com.acme: {id: room, x: 1}}}"));
     expect(get(room(doc), "ext")).toEqual({ "com.acme": { id: "room", x: 1n } });
+    const replaced = docOf(onBase(EXT_BASE, "  - {op: set, target: type_1k/room, path: ext, value: {org.example: {x: 1}}}"));
+    expect(get(room(replaced), "ext")).toEqual({ "org.example": { x: 1n } });
     const dotted = onBase(EXT_BASE, "  - {op: set, target: type_1k/room, path: ext.com.acme.x, value: 1}");
     expect(errorOf(dotted)).toMatchObject({ code: "CHG-04", path: [], message: expect.stringContaining("SCH-01") });
   });

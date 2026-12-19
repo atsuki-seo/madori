@@ -124,6 +124,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/changes-ext.md | grep -oE '\*\*S[0-9]
 sed -n '/^## 8\./,/^## 9\./p' plans/changes-ext.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
 
+Findings of the coverage audit in P1-2 (4): no input went silently wrong or threw. Taken: a test that `set path: ext` replaces rather than merges (S4), and one that the `ext` of a table without an id (`listing`) is skipped too (S1); each was broken once and failed. Not taken, recorded for the next review: `remove` of the site element differs from the reference (the reference removes only from lists; `plans/ts-conformant-impl.md:216` says no fixture covers it), and unknown keys in a change document, a change, or `base` are ignored by both implementations (SPEC 7 does not close the forms).
+
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `provenance` (S7, D3), `T/T` (S8, D4), `unit_types`/`floors` inside `ext` (S10), both address forms in S1 and S2, the circuit in `spec` (S9), the rewritten S4, the divergences being certain, and a version goal were taken. Recorded, not changed: `set path: id` can change an element's id while `replace` refuses that (CHG-03); the spec says nothing about `set`, and both implementations agree.
 
 ---
@@ -163,6 +165,7 @@ None. Every claim is decided by a command.
 - Start of scope: `a9f2763` on `main`; 16 gates pass; 50 divergences
 - Phase gates:
   - P1-G — pull request #6, run `50423423668` on `10653f6` (success, both jobs)
+- End: every goal passes on `main` after the merge: 16 gates; 66 divergences; version 0.1.4
 - Changed outputs: 16 fixtures added (hand-written cases in `conformance/cases/changes.yaml`), none changed; 16 divergence entries added (66 in all)
 
 ---

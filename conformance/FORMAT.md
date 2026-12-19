@@ -210,7 +210,7 @@ while each unit is derived. Every call of `round_half_up` and `dir8` is a roundi
   difference is allowed. These are not counted in `min_margin` or `near`.
 - `min_margin`: the smallest margin of the other sites (6 significant digits), or `null`.
 - `near`: sites whose margin is below their tolerance, as `{site, exact, margin}` (`exact` has 30
-  significant digits). A mismatch in such a fixture may be accepted as `float-last-unit` (D9, "Adapters").
+  significant digits). A mismatch in such a fixture may pass as `floatLastUnit` (D9, "Adapters").
 - `reference_matches_exact`: whether the reference's double-precision result equals the result of the
   50-digit run (for `build`, the whole output; for `geom_area` and `geom_offset`, the rounded area).
 - `correctly_rounded`: the reference's C library (glibc) returns the double next to the correctly
@@ -348,12 +348,13 @@ of mappings:
 - `test` is written `<file> > <describe> > <it>`; outer `describe` blocks may be left out.
   `test/divergences.test.ts` checks that such a test exists and that its file holds the fixture path.
 - A listed case passes, and counts as `diverged`, only when its adapter ran and its result differs from
-  the fixture, a `crash` error included. A case whose adapter threw, or whose kind has no adapter, fails
-  even when it is listed.
+  the fixture, a `crash` error included. A result without the shape of `expect` differs too. A case
+  whose adapter threw, or whose kind has no adapter, fails even when it is listed.
 - A listed case that matches the fixture, by a rule in "Adapters" included, or that names no fixture, is
   `stale`.
 - An entry that is not a mapping, lacks a field its type needs or has it empty, has another `type`, or
-  repeats the `case` of an earlier entry is `incomplete`.
+  repeats the `case` of an earlier entry is `incomplete`. An incomplete entry still accepts its case as
+  `diverged`; only `--require` fails on it.
 - Both fail `--require`, so the file cannot keep old exceptions.
 - A last-unit difference that the rules in "Adapters" accept needs no entry; a `float-last-unit` entry is
   for one that they do not accept.

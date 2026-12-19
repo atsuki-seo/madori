@@ -64,6 +64,9 @@
 - **S4** Passing a code of another stage (a validation code to `EvalError`, an evaluation code to `issue`, a validation code to `drv`) is a type error.
 - **S5** No hand-written copy of a whole stage or of all codes remains under `src/core` (`DrvCode` is gone); the partial pairs that stay (`parentheticalWarning`'s `"EDG-02" | "EQP-02"`, `readData`'s `"CHG-01" | "CHG-04"`) are checked by the narrow type they pass into.
 - **S7** `drv` gets its severity through `severityOf`, not through `issue`.
+- **S9** A permanent test (in `test/rule-codes.test.ts`, run by `G-MD-TEST`) finds, across lines, two or more code literals joined only by `|` or `,` under `src/core` outside `generated`, and fails except for the two allowed pairs of S5; another fails on an `as` cast to a code type (`RuleCode`, a stage type, `Issue["code"]`, `BuildIssue["code"]`).
+- **S10** The export stops on a code listed twice (in one stage or across stages) and on a severity other than `error`, `warning`, `info`; it writes nothing until every output is built.
+- **S11** The generated file also holds each code's severity as a `const` table, so `validate/issue.ts` reads severities without a cast.
 - **S8** `Issue["code"]` is `SchemaCode | ValidateCode`, `BuildIssue["code"]` is `SchemaCode | ValidateCode | DeriveCode`, `EvalError["code"]` is `EvaluateCode | SchemaCode | ChangeCode`, and `readSource`'s code argument is `EvaluateCode | ChangeCode` (it receives EVL-09, CHG-01, CHG-02; SCH-01 is raised only by the CLI's reader, `src/cli/main.ts:190`), each checked by an exact type assertion (`expectTypeOf<A>().toEqualTypeOf<B>()`).
 - **S6** No behavior changes: all tests, fixtures, examples, and `G-MD-CODES` give the same results.
 
@@ -75,7 +78,7 @@
 | Generated | `src/core/generated/rule-codes.ts` (new) |
 | Source | `src/core/validate/issue.ts`, `src/core/expr/value.ts`, `src/core/build/issues.ts`, and every producer whose argument type narrows |
 | Tests | `test/rule-codes.test.ts` (new): S2 at run time, S3, S4, S8 as `// @ts-expect-error` lines and `Equal` assertions checked by `G-MD-TYPES`; `scripts/test-gates.sh` (S1) |
-| Also | `src/core/evaluate/load.ts`, `src/core/changes/index.ts`, `src/core/generated/README.md` |
+| Also | `src/core/evaluate/load.ts`, `src/core/generated/README.md` (`changes/index.ts` was already narrow) |
 
 ---
 
@@ -110,6 +113,9 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `edb46a9`.
 | S4 | boundary | `rule-codes.test.ts` `@ts-expect-error` for each cross-stage pair (EVL to `issue`, DRV to `issue`, EVL to `drv`, VAL and DRV to `EvalError`, another code to `parentheticalWarning`, VAL to `readSource`), each with its passing twin | widen `issue` to `RuleCode` | P1-1 |
 | S7 | normal | `G-MD-TYPES` (with `issue` narrow, `drv` through `issue` does not compile) | let `drv` call `issue` with a widened type | P1-1 |
 | S8 | data | `rule-codes.test.ts` `Equal` assertions | type `Issue.code` as `string` again | P1-1 |
+| S9 | boundary | `rule-codes.test.ts` the scan over a multi-line union, an array of codes, and a cast | add a multi-line `type X =\n  | "DRV-01"\n  | "DRV-02"`; cast `drv`'s code to `Issue["code"]` | P1-4 |
+| S10 | boundary | `scripts/test-gates.sh` a duplicate code and a misspelled severity in the copy's `rules.yaml` fail `G-MD-MODEL-FRESH` with nothing written | drop the checks; write `rules.json` first | P1-4 |
+| S11 | normal | `G-MD-TYPES`; `git grep -n 'as Severity' -- src/core` exits 1 | cast the severity again | P1-4 |
 | S5 | normal | `G-RC-NO-COPY` | keep `DrvCode` | P1-1 |
 | S6 | side effects | the suite, conformance, `G-MD-CODES` | — (no output is meant to change) | P1-1 |
 
@@ -120,6 +126,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/rule-code-type.md | grep -oE '\*\*S[0
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/rule-code-type.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/rule-code-type.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (6): the `NO-COPY` grep missed multi-line copies and ran in no gate (S9, a permanent test), the export let duplicate codes and misspelled severities through (S10), a severity cast (S11), a cast that would defeat S7 (S9), the export wrote `rules.json` before stopping (S10), and §4.1 listed an unchanged file; all taken.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `drv` through `issue` (D4, S7), the result and relay types (S8), the `NO-COPY` grep, S5's partial pairs, a self-test case for `MODEL-FRESH` (S1), arrays per stage (D3, S2), exports in the generated file, paired `@ts-expect-error` lines and the missing pairs (S3, S4), the generated JSON in `G-RC-SAME`, and the generator's constraints were taken. Recorded: the public `EvalError` constructor narrows, a type-only break for callers (the package is private, so D2 stands); test helpers keep codes as `string`, so a negative assertion with a mistyped code passes (every code in the tests exists in `rules.yaml` today).
 
@@ -132,6 +140,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-1 | Settle D1–D4 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/rule-code-type.md` is 4 |
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main rule-code-type` |
 | P1-1 | §4 | the tests pass with 0 skipped; `G-RC-ALL`; `G-RC-NO-COPY`; `G-RC-SAME`; the §5.3 breakages fail (noted in the commit message) |
+| P1-4 | The coverage audit's findings: S9–S11 | the tests pass; `G-RC-ALL` |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-G | Pull request | `G-RC-PR` |
 | P1-3 | Merge into `main`, push | `G-RC-MAIN` |
@@ -144,7 +153,8 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | the files of §4.1 |
 | P1-2 | P1-1 | `plans/rule-code-type.md` |
-| P1-G | P1-2 | — |
+| P1-4 | P1-2 | `conformance/export_model.py`, `src/core/generated/rule-codes.ts`, `src/core/validate/issue.ts`, `test/rule-codes.test.ts`, `scripts/test-gates.sh` |
+| P1-G | P1-4 | — |
 | P1-3 | P1-G | — |
 
 ---

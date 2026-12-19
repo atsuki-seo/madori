@@ -1,14 +1,17 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import pkg from "../package.json" with { type: "json" };
 import evaluateAdapter from "../scripts/adapters/evaluate.ts";
 import renderAdapter from "../scripts/adapters/render.ts";
 import { type Adapter, compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
 import model from "../src/core/generated/model.json" with { type: "json" };
-import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
+import { applyChanges, type Data, evaluate, type EvalResult } from "../src/core/index.ts";
 import { decimalString } from "../src/core/num/decimal.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
@@ -93,6 +96,186 @@ describe("YAML 1.2 (S1)", () => {
 
   it("reads decimals exactly and integers above 2^53 without rounding", () => {
     expect(site("site: {v: 0.1, w: 9007199254740993, x: 1.0}")).toEqual({ v: "1/10", w: 9007199254740993n, x: 1n });
+  });
+});
+
+// The expected rationals are written from the decimal text: 12345678901234567890.5 is
+// 123456789012345678905/10, 0.30000000000000001 is 30000000000000001/10^17, and 12345678901234567.89 is
+// 1234567890123456789/100. A double holds none of them.
+describe("exact decimals (exact-literals S1, S5, S6, S8, S11-S13)", () => {
+  const LONG = "12345678901234567890.5";
+  const LONG_Q = "24691357802469135781/2";
+  const POINT_THREE = "0.30000000000000001";
+  const POINT_THREE_Q = "30000000000000001/100000000000000000";
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const reader = (all: Record<string, string>) => (p: string) => (Object.hasOwn(all, p) ? encoder.encode(all[p]!) : undefined);
+  const settled = (r: EvalResult) => {
+    if (!r.ok) throw new Error(`${r.error.code} at ${JSON.stringify(r.error.path)}: ${r.error.message}`);
+    return plain(r.doc) as { [key: string]: Plain };
+  };
+  type Levels = { buildings: { unit_types: { levels: { [key: string]: Plain }[] }[] }[] };
+  const firstLevel = (d: Plain) => (d as unknown as Levels).buildings[0]!.unit_types[0]!.levels[0]!;
+  const level = (body: string) => doc(`buildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: l\n${body}`);
+
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "madori-exact-"));
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const madori = (...args: string[]) => {
+    const r = spawnSync(process.execPath, [resolve("src/cli/madori.mjs"), ...args], { cwd: dir, encoding: "utf8" });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  const put = (name: string, text: string) => writeFileSync(join(dir, name), text);
+  const read = (name: string) => readFileSync(join(dir, name), "utf8");
+
+  it("reads decimals that a double cannot hold from their text", () => {
+    expect(ok(fixtureSource("evaluate/case-evaluate-decimal_beyond_double")).site).toEqual({
+      v: LONG_Q,
+      w: POINT_THREE_Q,
+      x: "1234567890123456789/100",
+    });
+    expect(site(`params: {a: ${LONG}}\nsite: {v: =a, w: =a * 2, y: [${POINT_THREE}]}`)).toEqual({
+      v: LONG_Q,
+      w: 24691357802469135781n,
+      y: [POINT_THREE_Q],
+    });
+  });
+
+  it("gives a number in YAML the value of the same text in an expression (S11)", () => {
+    const body = `site: {v: '=p == ${POINT_THREE}', w: '=p == 0.3', x: '=p - ${POINT_THREE}'}`;
+    expect(site(`params: {p: ${POINT_THREE}}\n${body}`)).toEqual({ v: true, w: false, x: 0n });
+    expect(site(`params: {p: 0}\n${body}`, { p: POINT_THREE })).toEqual({ v: true, w: false, x: 0n });
+  });
+
+  it("reads a decimal in a --param value from its text (S5)", () => {
+    const out = ok(doc("params: {p: 0}\nsite: {v: =p}"), { p: LONG });
+    expect(out.site).toEqual({ v: LONG_Q });
+    expect((out.provenance as { params: Plain }).params).toEqual({ p: LONG_Q });
+  });
+
+  it("reads choices from their text, so a value a double would round onto a choice is not one (S5, S12)", () => {
+    const choices = doc(`params: {p: {choices: [${POINT_THREE}, 0.2], value: ${POINT_THREE}}}\nsite: {v: =p}`);
+    expect(ok(choices).site).toEqual({ v: POINT_THREE_Q });
+    expect(fail(choices, { p: "0.3" })).toEqual({ code: "EVL-14", path: ["params", "p"] });
+    const tenth = doc("params: {p: {choices: [0.1, 0.2], value: 0.1}}\nsite: {v: =p}");
+    expect(ok(tenth, { p: "0.2" }).site).toEqual({ v: "1/5" });
+    expect(fail(tenth, { p: "0.10000000000000001" })).toEqual({ code: "EVL-14", path: ["params", "p"] });
+  });
+
+  it("reads a decimal in ext from its text (S5)", () => {
+    expect(site(`site: {ext: {com.acme: {v: ${LONG}, w: [${POINT_THREE}]}}}`)).toEqual({ ext: { "com.acme": { v: LONG_Q, w: [POINT_THREE_Q] } } });
+  });
+
+  it("reads a decimal in a library from its text (S5)", () => {
+    const lib = `madori_library: "1.0"\ncomponents:\n  c: {nodes: {p: [${POINT_THREE}, ${LONG}]}}\n`;
+    const entry = `${level("            include: [{component: lx.c, as: k}]\n")}imports:\n  lx: {path: l.yaml, sha256: "${sha(lib)}"}\n`;
+    const out = settled(evaluate("doc.yaml", { readFile: reader({ "doc.yaml": entry, "l.yaml": lib }) }));
+    expect(firstLevel(out).nodes).toEqual({ k_p: [POINT_THREE_Q, LONG_Q] });
+  });
+
+  it("reads a decimal in a change document and in its base from the text (S5)", () => {
+    const id = "changes/case-changes-set_decimal_beyond_double";
+    const files = (parseFixture(id, readFileSync(`conformance/fixtures/${id}.json`, "utf8")).input as { files: Record<string, string> }).files;
+    const room = (d: Plain) => (firstLevel(d).spaces as { [key: string]: Plain }[])[0]!;
+    expect(room(settled(applyChanges("case.changes.yaml", { readFile: reader(files) }))).ext).toEqual({ "com.acme": { v: POINT_THREE_Q } });
+
+    // The base's own decimal: the room's ext comes through a change of its name untouched.
+    const apartment = files["apartment.yaml"]!;
+    const base = apartment.replace(/(\n *- \{id: room, [^\n]*?)\}\n/, `$1, ext: {com.acme: {w: ${LONG}}}}\n`);
+    expect(base).not.toBe(apartment);
+    const changes = `madori_changes: "1.0"\nbase: {path: apartment.yaml, sha256: "${sha(base)}"}\nchanges:\n  - {op: set, target: type_1k/room, path: name, value: R}\n`;
+    const changed = room(settled(applyChanges("c.yaml", { readFile: reader({ "apartment.yaml": base, "c.yaml": changes }) })));
+    expect([changed.name, changed.ext]).toEqual(["R", { "com.acme": { w: LONG_Q } }]);
+  });
+
+  // 2^53 is within the magnitude limit and 2^53 + 1/2 is past it; a double holds only the first, so a
+  // reader that went through one would let the second pass.
+  it("validate and build read a decimal from its text (S5)", () => {
+    const minimal = readFileSync("spec/examples/minimal_1k.yaml", "utf8");
+    const withDeposit = (months: string) => minimal.replace("deposit: {months: 1}", `deposit: {months: ${months}}`);
+    expect(withDeposit("x")).not.toBe(minimal);
+    put("at.yaml", withDeposit("9007199254740992"));
+    put("past.yaml", withDeposit("9007199254740992.5"));
+    expect(madori("validate", "at.yaml").status).toBe(0);
+    const validated = madori("validate", "past.yaml");
+    expect([validated.status, validated.out]).toEqual([1, expect.stringContaining("SCH-01")]);
+    expect(validated.out).toContain("/listing/rent/deposit/months");
+    expect(madori("build", "at.yaml", "at.build.yaml").status).toBe(0);
+    const built = madori("build", "past.yaml", "past.build.yaml");
+    expect([built.status, built.out]).toEqual([1, expect.stringContaining("SCH-01")]);
+  });
+
+  // An integer field holding 400.0000000000000001 is not an integer, and an include's at must be whole
+  // millimetres (S88 of plans/ts-conformant-impl.md); a double would round both onto integers.
+  it("rejects decimals that only a double rounds onto integers, and accepts integer-valued ones (S8, S12)", () => {
+    const apartment = readFileSync("spec/examples/apartment.yaml", "utf8");
+    const fold = (offset: string, at: string) =>
+      apartment.replace("kind: folding_door, offset_mm: 400,", `kind: folding_door, offset_mm: ${offset},`).replace("at: [1820, 1820]}", `at: [${at}, 1820]}`);
+    expect(fold("1", "1")).not.toContain("offset_mm: 400, width_mm: 800");
+    put("whole.yaml", fold("400.0", "1820.0"));
+    expect(madori("validate", "whole.yaml")).toEqual({ status: 0, out: "whole.yaml: 0 errors, 0 warnings, 0 info\n" });
+    put("near.yaml", fold("400.0000000000000001", "1820"));
+    const near = madori("validate", "near.yaml");
+    expect([near.status, near.out]).toEqual([1, expect.stringContaining("SCH-01")]);
+    expect(near.out).toContain("offset_mm");
+
+    const lib = "components:\n  c: {nodes: {p: [0, 0]}}\n";
+    const include = (at: string, rotation: string) =>
+      `${lib}${level(`            include: [{component: c, as: k, at: [${at}, 0], rotation_deg: ${rotation}}]\n`).slice(doc("").length)}`;
+    expect(firstLevel(ok(doc(include("100.0", "90.0")))).nodes).toEqual({ k_p: [100n, 0n] });
+    expect(fail(doc(include("100.00000000000000001", "90")))).toMatchObject({ code: "EVL-03" });
+  });
+
+  it("reads exponents beyond a double's range exactly (S13)", () => {
+    expect(site("site: {ext: {com.acme: {v: 1e400, w: 1e-400, x: 2.5e-324}}}")).toEqual({
+      ext: { "com.acme": { v: 10n ** 400n, w: `1/${10n ** 400n}`, x: `1/${4n * 10n ** 323n}` } },
+    });
+    put("big.yaml", doc("site: {ext: {com.acme: {v: 1e400}}}\n"));
+    expect(madori("evaluate", "big.yaml", "big.out.yaml").status).toBe(0);
+    expect(read("big.out.yaml")).toContain(`com.acme:\n      v: 1${"0".repeat(400)}\n`);
+    const minimal = readFileSync("spec/examples/minimal_1k.yaml", "utf8");
+    put("huge.yaml", minimal.replace("deposit: {months: 1}", "deposit: {months: 1e400}"));
+    const huge = madori("validate", "huge.yaml");
+    expect([huge.status, huge.out]).toEqual([1, expect.stringContaining("SCH-01")]);
+    expect(fail(doc("site: {v: .inf}"))).toEqual({ code: "EVL-12", path: ["site", "v"] });
+    expect(fail(doc("site: {v: [-.inf, .nan]}"))).toEqual({ code: "EVL-12", path: ["site", "v", 0] });
+  });
+
+  it("rejects a number written as a key with EVL-12, naming it as written", () => {
+    for (const key of ["1.5", POINT_THREE, "1e100000000", "0x1F"]) {
+      const r = run(doc(`site: {${key}: a}`));
+      expect(r.ok ? undefined : [r.error.code, r.error.path, r.error.message], key).toEqual(["EVL-12", ["site"], `key ${key} is not a string`]);
+    }
+  });
+
+  // The campaign's reproduction (rt/cottage_bigarea.yaml) is spec/examples/cottage.yaml with the area
+  // below; the small document holds the same expression.
+  it.each([
+    ["the cottage example with a large area", readFileSync("spec/examples/cottage.yaml", "utf8").replace("registered_area_m2: 210.5", 'registered_area_m2: "=1234567890123456789/100"')],
+    ["a site alone", doc('site: {registered_area_m2: "=1234567890123456789/100"}\n')],
+  ])("evaluates its own output to the same document, %s (S6, SPEC 6.4)", (_name, source) => {
+    expect(source).toContain('registered_area_m2: "=1234567890123456789/100"');
+    put("rt.yaml", source);
+    expect(madori("evaluate", "rt.yaml", "once.yaml").status).toBe(0);
+    expect(madori("evaluate", "once.yaml", "twice.yaml").status).toBe(0);
+    const body = (name: string) => {
+      const text = read(name);
+      expect(text).toContain("registered_area_m2: 12345678901234567.89\n");
+      const d = parse(text, { version: "1.2", intAsBigInt: true }) as { provenance: { source_sha256: string } };
+      d.provenance.source_sha256 = "";
+      return d;
+    };
+    expect(body("twice.yaml")).toEqual(body("once.yaml"));
+  });
+
+  it("writes an integer-valued decimal as an integer (S8)", () => {
+    expect(site("site: {v: 12.0, w: 1e3, x: -0.0, y: 1.20e1}")).toEqual({ v: 12n, w: 1000n, x: 0n, y: 12n });
+    put("whole.yaml", doc("site: {v: 12.0, w: 1.50, x: 1e3, y: [-0.0]}\n"));
+    expect(madori("evaluate", "whole.yaml", "whole.out.yaml").status).toBe(0);
+    expect(read("whole.out.yaml")).toContain('site:\n  v: 12\n  w: 1.5\n  x: 1000\n  "y": [0]\n');
   });
 });
 

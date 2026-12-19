@@ -1,8 +1,8 @@
-import { Composer, type CST, isAlias, isNode, LineCounter, Parser, visit } from "yaml";
+import { Composer, type CST, isAlias, isNode, LineCounter, Parser, type Scalar, visit } from "yaml";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { EvalError, type Path, type Value } from "../expr/value.ts";
-import { rationalFromYaml } from "../num/decimal.ts";
-import type { Rational } from "../num/rational.ts";
+import { decimalValue, readDecimal } from "../num/decimal.ts";
+import { Rational } from "../num/rational.ts";
 import { type Data, dataNumber, type MutableDataMap, put } from "./data.ts";
 
 // Returns undefined when the file does not exist. Paths are POSIX; the core resolves relative paths
@@ -26,8 +26,10 @@ export function readSource(readFile: ReadFile, file: string, code: string, path:
 }
 
 // A document as read, before evaluation. Maps keep YAML's own key types, so a key that is not a
-// string (EVL-12) is still visible when the evaluator reaches it.
-export type Source = null | boolean | string | bigint | number | Source[] | SourceMap;
+// string (EVL-12) is still visible when the evaluator reaches it. A number is an integer (bigint) or a
+// Rational that is not one, read exactly from its text; a JavaScript number is only .inf, -.inf, or
+// .nan, which the evaluator rejects where it reaches them.
+export type Source = null | boolean | string | bigint | Rational | number | Source[] | SourceMap;
 export type SourceMap = Map<unknown, Source>;
 
 const YAML_OPTIONS = {
@@ -81,7 +83,42 @@ export function parseSourceText(text: string, path: Path): Source {
     return found === undefined ? undefined : visit.BREAK;
   });
   if (found !== undefined) throw new EvalError("EVL-12", path, `documents use no anchors, aliases, or tags (found ${found})`);
+  visit(doc, {
+    Scalar(key, node) {
+      const v = node.value;
+      if (key === "key" && (typeof v === "number" || typeof v === "bigint")) node.value = new NumberKey(node.source ?? String(v));
+      else if (typeof v === "number") node.value = exactNumber(node, lines, path);
+    },
+  });
   return doc.toJS({ mapAsMap: true }) as Source;
+}
+
+// A number written as a key. Keys are strings (EVL-12), so its value is never needed; it keeps the text
+// for the message, and its exponent needs no bound.
+class NumberKey {
+  constructor(private readonly text: string) {}
+
+  toString(): string {
+    return this.text;
+  }
+}
+
+// `yaml` resolves decimals (SPEC 3.1: the YAML 1.2 core schema) to doubles, which round long ones; the
+// scalar keeps the text it was resolved from, so the number is read again from that (SPEC 5.2).
+// Integers already arrive exact as bigint.
+function exactNumber(node: Scalar, lines: LineCounter, path: Path): bigint | Rational | number {
+  const literal = readDecimal(node.source ?? "");
+  if (literal === undefined) return node.value as number;
+  const bound = BigInt(LIMITS.decimalExponent);
+  if (literal.exponent > bound || literal.exponent < -bound) {
+    const at = lines.linePos(node.range?.[0] ?? 0);
+    throw new EvalError(
+      "EVL-12",
+      path,
+      `the exponent of ${node.source} at line ${at.line}, column ${at.col} is beyond ±${LIMITS.decimalExponent} (${BEYOND_SPEC})`,
+    );
+  }
+  return dataNumber(decimalValue(literal));
 }
 
 export function parseSource(bytes: Uint8Array, path: Path): Source {
@@ -94,14 +131,12 @@ export function parseSource(bytes: Uint8Array, path: Path): Source {
   return parseSourceText(text, path);
 }
 
-function sourceRational(x: bigint | number, path: Path): Rational {
-  if (typeof x === "number" && !Number.isFinite(x)) {
-    throw new EvalError("EVL-12", path, `${x} is not a number JSON can hold`);
-  }
-  return rationalFromYaml(x);
+function sourceRational(x: bigint | Rational | number, path: Path): Rational {
+  if (typeof x === "number") throw new EvalError("EVL-12", path, `${x} is not a number JSON can hold`);
+  return typeof x === "bigint" ? Rational.of(x) : x;
 }
 
-export function sourceNumber(x: bigint | number, path: Path): bigint | Rational {
+export function sourceNumber(x: bigint | Rational | number, path: Path): bigint | Rational {
   return dataNumber(sourceRational(x, path));
 }
 
@@ -120,7 +155,7 @@ export function sourceToData(s: Source, path: Path): Data {
     return out;
   }
   if (Array.isArray(s)) return s.map((x, i) => sourceToData(x, [...path, i]));
-  if (typeof s === "bigint" || typeof s === "number") return sourceNumber(s, path);
+  if (typeof s === "bigint" || typeof s === "number" || s instanceof Rational) return sourceNumber(s, path);
   return s;
 }
 
@@ -134,6 +169,6 @@ export function sourceToValue(s: Source, path: Path): Value {
     return out;
   }
   if (Array.isArray(s)) return s.map((x, i) => sourceToValue(x, [...path, i]));
-  if (typeof s === "bigint" || typeof s === "number") return sourceRational(s, path);
+  if (typeof s === "bigint" || typeof s === "number" || s instanceof Rational) return sourceRational(s, path);
   return s;
 }

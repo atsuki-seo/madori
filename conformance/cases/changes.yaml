@@ -22,6 +22,16 @@ cases:
           base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
           changes:
             - {op: set, target: type_1k/board, path: spec.circuits.0.ampere, value: 20}
+  - name: set_decimal_beyond_double
+    claims: [S2]
+    title: set to a decimal that a double cannot hold
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: ext, value: {com.acme: {v: 0.30000000000000001}}}
   - name: set_creates_table
     claims: [S99]
     title: set through a missing table creates it

@@ -38,6 +38,14 @@ cases:
         case.src.yaml: |
           madori: "1.0"
           site: {v: 010, w: 0o10}
+  - name: decimal_beyond_double
+    claims: [S2]
+    title: decimals that a double cannot hold (SPEC 5.2 reads them as exact rationals)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          site: {v: 12345678901234567890.5, w: 0.30000000000000001, x: 12345678901234567.89}
   - name: yaml11_date_value
     claims: [S1]
     title: an unquoted date value is copied (YAML 1.2 reads a string)

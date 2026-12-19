@@ -171,6 +171,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 | Elements one document expands to (`elements`, SPEC 5.6) | 100,000 | `EVL-06` |
 | Operators, calls, and parentheses nested in one expression, a chain such as `a + b + c` counting one per operator (`expressionDepth`) | 256 | `EVL-01` |
 | Bits of the numerator or the denominator of a result of `+`, `-`, `*`, `/`, `//`, or `%` (`numberBits`) | 65,536 | `EVL-03` |
+| Exponent of a decimal written in YAML, such as the `-3` of `1.5e-3`, in absolute value (`decimalExponent`) | 4,000 | `EVL-12` |
 | Width of a template format such as `{n:02}` (`templateWidth`) | 1,000 | `EVL-07` |
 | Characters one template gives (`templateLength`) | 1,000,000 | `EVL-07` |
 | Includes nested inside one another (`includeDepth`) | 64 | `EVL-12` |
@@ -181,6 +182,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 
 - The elements counted toward the 100,000 are the ones made by expansion, each once, where it is made: an array element made by `repeat` or `when`, anywhere in the document, and, each time a component is included, each node of its body, each entry of its body's `include`, and each element of its body's `edges`, `spaces`, `openings`, `fixtures`, and `equipment`, written there or under `cases`. Elements written outside components, and elements that rules add, count only when `repeat` or `when` makes them.
 - The number limit applies to the results of arithmetic, not to numbers written in a document or in `ext`.
+- Every YAML file and `--param` value is read with its numbers exact: each number is the rational its text denotes, so `0.30000000000000001` is 30000000000000001/10^17 and not the double 0.3 (SPEC 5.2). The exponent limit counts the exponent as written, so `0.001e4002` is past it although its value is 10^3999; it keeps the integers the CLI writes within the 4,300 digits that Python reads by default. A change document reports it as `CHG-01` and its base as `CHG-04`.
 - The magnitude limit is 2^53, past which doubles are not exact; the validator computes geometry in doubles, and products of such numbers overflow. It compares exact values, so 2^53 + 1 is past it. It does not apply to `evaluate` without rules. Through rules it shows as `EVL-16`, and through a change document as `CHG-04`, as other validation errors do.
 - An arc that needs more points to stay within the 0.5 mm of SPEC 8.2 is approximated with 1,000 points. A half circle needs that many once its radius passes about 400 m.
 - Each document read and each `--param` value is checked for its YAML depth, and so is each document `evaluate` (`EVL-12`) and `applyChanges` (`CHG-04`) give, so that `validate` and `build` can read back what they write. `validate` and `build` report a document deeper than this, one that contains itself, or one that holds a value other than document data, such as a JavaScript number, as `SCH-01`.
@@ -188,7 +190,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 
 ## Checking conformance
 
-`conformance/fixtures/` holds 1388 fixtures.
+`conformance/fixtures/` holds 1438 fixtures.
 Each fixture is one input and the output that the reference implementation gave for it.
 They come from the reference implementation's own tests, from `spec/examples/`, from inputs generated with a fixed seed, and from the hand-written cases in `conformance/cases/`.
 `conformance/FORMAT.md` describes their format.

@@ -1,22 +1,33 @@
 import { Rational } from "./rational.ts";
 
-const DECIMAL = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:e([+-]?[0-9]+))?$/;
+// A decimal literal: the integer its digits make, how many of them follow the point, and its written
+// exponent. Its value is digits * 10^(exponent - places).
+interface DecimalLiteral {
+  readonly digits: bigint;
+  readonly places: bigint;
+  readonly exponent: bigint;
+}
 
-export function parseDecimal(text: string): Rational | undefined {
+// The decimal forms of the YAML 1.2 core schema (`-1`, `+1.5`, `.5`, `5.`, `1.5e-3`, `1E3`), which
+// include those of expressions.
+const DECIMAL = /^([-+]?)(?=\.?[0-9])([0-9]*)(?:\.([0-9]*))?(?:[eE]([-+]?[0-9]+))?$/;
+
+export function readDecimal(text: string): DecimalLiteral | undefined {
   const m = DECIMAL.exec(text);
   if (!m) return undefined;
   const [, sign = "", int = "", frac = "", exp = "0"] = m;
-  const digits = BigInt(sign + int + frac);
-  const shift = BigInt(exp) - BigInt(frac.length);
+  return { digits: BigInt(sign + int + frac), places: BigInt(frac.length), exponent: BigInt(exp) };
+}
+
+// Takes time and memory in proportion to the exponent; a caller reading untrusted text bounds it first.
+export function decimalValue({ digits, places, exponent }: DecimalLiteral): Rational {
+  const shift = exponent - places;
   return shift >= 0n ? Rational.of(digits * 10n ** shift) : Rational.of(digits, 10n ** -shift);
 }
 
-// A YAML decimal arrives as a double; its shortest round-trip text is the decimal the author wrote.
-export function rationalFromYaml(x: bigint | number): Rational {
-  if (typeof x === "bigint") return Rational.of(x);
-  const r = parseDecimal(String(x));
-  if (r === undefined) throw new RangeError(`not a finite number: ${x}`);
-  return r;
+export function parseDecimal(text: string): Rational | undefined {
+  const literal = readDecimal(text);
+  return literal === undefined ? undefined : decimalValue(literal);
 }
 
 export function decimalString(r: Rational): string | undefined {

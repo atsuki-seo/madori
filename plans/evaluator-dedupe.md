@@ -63,12 +63,16 @@
 
 ## 4. Behavior specification
 
-- **S1** `expressions.ts` exports one classifier that, given a value and the key it sits under, says whether it is a text, an expression, a template, or neither, whether the keys of a table under that key are templates, under which key each child is read (id-table values, repeat value lists, and include arguments under no field; `cases`' `then`/`else` under the parent's key; `when` under `when`), and whether `ext` is skipped (not inside an id table); `walk.ts`, `components.ts`, and `expressionsIn` call it, and none tests `TEXT_FIELDS`, `KEY_TEMPLATE_FIELDS`, `RANGE`, `startsWith("=")`, or `"ext"` for this on its own.
+- **S1** `expressions.ts` exports one classifier that, given a value and the key it sits under, says whether it is an expression, a template, a table, a list, or a scalar, how the children of a table are read (field table, table of argument names, node-id table), and whether `ext` is skipped (not inside a node-id table); `walk.ts`, `components.ts`, and `expressionsIn` call it, and `walk.ts` and `components.ts` test neither `text_fields`, `TEXT_FIELDS`, `NODE_ID_TABLES`, `RANGE`, nor `startsWith("=")` on their own. How `cases` and `repeat` read their branches and value lists stays in `walk.ts` (`resolve`, `choose`, `rangeValues`) and `expressions.ts` (`casesExpressions`, `rangeExpressions`); the agreement test (S2) keeps the two in step.
 - **S8** The classifier never throws, checks no structure, and evaluates nothing, so evaluation stays lazy: `[{when: "=true", then: 1}, {bogus: 1}, {else: 2}]` evaluates, `[{when: "=1/0", …}, {bogus: 1}, {else: …}]` is EVL-03 at `…cases.0.when`, `"{1/0} {"` is EVL-03, and `"x}y"` in the add of a rule that hits no unit is no error.
 - **S9** An include argument is read under no field by the walk and by `expressionsIn` alike: `params: {name: "=1/0"}` is evaluated (EVL-03) and listed.
 - **S2** The expressions the walk evaluates (recorded at `evalExpr`, the range ends, and each template part, as path and text) are a subset of what `expressionsIn` lists from the same roots (the document body without `NOT_EXPANDED`, each component body including imported libraries, each parameter default, each rule's add), over every fixture and example and a synthetic document with `cases` under a text field and under `nodes`, `ext` inside an id table, list and `a..b` ranges, an empty range, an include argument named like a text field, and a formatted key `{i:02}`; on documents that evaluate, every listed path is evaluated or has a reason (an unchosen branch, a false `when`, an empty range, a rule that hits nothing, an unused component).
 - **S3** `MAP_KEY_FIELDS` and `FACT_SCOPES` no longer exist; their users use `NODE_ID_TABLES` (the former `KEY_TEMPLATE_FIELDS`, renamed for what it is, in `src/core/data/lists.ts`) and `RESERVED_NAMES`.
 - **S4** `TOP_LEVEL` is built from the top-level properties of `schemas.json` and `TOP_LEVEL_ONLY`, and `NOT_EXPANDED` from `TOP_LEVEL_ONLY` and `provenance`; neither is written out.
+- **S11** Only an include entry's `params` is read as a table of argument names; a `params` key anywhere else (an equipment's `params`, `spec: {params: …}`, a default `{params: …}`) is read as the field it is, so the rules check and component defaults report what they reported at the start (EVL-12 at the field when hit, nothing when not).
+- **S12** Inside the table of argument names, `repeat` and `when` are argument names like any other: `params: {repeat: "=1/0"}` is evaluated (EVL-03) and listed.
+- **S13** Template text is split into literal and `{…}` parts by one reader in `template.ts`, used by `render` and by `expressionsIn`.
+- **S14** The body field order `["nodes", ...PLANE_LISTS]` is one constant in `src/core/data/lists.ts`, used by `walk.ts` and `components.ts` (`BODY_FIELDS`, `WALK_ORDER`).
 - **S10** `KEY_TEMPLATE_FIELDS` (the tables whose keys are node ids) is derived from `schemas.json` (the properties whose `propertyNames` refer to the id pattern), and the id pattern used by `components.ts` and `rules.ts` comes from `core.schema.json`'s `$defs/id`, in one place.
 - **S5** The plane element arrays are derived from `schemas.json` in one module of `src/core/data/` (the level's array properties whose items refer to an element object, resolving the `$ref` into `equipment.schema.json`), and `walk.ts`, `components.ts`, and `validate/model.ts` use it; no file under `src/core` writes the five names as a list.
 - **S6** A test pins the derived plane list, in order, to `edges`, `spaces`, `openings`, `fixtures`, `equipment` (SPEC's level table) with the kinds `edge`, `space`, `opening`, `fixture`, `equipment`; the order is behavior (`components.ts`' walk order, `mergeFragment`'s key order, validation's id order): a component body with `spaces: [{v: "=1/0"}]` and `edges: [{v: "=nope"}]` reports EVL-02 at the edges path.
@@ -113,10 +117,14 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `669951a`.
 | S3 | normal | `G-ED-GONE` | keep `FACT_SCOPES` | P1-1 |
 | S4 | normal | a test of the derived sets; `git grep -n '"imports"' -- src/core/evaluate` shows the name in one list (`TOP_LEVEL_ONLY`); the other hits are error paths and `doc.get` | write `NOT_EXPANDED` out again | P1-1 |
 | S5 | normal | `G-ED-GONE`; `G-MD-TYPES` | write the array in `components.ts` again | P1-1 |
-| S6 | data | the list pins in order with kinds; the component-body error order | sort the derived list; shift the kinds by one; skip the cross-file `$ref` | P1-1 |
+| S6 | data | the list pins in order with kinds; the component-body error order for `openings` before `spaces` and `equipment` before `fixtures`; the key order of a level whose include adds spaces and openings; the kind order in an ID-01 message | sort the derived list; sort `WALK_ORDER`; sort `mergeFragment`'s order; reverse `addPlane` | P1-1, P1-4 |
 | S8 | effects not wanted | `evaluate.test.ts` the four inputs' codes and paths | check `cases` up front; check braces before rendering | P1-1 |
-| S9 | real path | `evaluate.components.test.ts` `params: {name: "=1/0"}` evaluated and listed | read include arguments under their names | P1-1 |
-| S10 | data | `evaluate.test.ts` derived `KEY_TEMPLATE_FIELDS` is `{nodes, heights}`; `G-ED-GONE`-style grep for the id pattern | write the set by hand | P1-1 |
+| S9 | real path | `evaluate.test.ts` `params: {name: "=1/0"}` evaluated and listed | read include arguments under their names | P1-1 |
+| S10 | data | `evaluate.test.ts` derived sets; a grep that `src/core/data/lists.ts` holds none of the derived names (`"edges"`, `"heights"`, `"site"`, the id pattern) | write the sets by hand | P1-1, P1-4 |
+| S11 | boundary | `evaluate.rules.test.ts`, `evaluate.components.test.ts` the three inputs of the coverage audit, hit and not hit | read every `params` key as argument names | P1-4 |
+| S12 | boundary | agreement test with `params: {repeat: "=1/0"}` | route `repeat` to range reading in name tables | P1-4 |
+| S13 | normal | `git grep` that `expressions.ts` has no brace splitting of its own; existing template tests | keep `templateParts` | P1-4 |
+| S14 | normal | `git grep -nE '"nodes", \.\.\.PLANE_LISTS'` finds one place | write the body order in `components.ts` again | P1-4 |
 | S7 | side effects | the suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
 Coverage check (empty output and 0):
@@ -126,6 +134,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/evaluator-dedupe.md | grep -oE '\*\*S
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/evaluator-dedupe.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/evaluator-dedupe.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (14): `params` read as argument names everywhere changed reports (S11), `repeat` in argument names was not listed (S12), the orders S6 pins were not checked where they are used, the derivations were not tested apart from their values (S10), the template reader and the body order were copies (S13, S14), S1's wording overstated what the classifier decides (rewritten), a cast hid kinds outside `ElementKind`, a filter removed nothing, and S9's row named the wrong file. Kept, with reasons: `TOP_LEVEL_ONLY` is the spec's rule of where `params`, `components`, `imports`, `rules` may stand (SPEC 5.1's table), not a schema list; an unknown key in an include entry (`foo: "=1/0"`) is listed but never evaluated, a gap that predates this plan and that candidate C7's findings already send to the next review.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-ED-GONE` matched the out-of-scope fact table and missed `model.ts`' one-pair-per-line copy; the plane order is behavior (S6); laziness the fixtures do not pin (S8); the include-argument mismatch and the child-key part of the classifier (S1, S9); how to measure S2; `TOP_LEVEL`, `KEY_TEMPLATE_FIELDS`, and the id pattern as copies (S4, S10); the cross-file `$ref` (S5) were taken. Copies kept, with reasons:
 
@@ -144,6 +154,7 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | P0-1 | Settle D1–D4 | `grep -c '^### D[0-9]*\. .*\[Decided\]' plans/evaluator-dedupe.md` is 4 |
 | P0-2 | Branch from `main`; record the baseline in §9 | `git merge-base --is-ancestor main evaluator-dedupe` |
 | P1-1 | §4 | the tests pass with 0 skipped; `G-ED-ALL`; `G-ED-GONE`; `G-ED-SAME`; the §5.3 breakages fail (noted in the commit message) |
+| P1-4 | The coverage audit's findings: S11–S14, the tests for S6's orders and S10's derivation, a check that every derived kind is an `ElementKind`, and the removal of a filter that removes nothing | the tests pass; `G-ED-ALL` |
 | P1-2 | Coverage audit by an independent subagent | the coverage check prints nothing and 0; findings handled at the end of §5.3 |
 | P1-G | Pull request | `G-ED-PR` |
 | P1-3 | Merge into `main`, push | `G-ED-MAIN` |
@@ -156,7 +167,8 @@ Findings of the independent plan audit (ran alongside P1-1; its agent got them m
 | --- | --- | --- |
 | P1-1 | P0-2 | the files of §4.1 |
 | P1-2 | P1-1 | `plans/evaluator-dedupe.md` |
-| P1-G | P1-2 | — |
+| P1-4 | P1-2 | as P1-1, and `src/core/evaluate/template.ts`, `test/evaluate.rules.test.ts`, `test/evaluate.components.test.ts` |
+| P1-G | P1-4 | — |
 | P1-3 | P1-G | — |
 
 ---
@@ -172,7 +184,7 @@ None. Every claim is decided by a command.
 - Start of scope: `669951a` on `main`; 17 gates pass; 68 divergences; 2,828 tests
 - Phase gates:
   - P1-G — pull request #10, run `50454032637` on `a910f98` (success, both jobs)
-- Changed outputs: none of the fixtures or examples. One edge changes: a rule whose add holds an include with `params: {name: "=unit.floor"}` is now EVL-13 when the rules are read (the check now reads include arguments as the walk does), where before it was EVL-12 only when the rule hit a unit; no fixture or test has this form
+- Changed outputs (after P1-4): none of the fixtures or examples; the P1-1 change below was undone by S11. Before P1-4: a rule whose add holds an include with `params: {name: "=unit.floor"}` is now EVL-13 when the rules are read (the check now reads include arguments as the walk does), where before it was EVL-12 only when the rule hit a unit; no fixture or test has this form
 
 ---
 

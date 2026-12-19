@@ -212,6 +212,11 @@ gate_exports() {
   npx tsx scripts/check-exports.ts
 }
 
+# Node strips the types itself; tsx would leave its cache and IPC directories in TMPDIR at commit time.
+gate_import_order() {
+  node scripts/check-layers.ts
+}
+
 gate_examples() {
   npx tsx scripts/compare-examples.ts
 }
@@ -232,6 +237,7 @@ GATES=(
   "G-MD-CONFORMANCE gate_conformance_report"
   "G-MD-CODES gate_codes"
   "G-MD-EXPORTS gate_exports"
+  "G-MD-IMPORT-ORDER gate_import_order"
   "G-MD-EXAMPLES gate_examples"
   "G-MD-DETERMINISM gate_determinism"
   "G-MD-PYYAML gate_pyyaml"

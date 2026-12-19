@@ -3,7 +3,7 @@
 // Contract: `layoutIssues(model)` returns the issues of this code only. An item whose level or space is
 // missing, or whose space has no shape, is LAY-01 (not REF-01).
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { fitsIn } from "./equipment.ts";
 import { type Issue, issue } from "./issue.ts";
 import type { DocModel } from "./model.ts";

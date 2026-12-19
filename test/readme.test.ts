@@ -256,6 +256,7 @@ describe("README contents", () => {
       "G-MD-SPEC-UNCHANGED",
       "G-MD-EXACT",
       "G-MD-LAYER",
+      "G-MD-IMPORT-ORDER",
       "G-MD-ENGLISH",
       "G-MD-MODEL-FRESH",
       "G-MD-TYPES",

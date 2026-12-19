@@ -9,7 +9,7 @@
 // independently (a plane with wrong heights is still checked for overlap). Exact predicates only
 // (SPEC 8.2, D8).
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { gridEdgePoints, gridRing, type Point } from "../geom/arc.ts";
 import { coveredOnLeft } from "../geom/cover.ts";
 import { boxesMeet, boxOf } from "../geom/box.ts";

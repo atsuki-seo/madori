@@ -1,9 +1,9 @@
 import { Composer, type CST, isAlias, isNode, LineCounter, Parser, type Scalar, visit } from "yaml";
+import { type Data, dataNumber, type MutableDataMap, put } from "../data/index.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { EvalError, type Path, type Value } from "../expr/value.ts";
 import { decimalValue, readDecimal } from "../num/decimal.ts";
 import { Rational } from "../num/rational.ts";
-import { type Data, dataNumber, type MutableDataMap, put } from "./data.ts";
 
 // Returns undefined when the file does not exist. Paths are POSIX; the core resolves relative paths
 // before calling this.

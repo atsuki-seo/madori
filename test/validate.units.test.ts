@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toData } from "../scripts/adapters/validate.ts";
 import { parseDivergences, type ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data, DataMap } from "../src/core/evaluate/data.ts";
+import type { Data, DataMap } from "../src/core/data/index.ts";
 import { validate } from "../src/core/index.ts";
 import { compareToLength, exceedsCeiling } from "../src/core/validate/heights.ts";
 import { Plane } from "../src/core/validate/model.ts";

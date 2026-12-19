@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import validateAdapter, { toData } from "../scripts/adapters/validate.ts";
 import type { Value, ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data, DataMap } from "../src/core/evaluate/data.ts";
+import type { Data, DataMap } from "../src/core/data/index.ts";
 import { validate } from "../src/core/index.ts";
 import rules from "../src/core/generated/rules.json" with { type: "json" };
 import { GRID, gridRing, type Point } from "../src/core/geom/arc.ts";

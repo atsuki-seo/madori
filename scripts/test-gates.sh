@@ -272,6 +272,16 @@ copy_git rm -q -r src/core
 gate_case "S26 G-MD-LAYER fails when src/core holds no file" fail G-MD-LAYER "no files under src/core"
 restore
 
+gate_case "LO-S7 G-MD-IMPORT-ORDER passes on the unbroken copy" pass G-MD-IMPORT-ORDER
+printf 'import type { Issue } from "../validate/issue.ts";\n' >> "$COPY/src/core/data/index.ts"
+gate_case "LO-S7 G-MD-IMPORT-ORDER fails on an upward import and prints it" fail G-MD-IMPORT-ORDER \
+  "src/core/data/index.ts -> src/core/validate/issue.ts"
+restore
+printf 'export * from "../num/rational.ts";\n' >> "$COPY/src/core/data/index.ts"
+gate_case "LO-S7 G-MD-IMPORT-ORDER fails on an import form it cannot read" fail G-MD-IMPORT-ORDER \
+  "src/core/data/index.ts: cannot read: export *"
+restore
+
 # export.py takes most of a minute, so its cases use a stand-in.
 gate_case "S4 G-MD-MODEL-FRESH passes on the unbroken copy" pass G-MD-MODEL-FRESH
 GIT_DIR=/nonexistent gate_case "S4 G-MD-MODEL-FRESH fails when git status cannot run" fail G-MD-MODEL-FRESH \
@@ -440,10 +450,10 @@ selection_case "S37 a repeated ID exits 2 and runs nothing" 2 "" G-MD-LAYER G-MD
 
 ids=$(cd "$COPY" && bash -c 'source scripts/gates.sh && printf "%s\n" "${GATES[@]%% *}"' | paste -sd' ')
 want="G-MD-TYPES G-MD-TEST G-MD-RUNNER-SELFTEST G-MD-GATES-SELFTEST G-MD-CONFORMANCE G-MD-CODES G-MD-EXPORTS \
-G-MD-EXAMPLES G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH \
+G-MD-IMPORT-ORDER G-MD-EXAMPLES G-MD-DETERMINISM G-MD-PYYAML G-MD-SPEC-UNCHANGED G-MD-LAYER G-MD-EXACT G-MD-ENGLISH \
 G-MD-FIXTURES-FRESH G-MD-MODEL-FRESH"
 [ "$ids" = "$want" ]
-record "S20 S5 the full run lists all 16 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
+record "S20 S5 the full run lists all 17 gates, the freshness gates and G-MD-GATES-SELFTEST included" \
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$ids"
 
 read -ra all_ids <<<"$want"
@@ -483,8 +493,9 @@ record "S19 no file of the working tree, ignored ones and node_modules included,
   "$([ $? -eq 0 ] && echo 1 || echo 0)" "$newer"
 
 # The S items of plans/gate-hardening.md §5.3 assigned to this script, plus S16, S18, S20, and S24, which it
-# also checks, and those of plans/ci-tidy.md §5.3 with the prefix CT-. S35 is the check below.
-expected="CT-S9 CT-S10 CT-S13 CT-S18 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 \
+# also checks, those of plans/ci-tidy.md §5.3 with the prefix CT-, and those of plans/layer-order.md §5.3 with
+# the prefix LO-. S35 is the check below.
+expected="CT-S9 CT-S10 CT-S13 CT-S18 LO-S7 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S13 S14 S15 S16 S17 S18 S19 S20 S24 S25 \
 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 S37"
 got=$(printf '%s\n' "${covered[@]}" S35 | sort -V -u | paste -sd' ')
 [ "$got" = "$expected" ]

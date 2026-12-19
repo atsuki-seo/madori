@@ -1,21 +1,18 @@
+import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
 import { ev, evalExpr, toJson } from "../expr/eval.ts";
 import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
-import model from "../generated/model.json" with { type: "json" };
 import { type ComponentTable, expandInclude } from "./components.ts";
-import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "./data.ts";
+import { KEY_TEMPLATE_FIELDS, RANGE, TEXT_FIELDS } from "./expressions.ts";
 import { type Source, type SourceMap, sourceNumber, sourceToData } from "./load.ts";
 import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
-const TEXT_FIELDS = new Set(model.text_fields);
-export const KEY_TEMPLATE_FIELDS: ReadonlySet<string> = new Set(["nodes", "heights"]);
 const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
 const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
-export const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 
 interface RepeatVar {
   readonly name: string;

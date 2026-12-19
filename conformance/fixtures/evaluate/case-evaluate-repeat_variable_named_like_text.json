@@ -1,7 +1,7 @@
 {
  "kind": "evaluate",
  "origin": "case:evaluate.yaml",
- "title": "repeat variables named label and size take =2*m as an expression (SPEC 3.5)",
+ "title": "a repeat variable named label, a text field, takes =2*m as an expression, as size does (SPEC 3.5)",
  "claims": [
   "S16",
   "S25"

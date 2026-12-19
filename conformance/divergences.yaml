@@ -177,16 +177,16 @@
   test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a node table with EVL-17 (S4)"
 - case: evaluate/case-evaluate-heights_key_template_clash.json
   type: spec-governs
-  spec: "5.4, 3.5"
+  spec: "5.4"
   reference: "the key p{k} with k = 1 overwrites p1: the height of p1 is 2600"
-  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table"
+  ts: "the keys of a height table are node ids, and ids made by expansion are distinct (EVL-17): EVL-17 at the height table. EVL-17's text is about node ids; applying it to a height table's keys is this implementation's reading"
   test: "test/evaluate.test.ts > ids a template makes equal (evaluate-fixes S4, S5) > rejects p1 and p{k} with k = 1 in a height table with EVL-17, its keys being node ids (S4)"
 - case: evaluate/case-evaluate-repeat_variable_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.6"
-  reference: "walks the values of a repeat variable under the variable's name, so label and size keep \"=2*m\" as text: line is \"=2*m/1820\""
+  reference: "walks the values of a repeat variable under the variable's name, so label, a text field, keeps \"=2*m\" as text while size does not: line is \"=2*m/1820\""
   ts: "text is a property of fields, not of variable names (3.5): both values are 1820, line is \"1820/1820\""
-  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates repeat variables label and size given =2*m, where the reference keeps the text (S7)"
+  test: "test/evaluate.test.ts > text is a property of fields, not of variable names or node ids (evaluate-fixes S7, S8) > evaluates the repeat variable label given =2*m, as it does size, where the reference keeps label's text (S7)"
 - case: evaluate/case-evaluate-node_id_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.8"
@@ -268,7 +268,7 @@
 - case: evaluate/case-components-param_named_like_text.json
   type: spec-governs
   spec: "3.5, 5.9"
-  reference: "walks a given parameter under its name, so name keeps \"=2*m\" as text, and crashes with an uncaught TypeError transforming the node"
+  reference: "walks a given parameter under its name, so name, a text field, keeps \"=2*m\" as text while size does not, and crashes with an uncaught TypeError transforming the node"
   ts: "text is a property of fields, not of parameter names (3.5): the node c_p is at [1820, 1820]"
   test: "test/evaluate.components.test.ts > component parameters named like text fields (evaluate-fixes S6, S8) > evaluates parameters name and size given =2*m, where the reference crashes"
 - case: evaluate/case-components-default_named_like_text.json

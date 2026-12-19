@@ -623,7 +623,7 @@ cases:
           buildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, spaces: [{id: s, ceiling: {heights: {p1: 2400, "p{k}": 2600}}}]}]}]}]
   - name: repeat_variable_named_like_text
     claims: [S16, S25]
-    title: repeat variables named label and size take =2*m as an expression (SPEC 3.5)
+    title: a repeat variable named label, a text field, takes =2*m as an expression, as size does (SPEC 3.5)
     evaluate:
       files:
         case.src.yaml: |

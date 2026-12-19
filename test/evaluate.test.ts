@@ -685,7 +685,7 @@ describe("text is a property of fields, not of variable names or node ids (evalu
     });
   });
 
-  it("evaluates repeat variables label and size given =2*m, where the reference keeps the text (S7)", () => {
+  it("evaluates the repeat variable label given =2*m, as it does size, where the reference keeps label's text (S7)", () => {
     expect(ok(fixtureSource("evaluate/case-evaluate-repeat_variable_named_like_text")).listing).toEqual({
       title: "a",
       remarks: [{ line: "1820/1820" }],

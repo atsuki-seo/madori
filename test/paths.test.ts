@@ -61,6 +61,25 @@ describe("helper homes", () => {
     expect(found.toSorted()).toEqual(Object.entries(HOMES).toSorted());
   });
 
+  // Exports alone would miss a copy kept private or written as an arrow function, so every top-level
+  // function, const, or let of the blanked source counts.
+  it("no file but a helper's home declares it at the top level, exported or not", () => {
+    const retired = ["elements", "normalize"];
+    const strays: [string, string][] = [];
+    for (const file of gitFiles("src/core").filter((f) => f.endsWith(".ts"))) {
+      const code = blankCommentsAndLiterals(readFileSync(file, "utf8"));
+      for (const m of code.matchAll(/^(?:export\s+)?(?:async\s+)?(?:function\*?\s+([A-Za-z_$][\w$]*)|(?:const|let)\s+([A-Za-z_$][\w$]*)\s*[=:])/gm)) {
+        const name = m[1] ?? m[2]!;
+        if (retired.includes(name) || (Object.hasOwn(HOMES, name) && HOMES[name] !== file)) strays.push([file, name]);
+      }
+    }
+    expect(strays).toEqual([]);
+  });
+
+  it("only validate/schema.ts imports nearestDouble; the rest of the core converts through toDouble", () => {
+    expect(importedFrom.filter(([, name]) => name === "nearestDouble").map(([file]) => file)).toEqual(["src/core/validate/schema.ts"]);
+  });
+
   it("each helper is imported only from its home", () => {
     const strays = importedFrom.filter(([, name, target]) => Object.hasOwn(HOMES, name) && target !== HOMES[name]);
     expect(strays).toEqual([]);

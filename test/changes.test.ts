@@ -223,7 +223,7 @@ describe("the base (CHG-02)", () => {
     expect(r.ok).toBe(true);
   });
 
-  it.each(["../x.yaml", "../../x.yaml", "../../../x.yaml", "./../y/.././x.yaml", "y//x.yaml", "/../x.yaml"])(
+  it.each(["../x.yaml", "../../x.yaml", "../../../x.yaml", "./../y/.././x.yaml", "y//x.yaml", "/../x.yaml", "../..", "../x.yaml/"])(
     "names the file an import of %j from the same file names",
     (rel) => {
       const ENTRY = "p/q/doc.yaml";

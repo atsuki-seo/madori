@@ -68,7 +68,8 @@
 - **S4** `resolvePath` folds the path by its text (no file system): for a table written by hand (`a/b.yaml` + `c.yaml`, `../c.yaml`, `./c.yaml`, `x//y`, `../../c.yaml` from a shallow file, an absolute `rel`, `/../c.yaml`, `a/../../c.yaml`, `d.yaml` + `x/..` giving `""`, `/d.yaml` + `../c.yaml` giving `/c.yaml`, a trailing `/` dropped) it gives the listed result; node's `path.posix` differs on the empty and trailing cases, so it is not the oracle.
 - **S5** An import and a change document's base that name the same relative path from the same file ask `readFile` for the same path (the test records the requested paths through `evaluate` and `applyChanges`).
 - **S8** `gcd` is defined once (in `num/rational.ts`), `sign`, `cross`, and `qCmp` once (in `geom/exact.ts`), and `coplanar` once in validate.
-- **S9** `validate/ids.ts` uses `list` (no `elements`), and `build/ruleset.ts`' `real` converts through `toDouble`.
+- **S9** `validate/ids.ts` uses `list` (no `elements`), and `build/ruleset.ts`' `real` converts through `toDouble`; only `validate/schema.ts` imports `nearestDouble`.
+- **S10** A permanent test (`test/paths.test.ts`) finds every top-level `function`, `const`, or `let` of the blanked source under `src/core`, exported or not, and fails when a helper of S1–S3 or S8 is declared outside its home or `elements`/`normalize` comes back.
 - **S6** `build/issues.ts` exports only build-issue things (`BuildIssue`, `drv`).
 - **S7** No behavior changes: all tests, fixtures, examples, determinism give the same results as at `1ddc315`.
 
@@ -110,9 +111,10 @@ Prerequisite goals: every gate in `bash scripts/gates.sh`. `BASE` is `1ddc315`.
 | S2 | normal | `G-HD-ONCE`; a test that `validate/schema.ts` imports `nearestDouble` from `../data/numbers.ts` and no file imports it from `schema.ts` | re-export it from `schema.ts` and import it from there in `ruleset.ts` | P1-1 |
 | S3 | normal | `G-HD-ONCE` | keep `normalize` in `imports.ts` | P1-1 |
 | S4 | boundary | `test/paths.test.ts` | stop keeping leading `..` of a relative path; return `"."` for an empty result | P1-1 |
-| S5 | real path | `test/changes.test.ts` the paths `readFile` is asked for, an import and a base through `../` | resolve the base with a different rule | P1-1 |
+| S5 | real path | `test/changes.test.ts` the paths `readFile` is asked for, an import and a base through `../`, an empty result (`../..`), a trailing `/` | resolve the base with a different rule | P1-1 |
 | S8 | normal | `G-HD-ONCE` | keep `sign` in `surd.ts` | P1-1 |
-| S9 | normal | `G-HD-ONCE`-style grep for `function elements`; `real` calls `toDouble` | bring `elements` back; inline `nearestDouble` in `real` | P1-1 |
+| S9 | normal | `test/paths.test.ts` (S10's scan; the `nearestDouble` importers) | bring `elements` back; import `nearestDouble` in `ruleset.ts` | P1-1, P1-4 |
+| S10 | boundary | `test/paths.test.ts` the top-level scan | add a private arrow `const field = …` to `heights.ts` | P1-4 |
 | S6 | normal | the export test | export `field` from `issues.ts` again | P1-1 |
 | S7 | side effects | the suite, conformance, examples, determinism | — (no output is meant to change) | P1-1 |
 
@@ -123,6 +125,8 @@ diff <(sed -n '/^## 4\./,/^## 5\./p' plans/helper-dedupe.md | grep -oE '\*\*S[0-
      <(sed -n '/^### 5\.3/,/^## 6\./p' plans/helper-dedupe.md | grep -oE '^\| S[0-9]+' | tr -d '| ' | sort -u)
 sed -n '/^## 8\./,/^## 9\./p' plans/helper-dedupe.md | grep '^- ' | grep -vc 'Reason a command cannot decide:'
 ```
+
+Findings of the coverage audit in P1-2 (8): the "one copy" claims were held only by a one-time grep and by exports, so a private or arrow copy passed (S10, a permanent scan of top-level declarations, which also holds `cross` and `qCmp`); `real` could bypass `toDouble` (S9's import rule); S5 lacked the empty and trailing-slash cases; `validate/plane.ts:137` was another `field` (now `field`). Kept: the inline sign comparisons in `validate/model.ts:194` and `validate/heights.ts:131` (expressions, not helpers) and `validate/plane.ts`' point-based `onSegment` (a different point type from `geom/exact.ts`' homogeneous one). Every reachable input behaves as before.
 
 Findings of the independent plan audit (ran alongside P1-1; its agent got them mid-task): `G-HD-ONCE`'s contradiction about `normalize` and its blind spots (arrow functions, other names), the further copies (S8, S9), the path rules' equality for all inputs (§3), S4's text-folding rule, S5 as recorded requests (the existing tests already cover `../` for each side), S2's breakage, and `bitLength` were taken. Not taken: placing `resolvePath` in `evaluate/load.ts` instead of `data/` (both are allowed by the module order; `data/` keeps the helpers together).
 
@@ -163,6 +167,7 @@ None. Every claim is decided by a command.
 - Start of scope: `1ddc315` on `main`; 17 gates pass; 68 divergences
 - Phase gates:
   - P1-G — pull request #12, run `50466768341` on `40eac67` (success, both jobs)
+- End: every goal passes on `main` after the merge: 17 gates; 68 divergences
 - Changed outputs: none. The two path rules agreed on all 1,243,398 inputs the implementation compared, and the two `coplanar`s on 300,000 random point sets; `validate/ids.ts`' own helper named `list` became `quoted`; `toDouble` takes `unknown`, so `real` calls it without a cast; the placement tests live in `test/paths.test.ts`
 
 ---

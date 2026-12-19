@@ -255,25 +255,7 @@ The goals `G-MD-FIXTURES-FRESH` and `G-MD-MODEL-FRESH` run them and fail when `g
 
 `conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec document, and so gives a different result from the fixture.
 For example, the reference implementation misses overlaps of 1 mm² or less, and SPEC 8.2 sets no such threshold.
-Each entry has these fields, and all of them are required:
-
-| Field | Content |
-| --- | --- |
-| `case` | The fixture path relative to `conformance/fixtures/` |
-| `type` | `spec-governs` |
-| `spec` | The SPEC section that governs |
-| `reference` | What the reference implementation does |
-| `ts` | What the TypeScript implementation does |
-| `test` | The TypeScript test that checks the behavior the spec requires |
-
-The comparison accepts a listed case only while the case still differs from the fixture.
-A listed case that matches the fixture, or that does not exist, is reported as `stale`.
-An entry with a missing field is reported as `incomplete`.
-Both fail `--require`, so the file cannot keep old exceptions.
-
-Differences in the last unit of a double-precision value need no entry.
-SPEC 3.6 allows them when the exact value lies next to a rounding boundary.
-Each such fixture carries a `float_check` record, and the comparison accepts these cases automatically as `floatLastUnit`.
+`conformance/FORMAT.md`, "Divergences", describes the fields of an entry and how the comparison treats them.
 
 ## Version
 

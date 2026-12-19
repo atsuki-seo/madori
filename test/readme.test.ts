@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { DIVERGENCE_TYPES } from "../scripts/lib/fixtures.ts";
 import { LIMITS } from "../src/core/expr/limits.ts";
 
 const ROOT = resolve(".");
@@ -214,6 +215,25 @@ describe("README contents", () => {
     expect(README).toContain(`The version is ${version}.`);
     const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")) as { version: string; packages: Record<string, { version?: string }> };
     expect([lock.version, lock.packages[""]?.version]).toEqual([version, version]);
+  });
+
+  it("leaves the fields of a divergence entry to conformance/FORMAT.md (docs-agree S1)", () => {
+    const section = README.slice(README.indexOf("### Reading `conformance/divergences.yaml`"), README.indexOf("## Version"));
+    expect(section).toContain('`conformance/FORMAT.md`, "Divergences", describes the fields of an entry');
+    const header = readFileSync(join(ROOT, "conformance/divergences.yaml"), "utf8").split("\n").filter((l) => l.startsWith("#"));
+    expect(header.join("\n")).toContain('conformance/FORMAT.md, "Divergences"');
+    for (const field of ["case", "type", "spec", "reference", "ts", "test"]) {
+      expect(README, field).not.toContain(`\`${field}\``);
+      expect(README, field).not.toMatch(new RegExp(`^\\W*${field}:`, "m"));
+      for (const line of header) expect(line, field).not.toMatch(new RegExp(`\\b${field}:`));
+    }
+    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
+    const owner = format.slice(format.indexOf("## Divergences"));
+    for (const type of DIVERGENCE_TYPES) {
+      expect(README, type).not.toContain(type);
+      expect(header.join("\n"), type).not.toContain(type);
+      expect(owner, type).toContain(`\`${type}\``);
+    }
   });
 
   it("documents that CI runs on main and pull requests in two jobs", () => {

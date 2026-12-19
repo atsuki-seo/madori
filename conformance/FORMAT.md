@@ -2,7 +2,8 @@
 
 `conformance/fixtures/` holds input and expected-output pairs written by running the madori 1.0
 reference implementation (`spec/tools/*.py`). The TypeScript implementation is checked against them and
-never runs Python. This file is the only description of their format.
+never runs Python. This file describes their format, the entries of `conformance/divergences.yaml`
+("Divergences"), and what an adapter of the comparison takes and returns ("Adapters").
 
 ## Regenerating
 
@@ -300,12 +301,6 @@ A case whose only differences are accepted by one of these rules also passes, as
   that path equals the listed `value`. A value equal to neither the reference's nor the listed one still
   fails.
 
-`conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
-document instead of the reference. Each entry needs `case` (the fixture path relative to
-`conformance/fixtures`), `type` (`spec-governs` or `float-last-unit`), `spec`, `reference`, `ts`, and
-`test`; a `float-last-unit` entry needs only `case`. A listed case that still differs passes. A listed
-case that matches, or that does not exist, is `stale`; an entry missing a field is `incomplete`.
-
 `npx tsx scripts/conformance.ts [--json] [--require]` prints `checked`, `passed`,
 `failed` (mismatches, adapter exceptions, and `unimplemented`), `unimplemented`, `divergences` (entries
 in the file), `diverged` (cases those entries accepted), `floatLastUnit`, `stale`, `incomplete`,
@@ -315,3 +310,42 @@ cannot run (a fixture or `divergences.yaml` that does not parse, an adapter with
 or when `--require` is given a value.
 `--fixtures`, `--adapters`, and `--divergences` replace the default paths.
 `scripts/test-conformance-runner.sh` checks the runner itself on a copy of a few fixtures.
+
+## Divergences
+
+`conformance/divergences.yaml` lists the cases where the TypeScript implementation follows the spec
+document instead of the reference, so its result differs from the fixture (plan decision D9). The file is
+a YAML list of mappings:
+
+```yaml
+- case: geom_overlap/case-geom-overlap_triangle_half.json
+  type: spec-governs
+  spec: "8.2"
+  reference: overlap false (area > 1 mm2)
+  ts: overlap true (area > 0, SPEC 8.2 sets no threshold)
+  test: test/geom.test.ts > a triangular overlap of 0.5 mm2 is an overlap
+```
+
+| Field | Content |
+| --- | --- |
+| `case` | The fixture path relative to `conformance/fixtures/` |
+| `type` | `spec-governs` or `float-last-unit` |
+| `spec` | The SPEC section that governs |
+| `reference` | What the reference implementation does |
+| `ts` | What the TypeScript implementation does |
+| `test` | The TypeScript test that checks the behavior the spec requires, as `<file> > <name>` |
+
+An entry of type `float-last-unit` needs only `case` and `type`; every other entry needs all six fields.
+A field counts as present only when it is a non-empty string, so a section number is written in quotes
+(`"8.2"`).
+
+- A listed case that still differs from the fixture passes and counts as `diverged`, whatever the
+  difference, a `crash` error included. A case whose adapter throws fails even when it is listed.
+- A listed case that matches the fixture, by a `float-last-unit` rule in "Adapters" included, or that
+  names no fixture, is `stale`.
+- An entry that is not a mapping, lacks a field its type needs, has another `type`, or repeats the `case`
+  of an earlier entry is `incomplete`.
+- Both fail `--require`, so the file cannot keep old exceptions.
+
+A last-unit difference that the rules in "Adapters" accept needs no entry. A `float-last-unit` entry is
+for one that they do not accept.

@@ -25,7 +25,7 @@ The `G-MD-SPEC-UNCHANGED` goal fails if anything under `spec/` changes.
 ## Requirements
 
 - Node.js 24 or later, with npm.
-- Python 3.14, for `npm run gates` and to regenerate the fixtures.
+- Python 3.14, for `npm test` and `npm run gates`, and to regenerate the fixtures.
 
 Install the dependencies from the repository root:
 
@@ -193,7 +193,7 @@ They are limits of this implementation, not of SPEC, and each message that repor
 Each fixture in `conformance/fixtures/` is one input and the output that the reference implementation gave for it.
 They come from the reference implementation's own tests, from `spec/examples/`, from inputs generated with a fixed seed, and from the hand-written cases in `conformance/cases/`.
 `conformance/FORMAT.md` describes their format.
-The TypeScript tests never run Python. They compare against these files.
+The conformance comparison never runs Python. It compares against these files.
 
 Compare the TypeScript implementation with every fixture:
 
@@ -211,7 +211,7 @@ npm run gates
 ```
 
 `npm run gates` runs every goal in `scripts/gates.sh`. They include the type check, the tests, the conformance comparison, the example and determinism checks, and a check that the fixtures are up to date.
-It needs the Python virtual environment described below at `.venv/`.
+`npm test` and `npm run gates` need the Python virtual environment described below at `.venv/`.
 To run some goals only, name them, for example `bash scripts/gates.sh G-MD-TYPES G-MD-LAYER`; an unknown name exits with status 2 before any goal runs.
 To run every goal but some, name them after `--except`, for example `bash scripts/gates.sh --except G-MD-FIXTURES-FRESH`; the goals run in the usual order, and `--except` must come first.
 `G-MD-GATES-SELFTEST` runs `scripts/test-gates.sh`, which breaks one input at a time in a throwaway copy of the repository and checks that the goal reading it fails.

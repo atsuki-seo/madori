@@ -170,6 +170,8 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `669951a` on `main`; 17 gates pass; 68 divergences; 2,828 tests
+- Phase gates:
+  - P1-G — pull request #10, run `50454032637` on `a910f98` (success, both jobs)
 - Changed outputs: none of the fixtures or examples. One edge changes: a rule whose add holds an include with `params: {name: "=unit.floor"}` is now EVL-13 when the rules are read (the check now reads include arguments as the walk does), where before it was EVL-12 only when the rule hit a unit; no fixture or test has this form
 
 ---

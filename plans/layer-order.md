@@ -207,6 +207,7 @@ None. Every claim is decided by a command.
 - Start of scope: `a772e65` on `main`; 16 gates pass; 68 divergences; 2,774 tests
 - Phase gates:
   - P1-G — pull request #9, run `50447109210` on `b08619f` (success, both jobs)
+- End: every goal passes on `main` after the merge: 17 gates (with `G-MD-IMPORT-ORDER`), 2,828 tests; 68 divergences; module edges all downward, no runtime file cycle
 - Changed outputs: none. `scripts/check-exports.ts` now shares the reader, so a non-literal `import(` under `src/` is exit 2 for it too; the gate runs with node's type stripping instead of `tsx`, which leaves `tsx-*` directories in `TMPDIR`
 
 ---

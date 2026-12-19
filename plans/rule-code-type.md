@@ -170,6 +170,7 @@ None. Every claim is decided by a command.
 - Start of scope: `edb46a9` on `main`; 17 gates pass; 68 divergences
 - Phase gates:
   - P1-G — pull request #11, run `50460573657` on `826156d` (success, both jobs)
+- End: every goal passes on `main` after the merge: 17 gates, 3,042 tests, 105 gate self-test cases; `issue`'s run-time throw for an unknown code is gone, since the type and the generated severity table rule it out
 - Changed outputs: none; `test/api.test.ts` annotates one array that mixes validation and build codes as `string[]`
 
 ---

@@ -228,8 +228,10 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `47a8ddc` on `main`; 16 gates pass; 25 divergences
+- P1-4 added 5 fixtures and divergence entries (50 in all: `node_named_ext`, `include_params_cases`, `default_template_order`, `default_cases_order`, `floors_value_cases_include`) and changed 3 fixtures added in P1-1 (the `zz..(2` range, and two case titles); `src/core/evaluate/seam.ts`'s `Expansion` gained `resolve` so components can resolve `cases` (candidate C11 revisits the seam)
 - Phase gates:
   - P1-G — pull request #5, run `50415440284` on `05df813` (success, both jobs)
+- End: every goal passes on `main` after the merge: 16 gates, 2,528 tests; 50 divergences; version 0.1.3
 - Changed outputs: 20 fixtures added (17 cases in `conformance/cases/evaluate.yaml`, 3 in `components.yaml`), none changed; 20 divergence entries added (45 in all), each a mistake the reference makes: `as_of` order 1, equal keys in `nodes` and `heights` 2, text decided by name 5, `cases` 6, ranges 5, default order 1
 - Decided during P1-1 (reversible): a level with both `cases` and `include` is EVL-12 (SPEC 5.7: a `cases` table holds only `cases`); `repeat` or `when` in an `include` entry chosen by `cases` is EVL-12; a range end that hits the implementation's depth limit stays EVL-01. `components.ts` imports `expressionsIn` from `rules.ts`, which makes the file-level cycle components → rules → walk → components (safe at load; candidates C11 and C12 remove it)
 

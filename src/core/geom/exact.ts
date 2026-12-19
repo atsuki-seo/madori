@@ -1,6 +1,7 @@
 // SPEC 8.2 decides containment and overlap on integer-coordinate polygons, so this file uses bigint
 // arithmetic only (no floating point, goal G-MD-EXACT).
 
+import { gcd } from "../num/rational.ts";
 import { boxesMeet, boxOf } from "./box.ts";
 
 export type IPoint = readonly [x: bigint, y: bigint];
@@ -14,12 +15,6 @@ type Location = "inside" | "boundary" | "outside";
 interface Q {
   readonly n: bigint;
   readonly d: bigint;
-}
-
-function gcd(a: bigint, b: bigint): bigint {
-  if (a < 0n) a = -a;
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
 }
 
 function q(n: bigint, d: bigint): Q {

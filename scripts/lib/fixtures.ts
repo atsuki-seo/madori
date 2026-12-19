@@ -1,12 +1,4 @@
-// Adapter contract (also in conformance/FORMAT.md, "Adapters").
-//
-// `scripts/adapters/<kind>.ts` default-exports `(input: Value) => unknown` (it may return a Promise).
-// `input` is the fixture's `input` after `decode`: numbers are `Num`, dates are `DateValue`.
-// The adapter calls the TypeScript implementation and returns the fixture's `expect` shape:
-// `{ok: <value>}` or `{error: {kind: "eval", code, path, message?}}` or `{error: {kind: "rejected"}}`.
-// Values use the fixture encoding (`{"$frac": "n/d"}`, `{"$int": "..."}`, `{"$date": "..."}`), and
-// numbers may also be a JS `number`, a `bigint`, or a `Num`. The runner passes the result through
-// `decode`, so both sides are compared as normalized values and numbers compare by rational value.
+// conformance/FORMAT.md, "Adapters", describes the contract of the adapters whose results this file decodes.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

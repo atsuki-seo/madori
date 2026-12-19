@@ -263,14 +263,27 @@ array index, or `key[field=value]`, which selects the element of array `key` who
 
 `scripts/conformance.ts` checks the TypeScript implementation against every fixture. For each kind it
 loads `scripts/adapters/<kind>.ts`; a kind without that file counts as `unimplemented`. An adapter
-default-exports `(input) => result` (it may return a Promise):
+default-exports one function, which may return a Promise:
+
+```ts
+import type { Value } from "../lib/fixtures.ts";
+
+export default (input: Value): unknown => {
+  // call the TypeScript implementation and return the fixture's `expect` shape
+};
+```
 
 - `input` is the fixture's `input` decoded by `decode` in `scripts/lib/fixtures.ts`. Numbers are `Num`
   (exact `bigint` numerator and denominator, reduced), `$date` and `$datetime` are `DateValue`, and
-  everything else is plain JSON.
-- `result` has the shape of `expect`: `{"ok": <value>}`, `{"error": {"kind": "eval", "code", "path"}}`
-  (`message` optional), or `{"error": {"kind": "rejected"}}` when `build` returns `{ok: false}`. Values
-  use the encoding in "Values"; a number may also be a JS `number`, a `bigint`, or a `Num`.
+  everything else is plain JSON. The adapter converts these into whatever the implementation takes.
+- The result has the shape of `expect`: `{"ok": <value>}`, `{"error": {"kind": "eval", "code", "path"}}`
+  (`message` allowed and ignored), or `{"error": {"kind": "rejected"}}` when `build` returns
+  `{ok: false}`. Values use the encoding in "Values"; a number may also be a JS `number`, a `bigint`, or
+  a `Num`.
+- An adapter lets implementation bugs throw. A case whose adapter throws fails, even one listed in
+  `conformance/divergences.yaml`.
+- `compareExpect` in `scripts/lib/fixtures.ts` decides what is compared, not the adapter, so an adapter
+  returns every field, the ones the comparison ignores included.
 
 The runner decodes both sides and compares them in the units of plan decision D14:
 
@@ -336,7 +349,7 @@ A field counts as present only when it is a non-empty string, so a section numbe
 (`"8.2"`).
 
 - A listed case that still differs from the fixture passes and counts as `diverged`, whatever the
-  difference, a `crash` error included. A case whose adapter throws fails even when it is listed.
+  difference, a `crash` error included.
 - A listed case that matches the fixture, by a `float-last-unit` rule in "Adapters" included, or that
   names no fixture, is `stale`.
 - An entry that is not a mapping, lacks a field its type needs, has another `type`, or repeats the `case`

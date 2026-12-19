@@ -251,6 +251,20 @@ describe("README contents", () => {
     expect(pins.status, pins.stdout + pins.stderr).toBe(1);
   });
 
+  it("leaves the adapter contract to conformance/FORMAT.md (docs-agree S3)", () => {
+    const fixtures = readFileSync(join(ROOT, "scripts/lib/fixtures.ts"), "utf8");
+    const pointers = {
+      "scripts/adapters/README.md": readFileSync(join(ROOT, "scripts/adapters/README.md"), "utf8"),
+      "scripts/lib/fixtures.ts": fixtures.slice(0, fixtures.indexOf("\nimport ")),
+    };
+    for (const [path, text] of Object.entries(pointers)) {
+      expect(text, path).toMatch(/conformance\/FORMAT\.md`?, "Adapters"/);
+      expect(text, path).not.toMatch(/\{\s*"?ok"?:|"?kind"?:\s*"(eval|rejected)"|default-export/);
+    }
+    const format = readFileSync(join(ROOT, "conformance/FORMAT.md"), "utf8");
+    expect(format.slice(format.indexOf("## Adapters"))).toContain('`{"error": {"kind": "rejected"}}`');
+  });
+
   it("documents that CI runs on main and pull requests in two jobs", () => {
     expect(README).toContain("runs on pushes to `main` and on pull requests, in two jobs that run in parallel");
     expect(README).toContain("`fixtures` runs `bash scripts/gates.sh G-MD-FIXTURES-FRESH`");

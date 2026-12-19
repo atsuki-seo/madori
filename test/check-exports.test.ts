@@ -93,11 +93,10 @@ describe("check-exports", { timeout: 30_000 }, () => {
   });
 
   it.each([
-    // The reader blanks the file before check-exports.ts reads it file by file, so this message names no file.
     [
       "a template literal still open at the end of a file",
       { "src/c.ts": ["export const c = `", 'import { used } from "./a.ts";'] },
-      "a template literal opened on line 1 is still open at the end of the file",
+      "src/c.ts: a template literal opened on line 1 is still open at the end of the file",
     ],
     [
       "an absolute specifier",

@@ -26,7 +26,15 @@ function main(): number {
   const scanned = gitFiles("src", "scripts", "test");
   const files = scanned.filter((f) => /\.(ts|mjs)$/.test(f));
   const sources = new Map(files.map((f) => [f, readFileSync(f, "utf8")]));
-  const codes = new Map([...sources].map(([f, text]) => [f, blankCommentsAndLiterals(text)]));
+  const codes = new Map<string, string>();
+  for (const [f, text] of sources) {
+    try {
+      codes.set(f, blankCommentsAndLiterals(text));
+    } catch (err) {
+      if (err instanceof Unsupported) throw new Unsupported(`${f}: ${err.message}`);
+      throw err;
+    }
+  }
   const exportsOf = new Map<string, Export[]>();
   const importers = new Map<string, Set<string>>();
   const forwarders = new Map<string, string[]>();

@@ -6,7 +6,7 @@ import changesAdapter from "../scripts/adapters/changes.ts";
 import { compareResult, parseDivergences, parseFixture } from "../scripts/lib/fixtures.ts";
 import { applyChangeList } from "../src/core/changes/apply.ts";
 import { parseSource, sourceToData } from "../src/core/evaluate/load.ts";
-import { applyChanges, type Data, type DataMap, type EvalResult, validate } from "../src/core/index.ts";
+import { applyChanges, type Data, type DataMap, type EvalResult, evaluate, validate } from "../src/core/index.ts";
 import { schemaIssues } from "../src/core/validate/schema.ts";
 
 const encoder = new TextEncoder();
@@ -222,6 +222,28 @@ describe("the base (CHG-02)", () => {
     const r = run("", { entry: "build/case.changes.yaml", files: { "build/case.changes.yaml": doc, "apartment.yaml": BASE } });
     expect(r.ok).toBe(true);
   });
+
+  it.each(["../x.yaml", "../../x.yaml", "../../../x.yaml", "./../y/.././x.yaml", "y//x.yaml", "/../x.yaml", "../..", "../x.yaml/"])(
+    "names the file an import of %j from the same file names",
+    (rel) => {
+      const ENTRY = "p/q/doc.yaml";
+      const readPaths = (text: string, apply: typeof evaluate) => {
+        const seen: string[] = [];
+        apply(ENTRY, {
+          readFile: (p) => {
+            seen.push(p);
+            return p === ENTRY ? encoder.encode(text) : undefined;
+          },
+        });
+        return seen;
+      };
+      const hash = "0".repeat(64);
+      const imported = readPaths(`madori: "1.0"\nimports:\n  lx: {path: "${rel}", sha256: "${hash}"}\nbuildings: []\n`, evaluate);
+      const base = readPaths(`madori_changes: "1.0"\nbase: {path: "${rel}", sha256: "${hash}"}\nchanges: []\n`, applyChanges);
+      expect(imported).toHaveLength(2);
+      expect(base).toEqual(imported);
+    },
+  );
 });
 
 describe("the base document", () => {

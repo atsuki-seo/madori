@@ -1,4 +1,5 @@
 import { type Data, type DataMap, isDataMap } from "../data/index.ts";
+import { resolvePath } from "../data/paths.ts";
 import { EvalError } from "../expr/value.ts";
 import { sha256Hex } from "../evaluate/imports.ts";
 import { parseSource, type ReadFile, readSource, sourceToData } from "../evaluate/load.ts";
@@ -37,18 +38,4 @@ function readData(bytes: Uint8Array, code: "CHG-01" | "CHG-04"): Data {
     if (err instanceof EvalError) throw new EvalError(code, code === "CHG-04" ? ["base"] : err.path, err.message);
     throw err;
   }
-}
-
-// `rel` is relative to the directory of `fromFile`; both are POSIX paths.
-function resolvePath(fromFile: string, rel: string): string {
-  const joined = rel.startsWith("/") ? rel : fromFile.slice(0, fromFile.lastIndexOf("/") + 1) + rel;
-  const absolute = joined.startsWith("/");
-  const out: string[] = [];
-  for (const seg of joined.split("/")) {
-    if (seg === "" || seg === ".") continue;
-    if (seg !== "..") out.push(seg);
-    else if (out.length > 0 && out.at(-1) !== "..") out.pop();
-    else if (!absolute) out.push(seg);
-  }
-  return (absolute ? "/" : "") + out.join("/");
 }

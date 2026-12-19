@@ -1,3 +1,4 @@
+import { field } from "../data/access.ts";
 import type { DataMap } from "../data/index.ts";
 import { toGrid } from "../geom/arc.ts";
 import { spaceAreaMm2 } from "../geom/area.ts";
@@ -5,7 +6,7 @@ import { type IPoint, type IRegion, isValidRegion } from "../geom/exact.ts";
 import { type InteriorEdge, netInteriorArea } from "../geom/offset.ts";
 import { joTenths } from "../num/area.ts";
 import type { LevelModel, Plane, PlaneSpace } from "../validate/model.ts";
-import { type BuildIssue, drv, field } from "./issues.ts";
+import { type BuildIssue, drv } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 
 interface CeilingHeight {

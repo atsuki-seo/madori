@@ -8,6 +8,7 @@
 // `parentheticalWarning` (S79); building floors take no `beyond` (BLD-04, building.ts) and their
 // one-sided virtual edges are BLD-08, not EDG-01. Exact predicates only (SPEC 8.2, D8).
 
+import { field } from "../data/access.ts";
 import type { DataMap } from "../data/index.ts";
 import { gridEdgePoints, toGrid } from "../geom/arc.ts";
 import { type IPoint, orientation, overlaps } from "../geom/exact.ts";
@@ -134,7 +135,7 @@ function unknownBeyond(p: Plane, out: Issue[]): void {
 const isOutside = (g: SpaceGroup) => g === "outdoor" || g === "common";
 
 function hasBeyond(edge: DataMap): boolean {
-  const wall = Object.hasOwn(edge, "wall") ? (edge.wall as DataMap) : undefined;
+  const wall = field(edge, "wall") as DataMap | undefined;
   return wall !== undefined && Object.hasOwn(wall, "beyond");
 }
 

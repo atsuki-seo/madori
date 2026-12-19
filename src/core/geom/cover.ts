@@ -3,12 +3,7 @@
 // this file, like exact.ts, uses bigint arithmetic only.
 
 import { boxesMeet, boxIndex, boxOf } from "./box.ts";
-import type { IPoint, IRegion, IRing } from "./exact.ts";
-
-interface Q {
-  readonly n: bigint;
-  readonly d: bigint;
-}
+import { cross, type IPoint, type IRegion, type IRing, type Q, qCmp } from "./exact.ts";
 
 // A point (x / w, y / w) with w > 0.
 interface HPoint {
@@ -19,17 +14,9 @@ interface HPoint {
 
 type Edge = readonly [IPoint, IPoint];
 
-const cross = (ax: bigint, ay: bigint, bx: bigint, by: bigint) => ax * by - ay * bx;
-
 function q(n: bigint, d: bigint): Q {
   return d < 0n ? { n: -n, d: -d } : { n, d };
 }
-
-const qCmp = (a: Q, b: Q) => {
-  const l = a.n * b.d;
-  const r = b.n * a.d;
-  return l < r ? -1 : l > r ? 1 : 0;
-};
 
 const ZERO: Q = { n: 0n, d: 1n };
 const ONE: Q = { n: 1n, d: 1n };

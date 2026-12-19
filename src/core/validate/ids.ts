@@ -8,6 +8,7 @@
 // (ELE-03), `spec.to_level` (STR-01), `spec.stairs` (STR-03), and a layout item's `level` and `space`
 // (LAY-01).
 
+import { list } from "../data/access.ts";
 import type { DataMap } from "../data/index.ts";
 import { type Issue, issue } from "./issue.ts";
 import type { DocModel, ElementKind, IdScope, Plane } from "./model.ts";
@@ -24,7 +25,7 @@ export function idIssues(m: DocModel): Issue[] {
     for (const t of b.unitTypes) for (const lv of t.levels) planeRefs(lv.plane, t.ids, out);
     for (const pl of b.roof?.planes ?? []) {
       if (pl.missingNodes.length > 0) {
-        out.push(issue("REF-03", `${b.id} roof plane ${pl.id}: nodes ${list(pl.missingNodes)} do not exist`));
+        out.push(issue("REF-03", `${b.id} roof plane ${pl.id}: nodes ${quoted(pl.missingNodes)} do not exist`));
       }
     }
     const floorIds = new Set((b.floors ?? []).map((f) => f.id));
@@ -63,7 +64,7 @@ function planeRefs(plane: Plane, scope: IdScope, out: Issue[]): void {
   }
   for (const s of plane.spaces.values()) {
     if (s.status.kind === "unclosed" && s.status.missingNodes.length > 0) {
-      out.push(issue("REF-03", `${at} space ${s.id}: nodes ${list(s.status.missingNodes)} do not exist`));
+      out.push(issue("REF-03", `${at} space ${s.id}: nodes ${quoted(s.status.missingNodes)} do not exist`));
     }
   }
   const edge = (ref: string, where: string) => {
@@ -78,9 +79,9 @@ function planeRefs(plane: Plane, scope: IdScope, out: Issue[]): void {
       out.push(issue("REF-01", `${where}: space "${ref}" has no closed outline on ${at}`));
     }
   };
-  for (const o of elements(plane.data, "openings")) edge(o.edge as string, `${at} opening ${o.id as string}`);
-  for (const f of elements(plane.data, "fixtures")) space(f.space as string, `${at} fixture ${f.id as string}`);
-  for (const q of elements(plane.data, "equipment")) {
+  for (const o of list(plane.data, "openings")) edge(o.edge as string, `${at} opening ${o.id as string}`);
+  for (const f of list(plane.data, "fixtures")) space(f.space as string, `${at} fixture ${f.id as string}`);
+  for (const q of list(plane.data, "equipment")) {
     const mount = q.mount as DataMap;
     const where = `${at} equipment ${q.id as string}`;
     if (mount.kind === "wall") edge(mount.edge as string, where);
@@ -105,8 +106,4 @@ function notFound(scope: IdScope, ref: string, kind: ElementKind, where: string,
   }
 }
 
-function elements(d: DataMap, key: string): readonly DataMap[] {
-  return (Object.hasOwn(d, key) ? d[key] : []) as readonly DataMap[];
-}
-
-const list = (ids: readonly string[]) => ids.map((n) => `"${n}"`).join(", ");
+const quoted = (ids: readonly string[]) => ids.map((n) => `"${n}"`).join(", ");

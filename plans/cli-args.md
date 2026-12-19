@@ -178,6 +178,8 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `60e238e` on `main`; 16 gates pass
+- Phase gates:
+  - P1-G — pull request #7, run `50435768381` on `4c1cd6e` (success, both jobs)
 - Changed outputs: none of the core's; the CLI's messages for wrong command lines and unwritable outputs
 
 ---

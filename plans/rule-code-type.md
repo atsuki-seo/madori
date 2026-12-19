@@ -158,6 +158,8 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `edb46a9` on `main`; 17 gates pass; 68 divergences
+- Phase gates:
+  - P1-G — pull request #11, run `50460573657` on `826156d` (success, both jobs)
 - Changed outputs: none; `test/api.test.ts` annotates one array that mixes validation and build codes as `string[]`
 
 ---

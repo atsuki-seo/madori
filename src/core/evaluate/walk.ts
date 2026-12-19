@@ -1,5 +1,6 @@
-import { evalExpr, toJson } from "../expr/eval.ts";
-import { LIMITS } from "../expr/limits.ts";
+import { ev, evalExpr, toJson } from "../expr/eval.ts";
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
+import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
 import model from "../generated/model.json" with { type: "json" };
@@ -14,7 +15,7 @@ const TEXT_FIELDS = new Set(model.text_fields);
 export const KEY_TEMPLATE_FIELDS: ReadonlySet<string> = new Set(["nodes", "heights"]);
 const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
 const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
-const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
+export const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 
 interface RepeatVar {
   readonly name: string;
@@ -249,14 +250,31 @@ export class Expander implements Expansion {
       yield* values;
       return;
     }
+    // SPEC 5.6: a range whose form is wrong, ends that do not parse included, is EVL-06. Both ends are
+    // parsed before either is evaluated.
     const m = typeof range === "string" ? RANGE.exec(range) : null;
-    if (m === null) throw new EvalError("EVL-06", path, `range ${String(range)} is written "start..end" or as a list of values`);
-    const lo = evalExpr(m[1]!, env, path);
-    const hi = evalExpr(m[2]!, env, path);
+    const start = m === null ? undefined : rangeEnd(m[1]!, path);
+    const end = m === null ? undefined : rangeEnd(m[2]!, path);
+    if (start === undefined || end === undefined) {
+      throw new EvalError("EVL-06", path, `range ${String(range)} is written "start..end" or as a list of values`);
+    }
+    const lo = ev(start, env, path);
+    const hi = ev(end, env, path);
     if (!(lo instanceof Rational && hi instanceof Rational && lo.isInteger() && hi.isInteger())) {
       throw new EvalError("EVL-06", path, `both ends of range "${range}" must be integers`);
     }
     for (let n = lo.num; n <= hi.num; n++) yield Rational.of(n);
+  }
+}
+
+// An end that does not parse is undefined. One that parses by SPEC but passes this implementation's
+// limits keeps its EVL-01, as in any other expression.
+function rangeEnd(src: string, path: Path): Ast | undefined {
+  try {
+    return parseExpr(src, path);
+  } catch (e) {
+    if (e instanceof EvalError && e.code === "EVL-01" && !e.message.includes(BEYOND_SPEC)) return undefined;
+    throw e;
   }
 }
 

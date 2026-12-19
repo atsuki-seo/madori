@@ -274,6 +274,50 @@ cases:
           madori: "1.0"
           params: {n: 2}
           site: {xs: [{repeat: {i: " n - 1 .. n * 2 "}, v: =i}]}
+  - name: repeat_range_three_dots
+    claims: [S26]
+    title: a range written with three dots, 1...3, is not of the form start..end (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          listing: {title: a, remarks: [{repeat: {i: "1...3"}, x: 1}]}
+  - name: repeat_range_open_paren
+    claims: [S26]
+    title: a range whose end (2 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "1..(2"}, x: 1}]}
+  - name: repeat_range_equals
+    claims: [S26]
+    title: a range written =1..3, whose start =1 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "=1..3"}, x: 1}]}
+  - name: repeat_range_two_ranges
+    claims: [S26]
+    title: a range written 1..2..3, whose end 2..3 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "1..2..3"}, x: 1}]}
+  - name: repeat_range_name_open_paren
+    claims: [S26]
+    title: a range whose start is a parameter and whose end (2 does not parse (SPEC 5.6)
+    evaluate:
+      files:
+        case.src.yaml: |
+          madori: "1.0"
+          params: {n: 1}
+          listing: {title: a, remarks: [{repeat: {i: "n..(2"}, x: 1}]}
   - name: repeat_limit_exact_filtered
     claims: [S26]
     title: a range of exactly 100,000 values filtered by when to one element

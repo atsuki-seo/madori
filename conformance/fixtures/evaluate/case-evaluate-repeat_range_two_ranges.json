@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a range written 1..2..3, whose end 2..3 does not parse (SPEC 5.6)",
+ "claims": [
+  "S26"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {n: 1}\nlisting: {title: a, remarks: [{repeat: {i: \"1..2..3\"}, x: 1}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [
+    "listing",
+    "remarks",
+    0,
+    "repeat"
+   ],
+   "message": "式「2..3」: 余分な '.' があります"
+  }
+ }
+}

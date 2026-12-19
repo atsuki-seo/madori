@@ -792,3 +792,41 @@ describe("cases before include (evaluate-fixes S10, S11)", () => {
     expect(fail(levels("cases: [{else: 1}]"))).toEqual({ code: "EVL-12", path: LEVEL });
   });
 });
+
+describe("the form of a range (evaluate-fixes S12-S14)", () => {
+  const repeatPath = ["site", "xs", 0, "repeat"];
+  const range = (r: string) => fail(doc(`params: {n: 1}\nsite: {xs: [{repeat: {i: '${r}'}, v: =i}]}`));
+
+  it.each(["1...3", "1..", "..3", "1..(2", "(1..2", "1..2..3", "=1..3", "n..(2", ""])("rejects '%s' with EVL-06 at the repeat (S12)", (r) => {
+    expect(range(r)).toEqual({ code: "EVL-06", path: repeatPath });
+  });
+
+  it("is EVL-06 where the reference reports EVL-01 for an end that does not parse (S14)", () => {
+    for (const id of [
+      "evaluate/case-evaluate-repeat_range_three_dots",
+      "evaluate/case-evaluate-repeat_range_open_paren",
+      "evaluate/case-evaluate-repeat_range_equals",
+      "evaluate/case-evaluate-repeat_range_two_ranges",
+      "evaluate/case-evaluate-repeat_range_name_open_paren",
+    ]) {
+      expect(fail(fixtureSource(id)), id).toEqual({
+        code: "EVL-06",
+        path: ["listing", "remarks", 0, "repeat"],
+      });
+    }
+  });
+
+  it.each([
+    ["1..m", "EVL-02"],
+    ["1..1/0", "EVL-03"],
+    ['1..years_since("2020-01")', "EVL-11"],
+    ["1..min()", "EVL-01"],
+    ["1..2.5", "EVL-06"],
+  ])("keeps the code of an end that parses but does not evaluate: %s is %s (S13)", (r, code) => {
+    expect(range(r)).toEqual({ code, path: repeatPath });
+  });
+
+  it("checks the form of both ends before evaluating either (S12)", () => {
+    expect(range("zz..(2")).toEqual({ code: "EVL-06", path: repeatPath });
+  });
+});

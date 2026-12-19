@@ -9,7 +9,7 @@ import { buildModel } from "../validate/model.ts";
 import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "./data.ts";
 import type { Source, SourceMap } from "./load.ts";
 import type { Expansion } from "./seam.ts";
-import { KEY_TEMPLATE_FIELDS } from "./walk.ts";
+import { KEY_TEMPLATE_FIELDS, RANGE } from "./walk.ts";
 
 // SPEC 5.11: each fact a condition may read, and the kinds of elements its computation uses.
 const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -29,7 +29,6 @@ const FACT_SCOPES = new Set(["unit", "building"]);
 const RULE_WRITES = ["openings", "fixtures", "equipment"] as const;
 const RULE_KEYS = new Set(["id", "when", "add"]);
 const ID = /^[a-z][a-z0-9_]*$/;
-const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
 const TEXT_FIELDS = new Set(model.text_fields);
 const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 

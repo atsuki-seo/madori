@@ -136,7 +136,7 @@ describe("no input escapes without a rule code (S13)", () => {
   );
 
   it("runs over every fixture of kind evaluate and changes", () => {
-    expect(ids.length).toBe(179);
+    expect(ids.length).toBe(184);
   });
 
   it.each(ids)("%s", (id) => {

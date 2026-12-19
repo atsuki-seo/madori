@@ -1,0 +1,28 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a range written with three dots, 1...3, is not of the form start..end (SPEC 5.6)",
+ "claims": [
+  "S26"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nlisting: {title: a, remarks: [{repeat: {i: \"1...3\"}, x: 1}]}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-01",
+   "path": [
+    "listing",
+    "remarks",
+    0,
+    "repeat"
+   ],
+   "message": "式「.3」: '.' は使えません"
+  }
+ }
+}

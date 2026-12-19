@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { type BuildIssue, drv } from "../src/core/build/issues.ts";
 import { readSource } from "../src/core/evaluate/load.ts";
@@ -28,6 +30,30 @@ describe("generated rule codes (S2)", () => {
       change: CHANGE_CODES,
       derive: DERIVE_CODES,
     }).toEqual(want);
+  });
+});
+
+const sources = (dir: string) =>
+  (readdirSync(dir, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => ({ file: join(dir, f), text: readFileSync(join(dir, f), "utf8") }));
+
+describe("no hand-written copy of the codes defeats the generated types (S9)", () => {
+  it("lists two or more codes together only in the allowed narrow pairs", () => {
+    const run = /"[A-Z0-9]+-[0-9]{2}"(?:\s*[|,]\s*"[A-Z0-9]+-[0-9]{2}")+/g;
+    const found = sources("src/core")
+      .filter(({ file }) => !file.startsWith(join("src/core", "generated")))
+      .flatMap(({ file, text }) => [...text.matchAll(run)].map((m) => `${file}: ${m[0].replace(/\s+/g, " ")}`));
+    expect(found.sort()).toEqual([
+      'src/core/changes/index.ts: "CHG-01" | "CHG-04"',
+      'src/core/validate/issue.ts: "EDG-02" | "EQP-02"',
+    ]);
+  });
+
+  it("casts nothing to a code type", () => {
+    const cast = /\bas\s+(?:unknown\s+as\s+)?(?:(?:Rule|Evaluate|Schema|Validate|Change|Derive)Code\b|\w+\[\s*"code"\s*\])/g;
+    const found = sources("src").flatMap(({ file, text }) => [...text.matchAll(cast)].map((m) => `${file}: ${m[0]}`));
+    expect(found).toEqual([]);
   });
 });
 

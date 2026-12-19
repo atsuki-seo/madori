@@ -277,7 +277,7 @@ describe("pre-commit", () => {
     gitOk(["branch", "-q", "-D", "side"]);
   });
 
-  it("runs npm offline, so a checkout without node_modules fails at G-MD-TYPES without a download", SLOW, () => {
+  it("fails at G-MD-TYPES without node_modules, naming it, and downloads nothing", SLOW, () => {
     restore();
     rmSync(join(copy, "node_modules"));
     try {
@@ -285,7 +285,7 @@ describe("pre-commit", () => {
       const r = git(["commit", "-m", "Add a note"]);
       expect(r.status, r.out).not.toBe(0);
       expect(r.out).toContain("FAIL G-MD-TYPES");
-      expect(r.out).toContain("ENOTCACHED");
+      expect(r.out).toContain("node_modules/.bin/tsc is missing: run npm ci");
       expect(head()).toBe(base);
     } finally {
       symlinkSync(realpathSync(join(ROOT, "node_modules")), join(copy, "node_modules"));

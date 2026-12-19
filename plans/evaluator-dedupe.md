@@ -185,6 +185,7 @@ None. Every claim is decided by a command.
 - Phase gates:
   - P1-G — pull request #10, run `50454032637` on `a910f98` (success, both jobs)
 - End: every goal passes on `main` after the merge: 17 gates, 3,031 tests; 68 divergences; reports for `params` outside include entries are as at the start (S11). `seam.ts`' `Expansion.walk` takes the classifier's key type, so the mark for include arguments crosses the seam
+- The first pull-request run of the merged P1-4 (`50457561264`) failed `test/hooks.test.ts`' 2 s commit-hook budget at 2.1 s in CI (the hook gained `G-MD-IMPORT-ORDER` in `plans/layer-order.md`); `G-MD-TYPES` now calls `node_modules/.bin/tsc` directly instead of through `npx` (80 ms instead of 200 ms locally) and fails naming the missing binary without `node_modules`, which `plans/commit-hooks.md`' S24 test now expects instead of npm's `ENOTCACHED`
 - Changed outputs (after P1-4): none of the fixtures or examples; the P1-1 change below was undone by S11. Before P1-4: a rule whose add holds an include with `params: {name: "=unit.floor"}` is now EVL-13 when the rules are read (the check now reads include arguments as the walk does), where before it was EVL-12 only when the rule hit a unit; no fixture or test has this form
 
 ---

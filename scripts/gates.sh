@@ -123,9 +123,12 @@ process.exit(problems.length === 0 ? 0 : 1);
 EOF
 }
 
+# tsc is called directly, not through npx, whose start-up alone took most of the commit hook's 2 s budget in
+# CI; without node_modules it fails here instead of downloading.
 gate_types() {
   local out rc
-  out=$(npx tsc --noEmit)
+  [ -x node_modules/.bin/tsc ] || { echo "node_modules/.bin/tsc is missing: run npm ci"; return 1; }
+  out=$(node_modules/.bin/tsc --noEmit)
   rc=$?
   [ -n "$out" ] && printf '%s\n' "$out"
   [ "$rc" -eq 0 ] && [ -z "$out" ]

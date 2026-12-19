@@ -166,6 +166,8 @@ None. Every claim is decided by a command.
 ## 9. Log
 
 - Start of scope: `0653813` on `main`; 17 gates pass; 68 divergences; 1,438 fixtures; `test/readme.test.ts` 25 tests
+- Phase gates:
+  - P1-G — pull request #13, run `50470403075` on `bb082c9` (success, both jobs)
 - Changed outputs: none (documents, comments, and tests only). `FORMAT.md` gained `## Divergences` and `## Report`, written from the code, and names `plans/ts-conformant-impl.md` once for its decision IDs. README's prose counts that stay are compared with their sources (the rule codes, the CLI usages, the CI jobs, the tool versions, the import ranks, 2^53, 0.5 mm, about 400 m); 100,000, 1,000, 1 mm², and the export count went. Kept without a comparison: Python's 4,300 digits (the tests do not run Python) and the exit codes (the CLI tests check them). The yaml header's pointer is checked only when the header exists, because `scripts/test-gates.sh` runs the readme test on a bare `[]`. `test/readme.test.ts` has 31 tests
 
 ---

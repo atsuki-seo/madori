@@ -142,14 +142,8 @@ these entry points with recording wrappers:
 - `test_rules.py` runs through its own `main()`. Validation of a base document has the title
   `base document`; the others carry the broken rule's code and title.
 
-`MIN_RECORDED` in `export.py` fixes the minimum record count per test suite and kind, measured when the
-fixtures were first written. A count below it fails the export (spec item S76). Today's counts:
-
-| Suite | Kind | Records |
-| --- | --- | --- |
-| `test_eval` | `expr` 27, `render` 5, `to_json` 3, `rename` 1, `transform` 1, `evaluate` 40, `changes` 6, `validate` 2 | 85 |
-| `test_rules` | `validate` 84 | 84 |
-| `test_build` | `build` 9, `geom_offset` 1, `geom_edge_points` 1 | 11 |
+`MIN_RECORDED` in `export.py` fixes the minimum record count per test suite and kind. A count below it
+fails the export (spec item S76).
 
 ## Examples
 
@@ -158,8 +152,8 @@ For every `spec/examples/*.yaml`, `export.py` records `evaluate` (or `changes` f
 `*.src.yaml` and `*.changes.yaml`, plus `spec/examples/build/*.resolved.yaml`) it records `validate` and
 `build` with `source` set to the file name, as `build.py <file>` does. It checks that each output equals
 the bundled file in `spec/examples/build/` (resolved documents compared without `provenance`) and fails
-otherwise. Example outputs are stored in full; the total stays under 20 MB (about 10 MB today), so they
-do not refer to `spec/examples/build/` (risk R4 in the plan did not trigger).
+otherwise. Example outputs are stored in full; the total stays under 20 MB, so they do not
+refer to `spec/examples/build/` (risk R4 did not trigger).
 
 ## Random cases
 

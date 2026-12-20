@@ -1,6 +1,6 @@
-import type { DataMap } from "../evaluate/data.ts";
+import { field, list } from "../data/access.ts";
+import type { DataMap } from "../data/index.ts";
 import type { SpaceGroup } from "../validate/model.ts";
-import { field, list } from "./issues.ts";
 
 export interface Feature {
   readonly code: string;
@@ -9,7 +9,7 @@ export interface Feature {
   readonly source?: "building";
 }
 
-export interface FeatureInput {
+interface FeatureInput {
   readonly spaceKinds: ReadonlyMap<string, { readonly kind: string; readonly group: SpaceGroup }>;
   readonly fixtures: readonly DataMap[];
   readonly equipment: readonly DataMap[];

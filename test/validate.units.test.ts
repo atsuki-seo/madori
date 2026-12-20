@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toData } from "../scripts/adapters/validate.ts";
 import { parseDivergences, type ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data, DataMap } from "../src/core/evaluate/data.ts";
+import type { Data, DataMap } from "../src/core/data/index.ts";
 import { validate } from "../src/core/index.ts";
 import { compareToLength, exceedsCeiling } from "../src/core/validate/heights.ts";
 import { Plane } from "../src/core/validate/model.ts";
@@ -104,7 +104,7 @@ describe("ceiling heights along an edge (SPEC 4.4, 8.2)", () => {
 
 describe("containment without tolerance (SPEC 8.2)", () => {
   it("reports FIX-01 for a footprint 0.5 mm outside its space", () => {
-    const fixture = byName("case-validate-fixture_out_by_half");
+    const fixture = fixtures.find((f) => f.id === "validate/case-validate-fixture_out_by_half.json")!;
     expect(divergent).toContain(fixture.id);
     expect(codeDifference(fixture, keep)).toEqual({ missing: [], extra: ["error FIX-01"] });
   });

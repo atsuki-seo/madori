@@ -13,6 +13,10 @@ function readYaml(path: string) {
   return decode(parse(readFileSync(path, "utf8"), { version: "1.2", intAsBigInt: true }));
 }
 
+if (readdirSync(join(EXAMPLES, "build")).length === 0) {
+  console.log("FAIL spec/examples/build holds no files to compare");
+  process.exit(1);
+}
 const dir = mkdtempSync(join(tmpdir(), "madori-examples-"));
 const problems: string[] = [];
 let matched = 0;

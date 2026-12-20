@@ -1,0 +1,27 @@
+{
+ "kind": "changes",
+ "origin": "case:changes.yaml",
+ "title": "unit_types inside provenance.params make no scope",
+ "claims": [
+  "S46",
+  "S47"
+ ],
+ "input": {
+  "entry": "case.changes.yaml",
+  "files": {
+   "case.changes.yaml": "madori_changes: \"1.0\"\nbase: {path: provenance_base.yaml, sha256: \"5ec8977364875b710c7fcccd7c1cfecc3fb557c66d198bfc6269dca2183a9372\"}\nchanges:\n  - {op: set, target: type_1k/room, path: floor_finish, value: tatami}\n",
+   "provenance_base.yaml": "madori: \"1.0\"\nbuildings:\n  - id: bldg\n    name: Wakaba\n    kind: apartment\n    structure: w\n    floors_above: 2\n    built: 2015-04\n    unit_types:\n      - id: type_1k\n        levels:\n          - id: lv\n            name: 1F\n            kind: storey\n            order: 0\n            default_ceiling_height_mm: 2400\n            nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}\n            edges:\n              - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n              - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}\n            spaces:\n              - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}\n    units:\n      - {id: u101, room_number: \"101\", type: type_1k, mirror: false, floor: 1, north_deg: 0}\nprovenance:\n  evaluator: {name: madori-ts-evaluator, version: 0.1.3}\n  params:\n    p: [{id: u101}, {id: pghost}]\n    q: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}]}\n"
+  }
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "CHG-01",
+   "path": [
+    "changes",
+    0
+   ],
+   "message": "変更の対象「type_1k/room」が1つに決まりません"
+  }
+ }
+}

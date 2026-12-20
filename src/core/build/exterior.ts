@@ -1,4 +1,5 @@
-import type { DataMap } from "../evaluate/data.ts";
+import { field } from "../data/access.ts";
+import type { DataMap } from "../data/index.ts";
 import { type Point, toGrid } from "../geom/arc.ts";
 import { boxIndex, boxOf, type PointQuery } from "../geom/box.ts";
 import { type IRegion, locatePoint } from "../geom/exact.ts";
@@ -13,10 +14,9 @@ import {
   storeyNumber,
   unitTypeOf,
 } from "../validate/model.ts";
-import { field } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 
-export type Beyond = "outdoor" | "other_unit" | "common_area";
+type Beyond = "outdoor" | "other_unit" | "common_area";
 
 export interface BeyondOutput {
   readonly edge: string;
@@ -25,7 +25,7 @@ export interface BeyondOutput {
   readonly source: "derived" | "input";
 }
 
-export interface Exposure {
+interface Exposure {
   readonly bearing_deg: number;
   readonly length_mm: number;
 }
@@ -72,7 +72,7 @@ export function surroundings(b: BuildingModel): Surroundings {
   return { units: indexed, common };
 }
 
-export interface ExteriorFrame {
+interface ExteriorFrame {
   readonly unitIndex: number;
   readonly placement: Placement | undefined;
   readonly surroundings: Surroundings | undefined;

@@ -1,0 +1,26 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a parameter named age, sorting before as_of, calls years_since (SPEC 5.5, 5.3)",
+ "claims": [
+  "S21"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {age: '=years_since(\"2019-12\")', as_of: \"2026-12-14\"}\nsite: {v: =age}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-11",
+   "path": [
+    "params",
+    "age"
+   ],
+   "message": "years_since を使うには、パラメータ as_of(基準日 YYYY-MM-DD)が必要です"
+  }
+ }
+}

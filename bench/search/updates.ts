@@ -78,10 +78,6 @@ function buildOutput(doc: Document, options?: Parameters<typeof build>[1]): Buil
   return r.result;
 }
 
-function unitCount(doc: Document): number {
-  return (doc.buildings as readonly { units: readonly unknown[] }[]).reduce((n, b) => n + b.units.length, 0);
-}
-
 const quantity = (n: number): string => n.toLocaleString("en-US");
 
 function growth(prev: { readonly n: number; readonly p50: number }, n: number, p50: number): string {

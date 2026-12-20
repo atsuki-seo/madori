@@ -1,20 +1,18 @@
-import { evalExpr, toJson } from "../expr/eval.ts";
+import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { PLANE_FIELDS, PLANE_LISTS } from "../data/lists.ts";
+import { ev, evalExpr, toJson } from "../expr/eval.ts";
+import { BEYOND_SPEC, LIMITS } from "../expr/limits.ts";
+import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, type Value } from "../expr/value.ts";
 import { Rational } from "../num/rational.ts";
-import model from "../generated/model.json" with { type: "json" };
 import { type ComponentTable, expandInclude } from "./components.ts";
-import { type Data, type DataMap, dataToValue, isDataMap, type MutableDataMap, put } from "./data.ts";
+import { classify, rangeEnds, readTable, type TableReading, type Under } from "./expressions.ts";
 import { type Source, type SourceMap, sourceNumber, sourceToData } from "./load.ts";
 import { NAME, RESERVED_NAMES } from "./params.ts";
 import type { Expansion, IncludeStack } from "./seam.ts";
 import { render } from "./template.ts";
 
-const MAX_ITEMS = 100_000;
-const TEXT_FIELDS = new Set(model.text_fields);
-const KEY_TEMPLATE_FIELDS = new Set(["nodes", "heights"]);
-const TOP_LEVEL_ONLY = new Set(["params", "components", "imports", "rules"]);
-const PLANE_LISTS = ["edges", "spaces", "openings", "fixtures", "equipment"] as const;
-const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
+export const TOP_LEVEL_ONLY: ReadonlySet<string> = new Set(["params", "components", "imports", "rules"]);
 
 interface RepeatVar {
   readonly name: string;
@@ -25,48 +23,87 @@ type Item = readonly [node: Source, env: Env, path: Path];
 
 export class Expander implements Expansion {
   private count = 0;
+  private readonly included = new WeakSet<readonly Source[] | SourceMap>();
 
   constructor(
     readonly params: Env,
     private readonly components: ComponentTable,
   ) {}
 
-  walk(node: Source, env: Env, path: Path, key: string | undefined): Data {
-    if (node instanceof Map) return this.walkMap(node, env, path, key, false);
-    if (Array.isArray(node)) {
-      const out: Data[] = [];
-      for (const [x, e, p] of this.items(node, env, path)) out.push(this.walk(x, e, p, key));
-      return out;
+  walk(node: Source, env: Env, path: Path, key: Under): Data {
+    const r = classify(node, key);
+    switch (r.kind) {
+      case "table":
+        return this.walkMap(r, env, path, key, false);
+      case "list": {
+        const out: Data[] = [];
+        for (const [x, e, p] of this.items(r.list, env, path)) out.push(this.walk(x, e, p, key));
+        return out;
+      }
+      case "expression":
+        return toJson(evalExpr(r.source, env, path), path);
+      case "template":
+        return render(r.template, env, path);
+      case "scalar":
+        return typeof r.value === "bigint" || typeof r.value === "number" ? sourceNumber(r.value, path) : r.value;
     }
-    if (typeof node === "string") {
-      if (key !== undefined && TEXT_FIELDS.has(key)) return render(node, env, path);
-      if (node.startsWith("=")) return toJson(evalExpr(node.slice(1), env, path), path);
-      return render(node, env, path);
-    }
-    if (typeof node === "bigint" || typeof node === "number") return sourceNumber(node, path);
-    return node;
   }
 
   walkPlane(node: SourceMap, env: Env, path: Path, stack: IncludeStack): DataMap {
-    const includes = node.get("include") ?? [];
-    const body = new Map([...node].filter(([k]) => k !== "include"));
-    const walked = this.walkMap(body, env, path, undefined, true);
+    const [plane, at] = this.resolve(node, env, path);
+    if (!(plane instanceof Map)) {
+      this.walk(plane, env, at, undefined);
+      throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
+    }
+    const body = new Map([...plane].filter(([k]) => k !== "include"));
+    if (stack.length > 0) {
+      this.markIncluded(plane.get("include"));
+      for (const k of PLANE_FIELDS) this.markIncluded(body.get(k));
+    }
+    const walked = this.walkMap(readTable(body, undefined), env, at, undefined, true);
     if (!isDataMap(walked)) throw new EvalError("EVL-12", path, "a level, building floor, or component body is a table");
     const out = walked as MutableDataMap;
-    if (Array.isArray(out.nodes)) put(out, "nodes", nodesFromList(out.nodes, [...path, "nodes"]));
-    if (!Array.isArray(includes)) throw new EvalError("EVL-12", [...path, "include"], "include is a list");
-    for (const [inc, e, p] of this.items(includes, env, [...path, "include"])) {
-      const fragment = expandInclude(inc, e, p, stack, this.components, this);
-      mergeFragment(out, fragment, p);
+    if (Array.isArray(out.nodes)) put(out, "nodes", nodesFromList(out.nodes, [...at, "nodes"]));
+    const [includes, includesAt] = this.resolve(plane.get("include") ?? [], env, [...at, "include"]);
+    if (!Array.isArray(includes)) throw new EvalError("EVL-12", includesAt, "include is a list");
+    for (const [item, e, itemAt] of this.items(includes, env, includesAt)) {
+      const [inc, p] = this.resolve(item, e, itemAt);
+      for (const k of ["repeat", "when"]) {
+        if (inc instanceof Map && inc.has(k)) throw new EvalError("EVL-12", [...p, k], `${k} is allowed only on an array element`);
+      }
+      mergeFragment(out, expandInclude(inc, e, p, stack, this.components, this), p);
     }
     return out;
   }
 
-  private walkMap(node: SourceMap, env: Env, path: Path, key: string | undefined, plane: boolean): Data {
-    if (node.has("cases")) {
-      if (node.size !== 1) throw new EvalError("EVL-12", path, "cases stands alone in its table");
-      return this.cases(node.get("cases")!, env, path, key);
+  // SPEC 5.6 limits the elements a document expands to, and each include makes its component's elements
+  // anew. Each element counts once, where it is made: one made by repeat or when in items, as before; one
+  // written in an included body's collections or its include list in items too, or here for a node of
+  // the table form. Include entries count so that doubling includes of empty bodies stop too.
+  private markIncluded(v: Source | undefined): void {
+    if (Array.isArray(v)) this.included.add(v);
+    else if (v instanceof Map && !v.has("cases")) this.included.add(v);
+    else if (v instanceof Map && Array.isArray(v.get("cases"))) {
+      for (const c of v.get("cases") as Source[]) {
+        if (c instanceof Map) for (const branch of ["then", "else"]) this.markIncluded(c.get(branch));
+      }
     }
+  }
+
+  private countElements(n: number, path: Path): void {
+    this.count += n;
+    if (this.count > LIMITS.elements) {
+      throw new EvalError("EVL-06", path, `the document expands to more than ${LIMITS.elements} elements`);
+    }
+  }
+
+  private walkMap(t: TableReading, env: Env, path: Path, key: Under, plane: boolean): Data {
+    const node = t.table;
+    if (node.has("cases")) {
+      const [branch, at] = this.resolve(node, env, path);
+      return this.walk(branch, env, at, key);
+    }
+    if (this.included.has(node)) this.countElements(node.size, path);
     for (const k of node.keys()) {
       if (k === "repeat" || k === "when") {
         throw new EvalError("EVL-12", [...path, k], `${k} is allowed only on an array element`);
@@ -81,25 +118,46 @@ export class Expander implements Expansion {
     const out: MutableDataMap = {};
     for (const [k, v] of node) {
       if (typeof k !== "string") throw new EvalError("EVL-12", path, `key ${String(k)} is not a string`);
-      if (k === "ext") {
+      if (k === "ext" && t.skipsExt) {
         put(out, k, sourceToData(v, [...path, k]));
         continue;
       }
-      const name = key !== undefined && KEY_TEMPLATE_FIELDS.has(key) ? render(k, env, [...path, k]) : k;
-      if ((k === "levels" || k === "floors") && Array.isArray(v)) {
-        const planes: Data[] = [];
-        for (const [x, e, p] of this.items(v, env, [...path, k])) {
-          planes.push(x instanceof Map ? this.walkPlane(x, e, p, []) : this.walk(x, e, p, k));
-        }
-        put(out, name, planes);
+      if (t.keysAreTemplates) {
+        const id = render(k, env, [...path, k]);
+        if (Object.hasOwn(out, id)) throw new EvalError("EVL-17", path, `node id "${id}" appears twice in ${String(key)}`);
+        put(out, id, this.walk(v, env, [...path, k], t.childKey(k)));
         continue;
       }
-      put(out, name, this.walk(v, env, [...path, k], k));
+      if (k === "levels" || k === "floors") {
+        const [list, at] = this.resolve(v, env, [...path, k]);
+        if (!Array.isArray(list)) {
+          put(out, k, this.walk(list, env, at, k));
+          continue;
+        }
+        const planes: Data[] = [];
+        for (const [x, e, p] of this.items(list, env, at)) {
+          planes.push(x instanceof Map ? this.walkPlane(x, e, p, []) : this.walk(x, e, p, k));
+        }
+        put(out, k, planes);
+        continue;
+      }
+      put(out, k, this.walk(v, env, [...path, k], t.childKey(k)));
     }
     return out;
   }
 
-  private cases(list: Source, env: Env, path: Path, key: string | undefined): Data {
+  // SPEC 6.2 step 4: a table of cases alone is the branch it chooses before anything else reads it, so a
+  // level, a level list, or an include written as cases expands the include of the branch chosen.
+  resolve(node: Source, env: Env, path: Path): [Source, Path] {
+    let [cur, at] = [node, path];
+    while (cur instanceof Map && cur.has("cases")) {
+      if (cur.size !== 1) throw new EvalError("EVL-12", at, "cases stands alone in its table");
+      [cur, at] = this.choose(cur.get("cases")!, env, at);
+    }
+    return [cur, at];
+  }
+
+  private choose(list: Source, env: Env, path: Path): [Source, Path] {
     const isElse = (c: Source | undefined) => c instanceof Map && c.has("else");
     if (!Array.isArray(list) || list.length === 0 || !isElse(list.at(-1)) || list.slice(0, -1).some(isElse)) {
       throw new EvalError("EVL-05", path, "cases lists {when, then} entries and ends with exactly one {else}");
@@ -113,21 +171,22 @@ export class Expander implements Expansion {
       }
       const w = this.walk(c.get("when")!, env, [...at, "when"], "when");
       if (typeof w !== "boolean") throw new EvalError("EVL-03", [...at, "when"], "when must be a boolean");
-      if (w) return this.walk(c.get("then")!, env, [...at, "then"], key);
+      if (w) return [c.get("then")!, [...at, "then"]];
     }
-    return this.walk((list[last] as SourceMap).get("else")!, env, [...path, "cases", last, "else"], key);
+    return [(list[last] as SourceMap).get("else")!, [...path, "cases", last, "else"]];
   }
 
   private *items(list: readonly Source[], env: Env, path: Path): Generator<Item> {
     for (let i = 0; i < list.length; i++) {
       const item = list[i]!;
       if (!(item instanceof Map) || !(item.has("repeat") || item.has("when"))) {
+        if (this.included.has(list)) this.countElements(1, path);
         yield [item, env, [...path, i]];
         continue;
       }
       const body = new Map([...item].filter(([k]) => k !== "repeat" && k !== "when"));
       const repeatPath = [...path, i, "repeat"];
-      const envs = item.has("repeat") ? this.combinations(repeatVars(item.get("repeat")!, repeatPath), 0, env, repeatPath) : [env];
+      const envs = item.has("repeat") ? this.combinations(repeatVars(item.get("repeat")!, repeatPath), env, repeatPath) : [env];
       let produced = 0;
       for (const e of envs) {
         if (item.has("when")) {
@@ -136,43 +195,84 @@ export class Expander implements Expansion {
           if (!c) continue;
         }
         produced++;
-        this.count++;
         // Elements are counted after `when` (SPEC 5.6). Where one repeat alone passes the limit, the
         // reference reports it at that repeat, so the error carries that path (S92).
-        if (produced > MAX_ITEMS) {
-          throw new EvalError("EVL-06", repeatPath, `the repeat expands to more than ${MAX_ITEMS} elements`);
+        if (produced > LIMITS.elements) {
+          throw new EvalError("EVL-06", repeatPath, `the repeat expands to more than ${LIMITS.elements} elements`);
         }
-        if (this.count > MAX_ITEMS) {
-          throw new EvalError("EVL-06", path, `the document expands to more than ${MAX_ITEMS} elements`);
-        }
+        this.countElements(1, path);
         yield [body, e, [...path, i]];
       }
     }
   }
 
-  private *combinations(vars: readonly RepeatVar[], i: number, env: Env, path: Path): Generator<Env> {
-    const v = vars[i];
-    if (v === undefined) {
+  // The first variable is the outer loop (SPEC 5.6). The loops are an explicit stack over one
+  // environment that each loop binds and unbinds, so a repeat with thousands of variables neither
+  // overflows the call stack nor holds an environment per variable. A range is evaluated when its loop
+  // starts, under the variables outside it.
+  private *combinations(vars: readonly RepeatVar[], env: Env, path: Path): Generator<Env> {
+    if (vars.length === 0) {
       yield env;
       return;
     }
-    for (const x of this.rangeValues(v, env, path)) yield* this.combinations(vars, i + 1, { ...env, [v.name]: x }, path);
+    const cur: { [key: string]: Value } = { ...env };
+    const outer: (readonly [Value] | undefined)[] = [];
+    const loops: Iterator<Value>[] = [];
+    const start = (i: number) => {
+      const name = vars[i]!.name;
+      outer[i] = Object.hasOwn(cur, name) ? [cur[name]!] : undefined;
+      loops.push(this.rangeValues(vars[i]!, cur, path));
+    };
+    start(0);
+    while (loops.length > 0) {
+      const i = loops.length - 1;
+      const name = vars[i]!.name;
+      const x = loops[i]!.next();
+      if (x.done) {
+        loops.pop();
+        const before = outer[i];
+        if (before === undefined) delete cur[name];
+        else put(cur, name, before[0]);
+        continue;
+      }
+      put(cur, name, x.value);
+      if (i === vars.length - 1) yield { ...cur };
+      else start(i + 1);
+    }
   }
 
-  private *rangeValues({ name, range }: RepeatVar, env: Env, path: Path): Generator<Value> {
+  private *rangeValues({ range }: RepeatVar, env: Env, path: Path): Generator<Value> {
     if (Array.isArray(range)) {
-      const values = range.map((x) => dataToValue(this.walk(x, env, path, name)));
+      // A variable is not a field (SPEC 3.5), so its values are walked under none, whatever its name.
+      const values = range.map((x) => dataToValue(this.walk(x, env, path, undefined)));
       yield* values;
       return;
     }
-    const m = typeof range === "string" ? RANGE.exec(range) : null;
-    if (m === null) throw new EvalError("EVL-06", path, `range ${String(range)} is written "start..end" or as a list of values`);
-    const lo = evalExpr(m[1]!, env, path);
-    const hi = evalExpr(m[2]!, env, path);
+    // SPEC 5.6: a range whose form is wrong, ends that do not parse included, is EVL-06. Both ends are
+    // parsed before either is evaluated.
+    const ends = rangeEnds(range);
+    const start = ends === undefined ? undefined : rangeEnd(ends[0], path);
+    const end = ends === undefined ? undefined : rangeEnd(ends[1], path);
+    if (start === undefined || end === undefined) {
+      throw new EvalError("EVL-06", path, `range ${String(range)} is written "start..end" or as a list of values`);
+    }
+    const lo = ev(start, env, path);
+    const hi = ev(end, env, path);
     if (!(lo instanceof Rational && hi instanceof Rational && lo.isInteger() && hi.isInteger())) {
       throw new EvalError("EVL-06", path, `both ends of range "${range}" must be integers`);
     }
     for (let n = lo.num; n <= hi.num; n++) yield Rational.of(n);
+  }
+}
+
+// An end that does not parse is undefined. One that parses by SPEC but passes this implementation's
+// limits keeps its EVL-01, as in any other expression.
+function rangeEnd(src: string, path: Path): Ast | undefined {
+  try {
+    return parseExpr(src, path);
+  } catch (e) {
+    if (e instanceof EvalError && e.code === "EVL-01" && !e.message.includes(BEYOND_SPEC)) return undefined;
+    throw e;
   }
 }
 

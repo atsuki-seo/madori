@@ -5,12 +5,12 @@
 // each existing edge by offset; `Plane.length` is undefined for an edge with a missing node, and checks
 // that need it are skipped. `into` targets are decided by `Plane.validTarget`.
 
-import type { DataMap } from "../evaluate/data.ts";
+import type { DataMap } from "../data/index.ts";
 import { compareToLength, defaultCeiling, exceedsCeiling } from "./heights.ts";
 import { type Issue, issue } from "./issue.ts";
 import type { DocModel, Plane } from "./model.ts";
 
-export interface OpeningSpan {
+interface OpeningSpan {
   readonly bottom: bigint | undefined;
   readonly top: bigint | undefined;
 }

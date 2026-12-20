@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse } from "yaml";
 import rules from "../src/core/generated/rules.json" with { type: "json" };
 import { type Adapter, decode, KINDS, loadFixtures, type Value, type ValueObject } from "./lib/fixtures.ts";
 
@@ -18,7 +19,23 @@ function emitted(result: Value): string[] {
   return [...items, ...issues].filter((c): c is string => typeof c === "string");
 }
 
+// The generated list must hold exactly the codes of its source, so an emptied or partial rules.json
+// cannot pass as "0 of 0".
+function sameCodesAsSpec(): boolean {
+  const spec = parse(readFileSync("spec/definitions/rules.yaml", "utf8")) as { code: string }[] | null;
+  const want = new Set((spec ?? []).map((r) => r.code));
+  const have = new Set(rules.map((r) => r.code));
+  const missing = [...want].filter((c) => !have.has(c));
+  const extra = [...have].filter((c) => !want.has(c));
+  if (want.size === 0) console.log("spec/definitions/rules.yaml lists no codes");
+  if (have.size === 0) console.log("src/core/generated/rules.json lists no codes");
+  if (missing.length > 0) console.log(`missing from rules.json: ${missing.join(", ")}`);
+  if (extra.length > 0) console.log(`not in rules.yaml: ${extra.join(", ")}`);
+  return want.size > 0 && have.size > 0 && missing.length === 0 && extra.length === 0;
+}
+
 async function main(): Promise<number> {
+  if (!sameCodesAsSpec()) return 1;
   const counts = new Map<string, number>(rules.map((r) => [r.code, 0]));
   const adapters = new Map<string, Adapter>();
   for (const kind of KINDS) {

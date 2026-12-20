@@ -1,12 +1,14 @@
 import { buildDocument } from "../build/index.ts";
 import type { UnitOutput } from "../build/unit.ts";
+import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "../data/index.ts";
+import { ID } from "../data/lists.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
 import { type Env, EvalError, type Path, show, type ValueMap } from "../expr/value.ts";
-import model from "../generated/model.json" with { type: "json" };
 import { Rational } from "../num/rational.ts";
-import { type Data, type DataMap, isDataMap, type MutableDataMap, put } from "./data.ts";
+import { expressionsIn } from "./expressions.ts";
 import type { Source, SourceMap } from "./load.ts";
+import { RESERVED_NAMES } from "./params.ts";
 import type { Expansion } from "./seam.ts";
 
 // SPEC 5.11: each fact a condition may read, and the kinds of elements its computation uses.
@@ -23,12 +25,9 @@ const FACT_DEPS: ReadonlyMap<string, readonly string[]> = new Map([
   ["building.floors_above", []],
   ["building.kind", []],
 ]);
-const FACT_SCOPES = new Set(["unit", "building"]);
 const RULE_WRITES = ["openings", "fixtures", "equipment"] as const;
 const RULE_KEYS = new Set(["id", "when", "add"]);
-const ID = /^[a-z][a-z0-9_]*$/;
-const RANGE = /^\s*(.+?)\s*\.\.\s*(.+?)\s*$/;
-const TEXT_FIELDS = new Set(model.text_fields);
+const NOT_IN_SPEC = "a restriction of this implementation that SPEC does not set";
 
 interface Rule {
   readonly id: string;
@@ -37,7 +36,7 @@ interface Rule {
   readonly add: readonly SourceMap[];
 }
 
-export interface RulesOutcome {
+interface RulesOutcome {
   readonly doc: DataMap;
   readonly applied: ReadonlyMap<string, readonly string[]> | undefined;
 }
@@ -57,7 +56,11 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
 
   const applied = new Map<string, string[]>(rules.map((r) => [r.id, []]));
   const buildings = (Array.isArray(doc.buildings) ? doc.buildings : []) as readonly DataMap[];
-  const written = new Set(buildings.flatMap((b) => (b.unit_types as readonly DataMap[]).map((t) => t.id as string)));
+  // SPEC 3.2: a created type id is in the document scope, so it may not be any id written there.
+  const written = new Set(built.model.ids.entries.map((e) => e.id));
+  // Each created id and the original type and rules it is made from. SPEC 5.11 makes one type per
+  // pair, so two pairs that join to one id would share a type (the reference keys types by the pair).
+  const madeFrom = new Map<string, string>();
   const out = buildings.map((b) => {
     const types = new Map((b.unit_types as readonly DataMap[]).map((t) => [t.id as string, t]));
     const created = new Map<string, DataMap>();
@@ -73,12 +76,15 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
       for (const r of hits) applied.get(r.id)!.push(u.id as string);
       const original = u.type as string;
       const id = [original, ...hits.map((r) => r.id)].join("__");
-      if (!created.has(id)) {
-        if (written.has(id)) {
-          throw new EvalError("EVL-12", ["rules"], `unit type "${id}" is the id rules create; ids containing __ are the evaluator's`);
-        }
-        created.set(id, derivedType(types.get(original)!, id, hits, x));
+      if (written.has(id)) {
+        throw new EvalError("EVL-12", ["rules"], `"${id}" is the id of a unit type rules create; ids containing __ are the evaluator's`);
       }
+      const from = JSON.stringify([original, ...hits.map((r) => r.id)]);
+      if ((madeFrom.get(id) ?? from) !== from) {
+        throw new EvalError("EVL-12", ["rules"], `rules create unit type "${id}" from two different types and sets of rules`);
+      }
+      madeFrom.set(id, from);
+      if (!created.has(id)) created.set(id, derivedType(types.get(original)!, id, hits, x));
       split.add(original);
       return { ...u, type: id };
     });
@@ -94,6 +100,7 @@ export function applyRules(doc: DataMap, source: Source | undefined, x: Expansio
 
 function parseRules(source: Source): Rule[] {
   if (!Array.isArray(source)) throw new EvalError("EVL-12", ["rules"], "rules is a list");
+  const seen = new Set<string>();
   return source.map((r, i) => {
     const at: Path = ["rules", i];
     const keys = r instanceof Map ? [...r.keys()] : [];
@@ -107,6 +114,11 @@ function parseRules(source: Source): Rule[] {
     ) {
       throw new EvalError("EVL-12", at, "a rule is {id, when, add}, and its id starts with a lowercase letter");
     }
+    // Created type ids join rule ids with __ (SPEC 5.11), so only ids without __, each used once, give
+    // distinct sets of rules distinct ids. SPEC sets neither.
+    if (id.includes("__")) throw new EvalError("EVL-12", at, `rule id "${id}" contains __ (${NOT_IN_SPEC})`);
+    if (seen.has(id)) throw new EvalError("EVL-12", at, `rule id "${id}" is the id of an earlier rule (${NOT_IN_SPEC})`);
+    seen.add(id);
     const whenSrc = r.get("when");
     if (typeof whenSrc !== "string" || !whenSrc.startsWith("=")) {
       throw new EvalError("EVL-12", [...at, "when"], "a rule's when is an expression (starting with =)");
@@ -116,7 +128,7 @@ function parseRules(source: Source): Rule[] {
     const reads = new Set<string>();
     for (const n of used) {
       const deps = FACT_DEPS.get(n);
-      if (deps === undefined && FACT_SCOPES.has(n.split(".")[0]!)) {
+      if (deps === undefined && RESERVED_NAMES.has(n.split(".")[0]!)) {
         throw new EvalError("EVL-02", [...at, "when"], `"${n}" is not a fact a rule condition can read`);
       }
       for (const d of deps ?? []) reads.add(d);
@@ -140,62 +152,18 @@ function checkAddition(a: Source, at: Path, reads: ReadonlySet<string>, used: Re
       `the rule adds ${clash.join(", ")}, which the facts its condition reads (${[...used].join(", ")}) are computed from`,
     );
   }
-  for (const src of expressionsIn(a, undefined)) {
+  for (const { source } of expressionsIn(a, undefined)) {
     let ast: Ast;
     try {
-      ast = parseExpr(src, at);
+      ast = parseExpr(source, at);
     } catch {
       continue;
     }
-    if ([...namesIn(ast, new Set())].some((n) => FACT_SCOPES.has(n.split(".")[0]!))) {
+    if ([...namesIn(ast, new Set())].some((n) => RESERVED_NAMES.has(n.split(".")[0]!))) {
       throw new EvalError("EVL-13", at, "content a rule adds can read parameters only, not unit or building");
     }
   }
   return a;
-}
-
-// Every expression the walk would evaluate in `node` (SPEC 5.3, 5.4, 5.6): `=` values outside text
-// fields, the `{...}` parts of templates, and both ends of repeat ranges. `ext` is not evaluated (5.1).
-function* expressionsIn(node: Source, key: string | undefined): Generator<string> {
-  if (node instanceof Map) {
-    for (const [k, v] of node) {
-      if (k === "ext") continue;
-      if (typeof k === "string") yield* templateParts(k);
-      if (k === "repeat") yield* rangeExpressions(v);
-      else yield* expressionsIn(v, typeof k === "string" ? k : undefined);
-    }
-  } else if (Array.isArray(node)) {
-    for (const x of node) yield* expressionsIn(x, key);
-  } else if (typeof node === "string") {
-    if (node.startsWith("=") && !(key !== undefined && TEXT_FIELDS.has(key))) yield node.slice(1);
-    else yield* templateParts(node);
-  }
-}
-
-function* rangeExpressions(repeat: Source): Generator<string> {
-  for (const entry of Array.isArray(repeat) ? repeat : [repeat]) {
-    if (!(entry instanceof Map)) continue;
-    for (const [name, range] of entry) {
-      const m = typeof range === "string" ? RANGE.exec(range) : null;
-      if (m !== null) yield* [m[1]!, m[2]!];
-      else yield* expressionsIn(range, typeof name === "string" ? name : undefined);
-    }
-  }
-}
-
-function* templateParts(s: string): Generator<string> {
-  for (let i = 0; i < s.length; i++) {
-    if (s.startsWith("{{", i) || s.startsWith("}}", i)) {
-      i++;
-    } else if (s[i] === "{") {
-      const j = s.indexOf("}", i);
-      if (j < 0) return;
-      const inner = s.slice(i + 1, j);
-      const colon = inner.lastIndexOf(":");
-      yield colon < 0 ? inner : inner.slice(0, colon);
-      i = j;
-    }
-  }
 }
 
 function namesIn(ast: Ast, acc: Set<string>): Set<string> {

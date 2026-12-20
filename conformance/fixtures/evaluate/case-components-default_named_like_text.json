@@ -1,0 +1,22 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "the default =2*m of a component parameter named name is an expression (SPEC 3.5)",
+ "claims": [
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 910}\ncomponents:\n  pt:\n    params:\n      name: {default: =2*m}\n    nodes:\n      p: [=name, 0]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: pt, as: c}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "crash",
+   "exception": "TypeError",
+   "message": "can only concatenate str (not \"int\") to str"
+  }
+ }
+}

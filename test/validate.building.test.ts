@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toData } from "../scripts/adapters/validate.ts";
 import { parseDivergences, type ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data } from "../src/core/evaluate/data.ts";
+import type { Data } from "../src/core/data/index.ts";
 import { gridRing } from "../src/core/geom/arc.ts";
 import { coveredOnLeft } from "../src/core/geom/cover.ts";
 import { type IPoint, type IRegion, overlaps } from "../src/core/geom/exact.ts";

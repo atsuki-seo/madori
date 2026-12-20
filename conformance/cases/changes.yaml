@@ -22,6 +22,16 @@ cases:
           base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
           changes:
             - {op: set, target: type_1k/board, path: spec.circuits.0.ampere, value: 20}
+  - name: set_decimal_beyond_double
+    claims: [S2]
+    title: set to a decimal that a double cannot hold
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: ext, value: {com.acme: {v: 0.30000000000000001}}}
   - name: set_creates_table
     claims: [S99]
     title: set through a missing table creates it
@@ -131,3 +141,304 @@ cases:
           base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
           changes:
             - {op: remove, target: nope/room}
+  - name: remove_target_in_ext
+    claims: [S47]
+    title: "a target whose id exists only inside ext is CHG-01 (remove, document scope)"
+    changes:
+      files:
+        ext_base.yaml: &ext_base |
+          madori: "1.0"
+          buildings:
+            - id: bldg
+              ext: {com.acme: {id: ghost, note: x}, org.example: {id: u101}}
+              name: Wakaba
+              kind: apartment
+              structure: w
+              floors_above: 2
+              built: 2015-04
+              unit_types:
+                - id: type_1k
+                  levels:
+                    - id: lv
+                      name: 1F
+                      kind: storey
+                      order: 0
+                      default_ceiling_height_mm: 2400
+                      ext: {com.acme: {rooms: [{id: room, note: deep}], probe: {id: ghost_s}}}
+                      nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}
+                      edges:
+                        - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                      spaces:
+                        - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring, ext: {com.acme: {id: room}}}
+              units:
+                - {id: u101, room_number: "101", type: type_1k, mirror: false, floor: 1, north_deg: 0}
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: remove, target: ghost}
+  - name: replace_target_in_ext
+    claims: [S47]
+    title: "a target whose id exists only inside ext is CHG-01 (replace)"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: replace, target: ghost, value: {id: ghost, note: y}}
+  - name: set_target_in_ext
+    claims: [S47]
+    title: "a target whose id exists only inside ext is CHG-01 (set)"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: set, target: ghost, path: note, value: y}
+  - name: add_parent_in_ext
+    claims: [S47]
+    title: "an add whose parent exists only inside ext is CHG-01"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: add, parent: ghost, collection: items, value: {id: z}}
+  - name: remove_scoped_target_in_ext
+    claims: [S47]
+    title: "a scoped target whose id exists only inside a level's ext is CHG-01"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: remove, target: type_1k/ghost_s}
+  - name: target_id_also_in_ext
+    claims: [S46, S47]
+    title: "a scoped element whose id also appears inside ext tables at two depths is unique"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: floor_finish, value: tatami}
+  - name: document_target_id_also_in_ext
+    claims: [S46, S47]
+    title: "a document-scope element whose id also appears inside the building's ext is unique"
+    changes:
+      files:
+        ext_base.yaml: *ext_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_base.yaml, sha256: "@sha256:ext_base.yaml@"}
+          changes:
+            - {op: set, target: u101, path: room_number, value: "101A"}
+  - name: scope_lists_in_ext
+    claims: [S46, S47]
+    title: "unit_types inside ext make no scope"
+    changes:
+      files:
+        ext_scopes_base.yaml: &ext_scopes_base |
+          madori: "1.0"
+          buildings:
+            - id: bldg
+              ext: {com.acme: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}, {id: ghost_t}]}}
+              name: Wakaba
+              kind: apartment
+              structure: w
+              floors_above: 2
+              built: 2015-04
+              unit_types:
+                - id: type_1k
+                  levels:
+                    - id: lv
+                      name: 1F
+                      kind: storey
+                      order: 0
+                      default_ceiling_height_mm: 2400
+                      nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}
+                      edges:
+                        - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                      spaces:
+                        - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}
+              units:
+                - {id: u101, room_number: "101", type: type_1k, mirror: false, floor: 1, north_deg: 0}
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_scopes_base.yaml, sha256: "@sha256:ext_scopes_base.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: floor_finish, value: tatami}
+  - name: remove_scope_element_in_ext
+    claims: [S47]
+    title: "a table in a unit_types list inside ext is no target (CHG-01)"
+    changes:
+      files:
+        ext_scopes_base.yaml: *ext_scopes_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: ext_scopes_base.yaml, sha256: "@sha256:ext_scopes_base.yaml@"}
+          changes:
+            - {op: remove, target: ghost_t}
+  - name: remove_target_in_provenance
+    claims: [S47]
+    title: "a target whose id exists only in provenance.params is CHG-01"
+    changes:
+      files:
+        provenance_base.yaml: &provenance_base |
+          madori: "1.0"
+          buildings:
+            - id: bldg
+              name: Wakaba
+              kind: apartment
+              structure: w
+              floors_above: 2
+              built: 2015-04
+              unit_types:
+                - id: type_1k
+                  levels:
+                    - id: lv
+                      name: 1F
+                      kind: storey
+                      order: 0
+                      default_ceiling_height_mm: 2400
+                      nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}
+                      edges:
+                        - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                        - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150, beyond: outdoor}}
+                      spaces:
+                        - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}
+              units:
+                - {id: u101, room_number: "101", type: type_1k, mirror: false, floor: 1, north_deg: 0}
+          provenance:
+            evaluator: {name: madori-ts-evaluator, version: 0.1.3}
+            params:
+              p: [{id: u101}, {id: pghost}]
+              q: {unit_types: [{id: type_1k, levels: [{id: lv, spaces: [{id: room}]}]}]}
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: provenance_base.yaml, sha256: "@sha256:provenance_base.yaml@"}
+          changes:
+            - {op: remove, target: pghost}
+  - name: target_id_also_in_provenance
+    claims: [S46, S47]
+    title: "an element whose id also appears in provenance.params is unique"
+    changes:
+      files:
+        provenance_base.yaml: *provenance_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: provenance_base.yaml, sha256: "@sha256:provenance_base.yaml@"}
+          changes:
+            - {op: set, target: u101, path: room_number, value: "101A"}
+  - name: scope_lists_in_provenance
+    claims: [S46, S47]
+    title: "unit_types inside provenance.params make no scope"
+    changes:
+      files:
+        provenance_base.yaml: *provenance_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: provenance_base.yaml, sha256: "@sha256:provenance_base.yaml@"}
+          changes:
+            - {op: set, target: type_1k/room, path: floor_finish, value: tatami}
+  - name: scope_address_names_scope_unit_type
+    claims: [S47]
+    title: "type_1k/type_1k does not name the unit type itself (CHG-01)"
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: type_1k/type_1k, path: name, value: SELF}
+  - name: scope_address_names_scope_floor
+    claims: [S47]
+    title: "bf2/bf2 does not name the building floor itself (CHG-01)"
+    changes:
+      files:
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: apartment.yaml, sha256: "@sha256:apartment.yaml@"}
+          changes:
+            - {op: set, target: bf2/bf2, path: elevation_mm, value: 3000}
+  - name: scope_address_inner_unit_type
+    claims: [S46, S47]
+    title: "type_1k/type_1k names the equipment type_1k inside the unit type"
+    changes:
+      files:
+        scope_self_base.yaml: &scope_self_base |
+          madori: "1.0"
+          buildings:
+            - id: bldg
+              name: Wakaba
+              kind: apartment
+              structure: w
+              floors_above: 1
+              built: 2015-04
+              north_deg: 0
+              floors:
+                - id: bf1
+                  number: 1
+                  elevation_mm: 0
+                  nodes: {p: [0, 3640], q: [3640, 3640], r: [3640, 5460], s: [0, 5460]}
+                  edges:
+                    - {id: bf1_pq, from: p, to: q, kind: virtual}
+                    - {id: bf1_qr, from: q, to: r, kind: railing, railing: {height_mm: 1100, type: handrail}}
+                    - {id: bf1_rs, from: r, to: s, kind: railing, railing: {height_mm: 1100, type: handrail}}
+                    - {id: bf1_sp, from: s, to: p, kind: railing, railing: {height_mm: 1100, type: handrail}}
+                  spaces:
+                    - {id: bf1, kind: common_corridor, boundary: [p, q, r, s]}
+              unit_types:
+                - id: type_1k
+                  equipment:
+                    - {id: type_1k, type: ventilation_24h, mount: {kind: unit}}
+                  levels:
+                    - id: lv
+                      name: 1F
+                      kind: storey
+                      order: 0
+                      default_ceiling_height_mm: 2400
+                      nodes: {a: [0, 0], b: [3640, 0], c: [3640, 3640], d: [0, 3640]}
+                      edges:
+                        - {id: w_ab, from: a, to: b, kind: wall, wall: {thickness_mm: 150}}
+                        - {id: w_bc, from: b, to: c, kind: wall, wall: {thickness_mm: 150}}
+                        - {id: w_cd, from: c, to: d, kind: wall, wall: {thickness_mm: 150}}
+                        - {id: w_da, from: d, to: a, kind: wall, wall: {thickness_mm: 150}}
+                      spaces:
+                        - {id: room, kind: western, boundary: [a, b, c, d], floor_finish: flooring}
+              units:
+                - {id: u101, room_number: "101", type: type_1k, mirror: false, placement: {floor: bf1, origin: [0, 0], rotation_deg: 0}}
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: scope_self_base.yaml, sha256: "@sha256:scope_self_base.yaml@"}
+          changes:
+            - {op: set, target: type_1k/type_1k, path: status, value: optional}
+  - name: scope_address_inner_floor
+    claims: [S46, S47]
+    title: "bf1/bf1 names the space bf1 inside the building floor"
+    changes:
+      files:
+        scope_self_base.yaml: *scope_self_base
+        case.changes.yaml: |
+          madori_changes: "1.0"
+          base: {path: scope_self_base.yaml, sha256: "@sha256:scope_self_base.yaml@"}
+          changes:
+            - {op: set, target: bf1/bf1, path: name, value: Z}

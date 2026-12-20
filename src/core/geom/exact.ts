@@ -1,6 +1,7 @@
 // SPEC 8.2 decides containment and overlap on integer-coordinate polygons, so this file uses bigint
 // arithmetic only (no floating point, goal G-MD-EXACT).
 
+import { gcd } from "../num/rational.ts";
 import { boxesMeet, boxOf } from "./box.ts";
 
 export type IPoint = readonly [x: bigint, y: bigint];
@@ -9,17 +10,11 @@ export type IRing = readonly IPoint[];
 // The first ring is the outer boundary, the rest are holes. Either orientation is accepted.
 export type IRegion = readonly IRing[];
 
-export type Location = "inside" | "boundary" | "outside";
+type Location = "inside" | "boundary" | "outside";
 
-interface Q {
+export interface Q {
   readonly n: bigint;
   readonly d: bigint;
-}
-
-function gcd(a: bigint, b: bigint): bigint {
-  if (a < 0n) a = -a;
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
 }
 
 function q(n: bigint, d: bigint): Q {
@@ -35,17 +30,17 @@ function qAdd(a: Q, b: Q): Q {
   return q(a.n * b.d + b.n * a.d, a.d * b.d);
 }
 
-function qCmp(a: Q, b: Q): number {
+export function qCmp(a: Q, b: Q): number {
   const l = a.n * b.d;
   const r = b.n * a.d;
   return l < r ? -1 : l > r ? 1 : 0;
 }
 
-function sign(v: bigint): -1 | 0 | 1 {
+export function sign(v: bigint): -1 | 0 | 1 {
   return v < 0n ? -1 : v > 0n ? 1 : 0;
 }
 
-function cross(ax: bigint, ay: bigint, bx: bigint, by: bigint): bigint {
+export function cross(ax: bigint, ay: bigint, bx: bigint, by: bigint): bigint {
   return ax * by - ay * bx;
 }
 

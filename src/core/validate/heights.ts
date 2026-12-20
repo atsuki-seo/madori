@@ -8,7 +8,8 @@
 // `compareToLength` and `exceedsCeiling` decide positions along an edge and ceiling heights there for
 // OPN-02, OPN-06, EQP-01, and EQP-07 too.
 
-import type { Data, DataMap } from "../evaluate/data.ts";
+import { field } from "../data/access.ts";
+import type { Data, DataMap } from "../data/index.ts";
 import { pointAlong } from "../geom/arc.ts";
 import { type IRegion, locatePoint, overlaps } from "../geom/exact.ts";
 import { gridPoint } from "../geom/footprint.ts";
@@ -28,10 +29,6 @@ import {
 } from "./model.ts";
 
 type XY = readonly [bigint, bigint];
-
-function field(d: DataMap | undefined, key: string): Data | undefined {
-  return d !== undefined && Object.hasOwn(d, key) ? d[key] : undefined;
-}
 
 function ends(plane: Plane, edgeId: string): [XY, XY] | undefined {
   const e = plane.edges.get(edgeId);
@@ -136,8 +133,8 @@ export function exceedsCeiling(
 }
 
 // Exact integer test of SPEC 4.4: all points lie on one plane. Points that are all on one line span no
-// plane and fail, as in the reference implementation.
-function coplanar(pts: readonly (readonly [bigint, bigint, bigint])[]): boolean {
+// plane and fail, as in the reference implementation (spec/tools/geom.py, coplanar).
+export function coplanar(pts: readonly (readonly bigint[])[]): boolean {
   const p0 = pts[0]!;
   for (let i = 1; i < pts.length; i++) {
     for (let j = i + 1; j < pts.length; j++) {

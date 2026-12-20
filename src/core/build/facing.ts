@@ -1,9 +1,9 @@
-import type { DataMap } from "../evaluate/data.ts";
+import { field, list } from "../data/access.ts";
 import type { Point } from "../geom/arc.ts";
 import { roundHalfUp } from "../geom/float.ts";
 import { type Dir8, dir8 } from "../geom/transform.ts";
 import type { LevelModel } from "../validate/model.ts";
-import { type BuildIssue, drv, field, list } from "./issues.ts";
+import { type BuildIssue, drv } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 import type { SpaceOutput } from "./spaces.ts";
 

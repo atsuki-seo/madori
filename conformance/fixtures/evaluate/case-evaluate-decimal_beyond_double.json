@@ -1,0 +1,33 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "decimals that a double cannot hold (SPEC 5.2 reads them as exact rationals)",
+ "claims": [
+  "S2"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nsite: {v: 12345678901234567890.5, w: 0.30000000000000001, x: 12345678901234567.89}\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "site": {
+    "v": 1.2345678901234567e+19,
+    "w": 0.3,
+    "x": 1.2345678901234568e+16
+   },
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "08f2c36caeeb8bc27e1d8176e5a4c0c556ccc2d4d57e555f34ca78982f7e7d3c",
+    "params": {}
+   }
+  }
+ }
+}

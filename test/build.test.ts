@@ -1,11 +1,18 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import buildAdapter, { rulesetWith } from "../scripts/adapters/build.ts";
 import { toData } from "../scripts/adapters/validate.ts";
 import { compareResult, type Fixture, parseDivergences, parseFixture, type ValueObject } from "../scripts/lib/fixtures.ts";
-import type { Data } from "../src/core/evaluate/data.ts";
-import { type BuildOutput, build, type Ruleset } from "../src/core/index.ts";
+import type { Data } from "../src/core/data/index.ts";
+import { type BuildOutput, build, evaluate, type Ruleset } from "../src/core/index.ts";
 import bundled from "../src/core/generated/ruleset-jp-fair-display.json" with { type: "json" };
+import { buildModel } from "../src/core/validate/model.ts";
+
+// ES modules cannot be spied on in place, so the module is replaced by one whose buildModel counts calls.
+vi.mock("../src/core/validate/model.ts", async (importOriginal) => {
+  const actual = await importOriginal<{ buildModel: typeof buildModel }>();
+  return { ...actual, buildModel: vi.fn(actual.buildModel) };
+});
 
 const DIR = "conformance/fixtures/build";
 const listed = new Set(parseDivergences(readFileSync("conformance/divergences.yaml", "utf8")).map((d) => d.case));
@@ -345,5 +352,47 @@ describe("non-conformant documents (S82)", () => {
 
   it("builds a document with only warnings and keeps them in the issues", () => {
     expect(codes(built("case-build-build_with_warning_only"))).toContain("EDG-02");
+  });
+});
+
+describe("numbers beyond a double reach build exactly (exact-literals S5)", () => {
+  // Numerator and denominator both exceed 2^1024, so dividing their doubles would give NaN.
+  const longThird = `0.${"3".repeat(320)}`;
+  const built = (northDeg: string) => {
+    const text = readFileSync("spec/examples/minimal_1k.yaml", "utf8").replace("north_deg: 0, corner: true", `north_deg: ${northDeg}, corner: true`);
+    const r = evaluate("m.yaml", { readFile: (p) => (p === "m.yaml" ? new TextEncoder().encode(text) : undefined) });
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    const b = build(r.doc);
+    if (!b.ok) throw new Error(JSON.stringify(b.items));
+    return JSON.stringify(b.result, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  };
+
+  it("derives finite values from a north_deg whose rational exceeds the double range, as from its nearest double", () => {
+    const exact = built(longThird);
+    expect(exact).not.toContain("NaN");
+    expect(exact).toBe(built("0.3333333333333333"));
+  });
+});
+
+describe("the building model (layer-order S8)", () => {
+  const modelsBuilt = (f: () => void) => {
+    vi.mocked(buildModel).mockClear();
+    f();
+    return vi.mocked(buildModel).mock.calls.length;
+  };
+
+  it("is computed once for one build call", () => {
+    expect(modelsBuilt(() => run(doc("case-build-build_with_warning_only")))).toBe(1);
+  });
+
+  it("is not computed for a document the schema stage rejects", () => {
+    expect(modelsBuilt(() => expect(build({ madori: "1.0" }).ok).toBe(false))).toBe(0);
+  });
+
+  it("is computed once when evaluating a document with rules", () => {
+    const mansion = "spec/examples/mansion.src.yaml";
+    expect(readFileSync(mansion, "utf8")).toMatch(/^rules:/m);
+    const evaluated = () => expect(evaluate(mansion, { readFile: (p) => readFileSync(p) }).ok).toBe(true);
+    expect(modelsBuilt(evaluated)).toBe(1);
   });
 });

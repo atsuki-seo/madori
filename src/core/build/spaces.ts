@@ -1,14 +1,15 @@
-import type { DataMap } from "../evaluate/data.ts";
+import { field } from "../data/access.ts";
+import type { DataMap } from "../data/index.ts";
 import { toGrid } from "../geom/arc.ts";
 import { spaceAreaMm2 } from "../geom/area.ts";
 import { type IPoint, type IRegion, isValidRegion } from "../geom/exact.ts";
 import { type InteriorEdge, netInteriorArea } from "../geom/offset.ts";
 import { joTenths } from "../num/area.ts";
 import type { LevelModel, Plane, PlaneSpace } from "../validate/model.ts";
-import { type BuildIssue, drv, field } from "./issues.ts";
+import { type BuildIssue, drv } from "./issues.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 
-export interface CeilingHeight {
+interface CeilingHeight {
   readonly min_mm: number;
   readonly max_mm: number;
 }
@@ -26,14 +27,14 @@ export interface SpaceOutput {
   readonly ceiling_height: CeilingHeight | null;
 }
 
-export function spaceArea(plane: Plane, space: PlaneSpace): number {
+function spaceArea(plane: Plane, space: PlaneSpace): number {
   const shape = plane.shape(space.id);
   if (shape === undefined) throw new Error(`${plane.where} space ${space.id} has no shape after validation`);
   const [outer, ...holes] = shape.rings;
   return spaceAreaMm2(outer!, holes);
 }
 
-export function countedInFloorArea(space: PlaneSpace, rules: BuildRuleset): boolean {
+function countedInFloorArea(space: PlaneSpace, rules: BuildRuleset): boolean {
   return space.group !== "outdoor" && space.group !== "common" && !rules.excludedFromFloorArea.has(space.kind);
 }
 
@@ -60,7 +61,7 @@ function outlineRegion(outlines: readonly (readonly (readonly [number, number])[
 
 // SPEC 9.2. An outline that is not a valid polygon (walls too thick for the space) has no net interior
 // area either, as in the reference implementation (spec/tools/build.py, inner_area_mm2); 9.2 is silent.
-export function innerArea(plane: Plane, space: PlaneSpace): { mm2: number } | { reason: string } {
+function innerArea(plane: Plane, space: PlaneSpace): { mm2: number } | { reason: string } {
   const rings = space.rings.map((ring) =>
     plane.ringVertices(ring).map((v, i): InteriorEdge => [v, thickness(plane, ring[i]!, ring[(i + 1) % ring.length]!)]),
   );
@@ -95,7 +96,7 @@ function ceilingHeight(space: PlaneSpace, level: LevelModel): CeilingHeight | nu
   return { min_mm: Number(range[0] - offset), max_mm: Number(range[1] - offset) };
 }
 
-export interface LevelSpaces {
+interface LevelSpaces {
   readonly spaces: SpaceOutput[];
   readonly countedMm2: number;
   readonly outdoorMm2: number;

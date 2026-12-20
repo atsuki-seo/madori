@@ -1,13 +1,16 @@
+import { put } from "../data/index.ts";
 import { ev } from "../expr/eval.ts";
 import { type Ast, parseExpr } from "../expr/parser.ts";
-import { type Env, EvalError, type Value, valuesEqual } from "../expr/value.ts";
-import { put } from "./data.ts";
+import { type Env, EvalError, type Path, type Value, valuesEqual } from "../expr/value.ts";
 import { type Source, sourceToValue } from "./load.ts";
 
 export const NAME = /^[a-z_][a-z0-9_]*$/;
 export const RESERVED_NAMES = new Set(["unit", "building"]);
+const DATE_FUNCTIONS = new Set(["years_since"]);
 
-function namesIn(ast: Ast, acc: Set<string>): Set<string> {
+// The parameters an expression depends on (SPEC 5.5): those it names, and as_of where it calls a date
+// function, since the function reads as_of (5.3) without naming it.
+export function namesIn(ast: Ast, acc: Set<string>): Set<string> {
   switch (ast.k) {
     case "name":
       acc.add(ast.parts[0]!);
@@ -24,6 +27,7 @@ function namesIn(ast: Ast, acc: Set<string>): Set<string> {
       namesIn(ast.right, acc);
       break;
     case "call":
+      if (DATE_FUNCTIONS.has(ast.name)) acc.add("as_of");
       for (const a of ast.args) namesIn(a, acc);
       break;
     case "lit":
@@ -83,16 +87,7 @@ export function evalParams(params: Source | undefined, overrides: ReadonlyMap<st
   }
 
   const env: { [key: string]: Value } = {};
-  const done = new Set<string>();
-  const visiting: string[] = [];
-  const visit = (k: string): void => {
-    if (done.has(k)) return;
-    if (visiting.includes(k)) {
-      throw new EvalError("EVL-04", ["params", k], `parameters refer to each other in a cycle: ${[...visiting, k].join(" -> ")}`);
-    }
-    visiting.push(k);
-    for (const d of deps.get(k)!) visit(d);
-    visiting.pop();
+  inDependencyOrder([...specs.keys()].sort(), deps, ["params"], (k) => {
     const { value, choices, ast } = specs.get(k)!;
     const path = ["params", k];
     const val = ast !== undefined ? ev(ast, env, path) : sourceToValue(value, path);
@@ -100,8 +95,42 @@ export function evalParams(params: Source | undefined, overrides: ReadonlyMap<st
       throw new EvalError("EVL-14", path, `value of "${k}" is not one of its choices`);
     }
     put(env, k, val);
-    done.add(k);
-  };
-  for (const k of [...specs.keys()].sort()) visit(k);
+  });
   return env;
+}
+
+// A depth-first walk with its own stack, so a long chain of references cannot overflow the call stack.
+export function inDependencyOrder(
+  roots: readonly string[],
+  deps: ReadonlyMap<string, readonly string[]>,
+  at: Path,
+  evaluate: (k: string) => void,
+): void {
+  const done = new Set<string>();
+  const visiting = new Set<string>();
+  const stack: { k: string; next: number }[] = [];
+  const enter = (k: string): void => {
+    if (visiting.has(k)) {
+      const cycle = [...stack.map((f) => f.k), k].join(" -> ");
+      throw new EvalError("EVL-04", [...at, k], `parameters refer to each other in a cycle: ${cycle}`);
+    }
+    visiting.add(k);
+    stack.push({ k, next: 0 });
+  };
+  for (const root of roots) {
+    if (done.has(root)) continue;
+    enter(root);
+    while (stack.length > 0) {
+      const top = stack.at(-1)!;
+      const d = deps.get(top.k)![top.next++];
+      if (d !== undefined) {
+        if (!done.has(d)) enter(d);
+        continue;
+      }
+      stack.pop();
+      visiting.delete(top.k);
+      evaluate(top.k);
+      done.add(top.k);
+    }
+  }
 }

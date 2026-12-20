@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,7 +34,7 @@ function collectedTests(files: string[]): string[] {
 }
 
 describe("divergences.yaml", () => {
-  it("every entry that needs a test names one that exists", () => {
+  it("every entry that needs a test names one that exists", { timeout: 60_000 }, () => {
     const named = entries.filter((e) => e.type !== "float-last-unit");
     expect(named.length).toBeGreaterThan(0);
     const files = [...new Set(named.map((e) => e.test?.split(" > ")[0] ?? ""))].filter((f) => f.endsWith(".test.ts"));
@@ -51,7 +51,7 @@ describe("divergences.yaml", () => {
         `^${listed
           .replaceAll('\\"', '"')
           .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-          .replace(/%[sdifjo#]/g, ".+")}$`,
+          .replace(/%[sdifjo#]/g, "(?:(?! > ).)+")}$`,
       );
     const exists = (name: string) => {
       const file = name.split(" > ")[0]!;
@@ -63,5 +63,18 @@ describe("divergences.yaml", () => {
       });
     };
     expect(named.filter((e) => e.test === undefined || !exists(e.test)).map((e) => `${e.case}: ${e.test}`)).toEqual([]);
+  });
+
+  // A test of that name may still check another input, so its file must name the case it reads
+  // (plan gate-hardening D5). The match is on the whole file's text, so a comment holding the path
+  // also passes; that the named test runs the fixture is left to review.
+  it("every named test file holds the entry's fixture path", () => {
+    const named = entries.filter((e) => e.type !== "float-last-unit");
+    expect(named.length).toBeGreaterThan(0);
+    const holds = (e: Entry) => {
+      const file = join(ROOT, e.test?.split(" > ")[0] ?? "");
+      return e.test !== undefined && existsSync(file) && readFileSync(file, "utf8").includes(e.case.replace(/\.json$/, ""));
+    };
+    expect(named.filter((e) => !holds(e)).map((e) => `${e.case}: ${e.test}`)).toEqual([]);
   });
 });

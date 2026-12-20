@@ -1,3 +1,5 @@
+import { field, list } from "../data/access.ts";
+import { toDouble } from "../data/numbers.ts";
 import type { Point } from "../geom/arc.ts";
 import { bearingDeg, transformVector } from "../geom/transform.ts";
 import { tsuboHundredths } from "../num/area.ts";
@@ -14,12 +16,12 @@ import {
 import { type BeyondOutput, type CornerOutput, corner, exterior, type Surroundings } from "./exterior.ts";
 import { daylight, type FacingOutput, facing, facingWindow, windows } from "./facing.ts";
 import { type Feature, features, fixturesOf } from "./features.ts";
-import { type BuildIssue, field, list, toDouble } from "./issues.ts";
+import type { BuildIssue } from "./issues.ts";
 import { idsOfKinds, type LayoutOutput, layout } from "./layout.ts";
 import type { BuildRuleset } from "./ruleset.ts";
 import { levelSpaces, type SpaceOutput } from "./spaces.ts";
 
-export interface LevelArea {
+interface LevelArea {
   readonly level: string;
   readonly kind: "storey" | "mezzanine";
   readonly floor_number: number | null;
@@ -27,7 +29,7 @@ export interface LevelArea {
   readonly area_mm2: number;
 }
 
-export interface AreaOutput {
+interface AreaOutput {
   readonly basis: "wall_center";
   readonly floor_area_mm2: number;
   readonly floor_area_m2: number;
@@ -38,12 +40,12 @@ export interface AreaOutput {
   readonly by_level: readonly LevelArea[];
 }
 
-export interface FloorsOutput {
+interface FloorsOutput {
   readonly storeys: readonly { readonly level: string; readonly number: number }[];
   readonly top_floor: boolean | null;
 }
 
-export interface Connection {
+interface Connection {
   readonly via: string;
   readonly kind: string;
   readonly between: readonly [string, string];

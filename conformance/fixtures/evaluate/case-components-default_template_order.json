@@ -1,0 +1,29 @@
+{
+ "kind": "evaluate",
+ "origin": "case:components.yaml",
+ "title": "a default written as the template {b} reads b, declared after it (SPEC 5.5, 5.9)",
+ "claims": [
+  "S21",
+  "S30"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\ncomponents:\n  pt:\n    params:\n      a: {default: \"{b}\"}\n      b: {default: 7}\n    nodes:\n      \"p{a}\": [0, 0]\nbuildings:\n  - id: b\n    unit_types:\n      - id: t\n        levels:\n          - id: lv\n            include: [{component: pt, as: c}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "error": {
+   "kind": "eval",
+   "code": "EVL-02",
+   "path": [
+    "components",
+    "pt",
+    "params",
+    "a"
+   ],
+   "message": "名前「b」が定義されていません"
+  }
+ }
+}

@@ -1,3 +1,4 @@
+import type { ChangeCode, EvaluateCode, SchemaCode } from "../generated/rule-codes.ts";
 import { Rational } from "../num/rational.ts";
 
 export type Path = readonly (string | number)[];
@@ -11,7 +12,7 @@ export type Env = ValueMap;
 
 export class EvalError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: EvaluateCode | SchemaCode | ChangeCode,
     readonly path: Path,
     message: string,
   ) {
@@ -20,7 +21,7 @@ export class EvalError extends Error {
   }
 }
 
-export type Kind = "number" | "string" | "boolean" | "null" | "list" | "map";
+type Kind = "number" | "string" | "boolean" | "null" | "list" | "map";
 
 export function kindOf(v: Value): Kind {
   if (v === null) return "null";

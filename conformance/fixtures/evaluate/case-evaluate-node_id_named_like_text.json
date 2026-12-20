@@ -1,0 +1,56 @@
+{
+ "kind": "evaluate",
+ "origin": "case:evaluate.yaml",
+ "title": "a node named line has =2*m as an expression in its point (SPEC 3.5)",
+ "claims": [
+  "S16",
+  "S19"
+ ],
+ "input": {
+  "entry": "case.src.yaml",
+  "files": {
+   "case.src.yaml": "madori: \"1.0\"\nparams: {m: 910}\nbuildings: [{id: b, unit_types: [{id: t, levels: [{id: lv, nodes: {line: [=2*m, 0], p: [0, 0]}}]}]}]\n"
+  },
+  "params": {}
+ },
+ "expect": {
+  "ok": {
+   "madori": "1.0",
+   "buildings": [
+    {
+     "id": "b",
+     "unit_types": [
+      {
+       "id": "t",
+       "levels": [
+        {
+         "id": "lv",
+         "nodes": {
+          "line": [
+           "=2*m",
+           0
+          ],
+          "p": [
+           0,
+           0
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "provenance": {
+    "evaluator": {
+     "name": "madori-reference-evaluator",
+     "version": "0.1"
+    },
+    "source_sha256": "26a4af690c9045f43b9401ce739d7cdb06b9aac3564f84419b68784506e052af",
+    "params": {
+     "m": 910
+    }
+   }
+  }
+ }
+}

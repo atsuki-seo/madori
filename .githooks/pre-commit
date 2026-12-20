@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+GATES=(G-MD-SPEC-UNCHANGED G-MD-EXACT G-MD-LAYER G-MD-IMPORT-ORDER G-MD-ENGLISH G-MD-MODEL-FRESH G-MD-TYPES)
+
+top=$(pwd -P)
+objects=$(cd "$(git rev-parse --git-path objects)" && pwd -P)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+tmp=$(cd "$tmp" && pwd -P)
+git ls-files --stage -z > "$tmp/entries"
+
+# The gates read HEAD, the index, and the work tree, and git status reports staged changes, so they run in a
+# throwaway repository whose HEAD, index, and work tree all hold the commit's index. Git exports the outer
+# index (GIT_INDEX_FILE) to the hook; it is unset so that no command below can write it.
+vars=$(git rev-parse --local-env-vars) || exit 1
+unset $vars
+git init -q "$tmp/tree"
+cd "$tmp/tree"
+# The lines below write into the current repository, so they must never run in the caller's.
+[ "$(git rev-parse --absolute-git-dir)" = "$tmp/tree/.git" ] || { echo "pre-commit: not in $tmp/tree" >&2; exit 1; }
+printf '%s\n' "$objects" > .git/objects/info/alternates
+printf '/node_modules\n/.venv\n' >> .git/info/exclude
+git update-index -z --index-info < "$tmp/entries"
+commit=$(GIT_AUTHOR_NAME=pre-commit GIT_AUTHOR_EMAIL=pre-commit@invalid GIT_COMMITTER_NAME=pre-commit \
+  GIT_COMMITTER_EMAIL=pre-commit@invalid git -c commit.gpgsign=false commit-tree -m index "$(git write-tree)")
+git update-ref HEAD "$commit"
+git checkout-index -a -u
+for link in node_modules .venv; do
+  [ ! -e "$top/$link" ] || ln -s "$top/$link" "$link"
+done
+
+export npm_config_offline=true
+bash scripts/gates.sh "${GATES[@]}"

@@ -21,7 +21,9 @@
 // - Every IRegion is in grid units (mm × GRID, geom/arc.ts), so arcs approximated within 0.5 mm and
 //   straight edges share one exact coordinate system (SPEC 8.2, S54, S55).
 
-import type { Data, DataMap } from "../evaluate/data.ts";
+import { field, list } from "../data/access.ts";
+import type { Data, DataMap } from "../data/index.ts";
+import { PLANE_ELEMENTS } from "../data/lists.ts";
 import model from "../generated/model.json" with { type: "json" };
 import { edgeLength, GRID, gridRing, type Point, type RingVertex } from "../geom/arc.ts";
 import { type IPoint, type IRegion, isValidRegion, twiceSignedArea } from "../geom/exact.ts";
@@ -42,7 +44,7 @@ const GROUP = model.vocab.space_group as Record<string, SpaceGroup>;
 
 export type EdgeKind = "wall" | "railing" | "virtual";
 
-export interface PlaneEdge {
+interface PlaneEdge {
   readonly id: string;
   readonly data: DataMap;
   readonly from: string;
@@ -53,7 +55,7 @@ export interface PlaneEdge {
   readonly ends: readonly [from: Point, to: Point] | undefined;
 }
 
-export interface Sides {
+interface Sides {
   readonly left: string | undefined;
   readonly right: string | undefined;
 }
@@ -65,7 +67,7 @@ export interface SpaceShape {
   readonly region: IRegion;
 }
 
-export type SpaceStatus =
+type SpaceStatus =
   | {
       readonly kind: "unclosed";
       readonly missingNodes: readonly string[];
@@ -84,7 +86,7 @@ export interface PlaneSpace {
   readonly status: SpaceStatus;
 }
 
-export interface SideConflict {
+interface SideConflict {
   readonly edge: string;
   readonly side: "left" | "right";
   readonly first: string;
@@ -94,14 +96,6 @@ export interface SideConflict {
 type MutableSides = { left: string | undefined; right: string | undefined };
 
 const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
-
-function field(d: DataMap, key: string): Data | undefined {
-  return Object.hasOwn(d, key) ? d[key] : undefined;
-}
-
-function list(d: DataMap, key: string): readonly DataMap[] {
-  return (field(d, key) ?? []) as readonly DataMap[];
-}
 
 function point(d: Data | undefined): Point {
   const [x, y] = d as readonly [bigint, bigint];
@@ -299,25 +293,36 @@ export class Plane {
   }
 }
 
-export type ElementKind =
-  | "site"
-  | "parking"
-  | "building"
-  | "roof_plane"
-  | "unit"
-  | "building_floor"
-  | "unit_type"
-  | "level"
-  | "edge"
-  | "space"
-  | "opening"
-  | "fixture"
-  | "equipment"
-  | "circuit"
-  | "layout"
-  | "layout_item";
+const ELEMENT_KINDS = [
+  "site",
+  "parking",
+  "building",
+  "roof_plane",
+  "unit",
+  "building_floor",
+  "unit_type",
+  "level",
+  "edge",
+  "space",
+  "opening",
+  "fixture",
+  "equipment",
+  "circuit",
+  "layout",
+  "layout_item",
+] as const;
+export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
-export interface IdEntry {
+const isElementKind = (kind: string): kind is ElementKind => (ELEMENT_KINDS as readonly string[]).includes(kind);
+
+// The level's element arrays and their kinds come from the schemas (evaluator-dedupe S5), so a kind
+// validation does not know stops the module from loading rather than passing as an ElementKind.
+const PLANE_KINDS = PLANE_ELEMENTS.map(({ list, kind }) => {
+  if (!isElementKind(kind)) throw new Error(`the schemas give the level array ${list} the element kind ${kind}, which validation does not know`);
+  return { list, kind };
+});
+
+interface IdEntry {
   readonly id: string;
   readonly kind: ElementKind;
   readonly data: DataMap;
@@ -343,7 +348,7 @@ export class IdScope {
   }
 
   addPlane(plane: DataMap): void {
-    for (const [key, kind] of PLANE_ELEMENTS) {
+    for (const { list: key, kind } of PLANE_KINDS) {
       for (const el of list(plane, key)) {
         this.add(kind, el);
         if (kind === "equipment") this.addCircuits(el);
@@ -357,15 +362,8 @@ export class IdScope {
   }
 }
 
-const PLANE_ELEMENTS: readonly (readonly [string, ElementKind])[] = [
-  ["edges", "edge"],
-  ["spaces", "space"],
-  ["openings", "opening"],
-  ["fixtures", "fixture"],
-  ["equipment", "equipment"],
-];
 
-export type LevelKind = "storey" | "mezzanine";
+type LevelKind = "storey" | "mezzanine";
 
 export interface LevelModel {
   readonly id: string;
@@ -400,7 +398,7 @@ export interface RoofPlane {
   readonly region: IRegion | undefined;
 }
 
-export interface RoofModel {
+interface RoofModel {
   readonly data: DataMap;
   readonly nodes: ReadonlyMap<string, Point>;
   readonly planes: readonly RoofPlane[];

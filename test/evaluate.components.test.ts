@@ -15,6 +15,7 @@ import {
   type ValueObject,
 } from "../scripts/lib/fixtures.ts";
 import { type Data, evaluate, type EvalResult } from "../src/core/index.ts";
+import { transformVector } from "../src/core/geom/transform.ts";
 import { Rational } from "../src/core/num/rational.ts";
 
 const encoder = new TextEncoder();
@@ -192,6 +193,36 @@ describe("coordinate transforms (S32)", () => {
     expect((out.fixtures as Doc[])[0]).toMatchObject({ center: point, front_deg: front });
     expect(((out.equipment as Doc[])[0]!.mount as Doc).at).toEqual(point);
     expect(((out.spaces as Doc[])[0]!.spec as Doc).run).toEqual({ from: point, to: point });
+  });
+
+  // S9: the expected direction turns the unit vector of front_deg as geometry turns, so it does not
+  // repeat the evaluator's angle arithmetic.
+  it("turns front_deg the same way as the geometry, for both mirror values and all four rotations", () => {
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+    for (const mirror of [false, true]) {
+      for (const rotation of [0, 90, 180, 270] as const) {
+        for (const front of [0, 30, 90, 135, 270]) {
+          const comp = `components:\n  c: {fixtures: [{id: f, kind: toilet, space: s, center: [0, 0], front_deg: ${front}}]}`;
+          const out = levelOf(comp, `include: [{component: c, as: k, rotation_deg: ${rotation}, mirror: ${mirror}}]`);
+          const turned = (out.fixtures as Doc[])[0]!.front_deg;
+          const label = `mirror ${mirror}, rotation ${rotation}, front_deg ${front}`;
+          // SPEC 4.12: front_deg is an integer of 0 or more.
+          expect(typeof turned === "bigint" && turned >= 0n && turned < 360n, `${label}: ${String(turned)}`).toBe(true);
+          const [vx, vy] = transformVector([Math.cos(rad(front)), Math.sin(rad(front))], mirror, rotation);
+          expect(Math.cos(rad(Number(turned))), label).toBeCloseTo(vx, 12);
+          expect(Math.sin(rad(Number(turned))), label).toBeCloseTo(vy, 12);
+        }
+      }
+    }
+  });
+
+  it.each([
+    [270, 0, 270n],
+    [90, 270, 0n],
+  ])("mirrored front_deg %i with rotation %i is exactly %s", (front, rotation, turned) => {
+    const comp = `components:\n  c: {fixtures: [{id: f, kind: toilet, space: s, center: [0, 0], front_deg: ${front}}]}`;
+    const out = levelOf(comp, `include: [{component: c, as: k, rotation_deg: ${rotation}, mirror: true}]`);
+    expect((out.fixtures as Doc[])[0]!.front_deg).toBe(turned);
   });
 
   it("keeps offsets, heights, and decimal coordinates exact", () => {
@@ -384,5 +415,161 @@ describe("the at: [0] divergence (S88, plan section 8)", () => {
     };
     const files = { ...fixture.input.files, "doc.yaml": fixture.input.files["case.src.yaml"]! };
     expect(fail(files)).toEqual({ code: "EVL-03", path: INCLUDE });
+  });
+});
+
+describe("node ids from inclusion (evaluate-fixes S5)", () => {
+  const C = "params: {s: p}\ncomponents:\n  pt: {nodes: {p: [0, 0]}}";
+
+  it("rejects an included node id the level already uses with EVL-17", () => {
+    expect(fail({ "doc.yaml": src(C, "nodes: {c_p: [5, 5]}\ninclude: [{component: pt, as: c}]") })).toEqual({ code: "EVL-17", path: INCLUDE });
+    expect(fail({ "doc.yaml": src(C, "nodes: {'c_{s}': [5, 5]}\ninclude: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-17",
+      path: INCLUDE,
+    });
+  });
+
+  it("rejects two inclusions under one as with EVL-17", () => {
+    expect(fail({ "doc.yaml": src(C, "include: [{component: pt, as: c}, {component: pt, as: c}]") })).toEqual({
+      code: "EVL-17",
+      path: [...LEVEL, "include", 1],
+    });
+  });
+
+  it("keeps distinct ids", () => {
+    expect(levelOf(C, "nodes: {'{s}': [5, 5]}\ninclude: [{component: pt, as: c}, {component: pt, as: d}]").nodes).toEqual({
+      p: [5n, 5n],
+      c_p: [0n, 0n],
+      d_p: [0n, 0n],
+    });
+  });
+});
+
+function caseFiles(id: string): Record<string, string> {
+  const fixture = JSON.parse(readFileSync(join("conformance/fixtures", `${id}.json`), "utf8")) as { input: { files: Record<string, string> } };
+  return { ...fixture.input.files, "doc.yaml": fixture.input.files["case.src.yaml"]! };
+}
+
+describe("component parameters named like text fields (evaluate-fixes S6, S8)", () => {
+  it("evaluates parameters name and size given =2*m, where the reference crashes", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {name: {}, line: {}}\n    nodes: {p: [=name, =line]}";
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {name: =2*m, line: =m}}]").nodes).toEqual({ c_p: [1820n, 910n] });
+    expect(level(ok(caseFiles("evaluate/case-components-param_named_like_text"))).nodes).toEqual({ c_p: [1820n, 1820n] });
+  });
+
+  it("evaluates the default =2*m of a parameter named name or line, where the reference crashes", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {line: {default: =2*m}}\n    nodes: {p: [=line, 0]}";
+    expect(levelOf(top, "include: [{component: pt, as: c}]").nodes).toEqual({ c_p: [1820n, 0n] });
+    expect(level(ok(caseFiles("evaluate/case-components-default_named_like_text"))).nodes).toEqual({ c_p: [1820n, 0n] });
+  });
+
+  it("keeps = in a text field of the component body, and fills its templates (S8)", () => {
+    const top = "params: {m: 910}\ncomponents:\n  pt:\n    params: {name: {}}\n    spaces: [{id: s, name: =name, label: '{name}'}]";
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {name: =2*m}}]").spaces).toEqual([
+      { id: "c_s", name: "=name", label: "1820" },
+    ]);
+  });
+});
+
+describe("the order of component defaults (evaluate-fixes, SPEC 5.5)", () => {
+  const comp = (params: string) => `params: {as_of: "2026-12-14", w: 1}\ncomponents:\n  pt:\n    params: ${params}\n    nodes: {p: [=a, 0]}`;
+
+  it("reads the component's own as_of and w declared after the defaults that use them", () => {
+    // age: 2019-12 to the component's as_of 2030-01-01 is ten years; x reads the component's w, not the document's.
+    expect(level(ok(caseFiles("evaluate/case-components-default_order"))).nodes).toEqual({ c_p: [10n, 500n] });
+  });
+
+  it.each([
+    ["a template", `{a: {default: "{b}"}, b: {default: 7}}`, `{b: {default: 7}, a: {default: "{b}"}}`, { c_p: ["7", 0n] }],
+    [
+      "cases",
+      "{a: {default: {cases: [{when: =b > 0, then: 1}, {else: 2}]}}, b: {default: 5}}",
+      "{b: {default: 5}, a: {default: {cases: [{when: =b > 0, then: 1}, {else: 2}]}}}",
+      { c_p: [1n, 0n] },
+    ],
+  ])("reads b in a default written as %s, in either declaration order", (_form, before, after, nodes) => {
+    expect(levelOf(comp(before), "include: [{component: pt, as: c}]").nodes).toEqual(nodes);
+    expect(levelOf(comp(after), "include: [{component: pt, as: c}]").nodes).toEqual(nodes);
+  });
+
+  it("reads b, declared later, in a template default and a cases default, where the reference reports EVL-02", () => {
+    expect(level(ok(caseFiles("evaluate/case-components-default_template_order"))).nodes).toEqual({ c_p7: [0n, 0n] });
+    expect(level(ok(caseFiles("evaluate/case-components-default_cases_order"))).nodes).toEqual({ c_p: [1n, 0n] });
+  });
+
+  it("reports a default that does not parse with EVL-01 where it is written", () => {
+    expect(fail({ "doc.yaml": src(comp("{a: {default: '=1 +'}}"), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-01",
+      path: ["components", "pt", "params", "a"],
+    });
+  });
+
+  it("reads a given parameter declared after the default that uses it", () => {
+    expect(levelOf(comp("{a: {default: =b + 1}, b: {}}"), "include: [{component: pt, as: c, params: {b: 2}}]").nodes).toEqual({ c_p: [3n, 0n] });
+  });
+
+  it("is EVL-04 for defaults that read each other, also through as_of", () => {
+    expect(fail({ "doc.yaml": src(comp("{a: {default: =b}, b: {default: =a}}"), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-04",
+      path: ["components", "pt", "params", "a"],
+    });
+    const asOf = comp(`{a: {default: '=years_since("2019-12")'}, as_of: {default: =a}}`);
+    expect(fail({ "doc.yaml": src(asOf, "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-04",
+      path: ["components", "pt", "params", "a"],
+    });
+  });
+
+  it("lets a parameter named as_of set the date years_since reads inside the component (SPEC 5.6)", () => {
+    const top = comp(`{as_of: {default: "2026-12-14"}, a: {default: '=years_since("2020-01")'}}`);
+    expect(levelOf(top, "include: [{component: pt, as: c, params: {as_of: '2030-01-01'}}]").nodes).toEqual({ c_p: [10n, 0n] });
+    expect(levelOf(top, "include: [{component: pt, as: c}]").nodes).toEqual({ c_p: [6n, 0n] });
+  });
+
+  it("does not give a library component the document's as_of (SPEC 5.10): EVL-11", () => {
+    const lib = 'madori_library: "1.0"\ncomponents:\n  pt:\n    nodes:\n      p: [\'=years_since("2019-12")\', 0]\n';
+    const text = src(`params: {as_of: "2026-12-14"}\nimports:\n  mx: {path: l.yaml, sha256: "${sha(lib)}"}`, "include: [{component: mx.pt, as: c}]");
+    expect(fail({ "doc.yaml": text, "l.yaml": lib })).toEqual({ code: "EVL-11", path: ["components", "mx.pt", "nodes", "p", 0] });
+  });
+});
+
+describe("params written as cases (evaluate-fixes S22)", () => {
+  const C = (big: boolean) => `params: {big: ${big}, m: 910}\ncomponents:\n  pt:\n    params: {w: {}}\n    nodes: {p: [=w, 0]}`;
+  const given = (then: string, otherwise: string) => `include: [{component: pt, as: c, params: {cases: [{when: =big, then: ${then}}, {else: ${otherwise}}]}}]`;
+
+  it("gives the parameters of the branch chosen, where the reference reports EVL-08", () => {
+    expect(level(ok(caseFiles("evaluate/case-components-include_params_cases"))).nodes).toEqual({ c_p: [1n, 0n] });
+    expect(levelOf(C(true), given("{w: =2*m}", "{w: 2}")).nodes).toEqual({ c_p: [1820n, 0n] });
+    expect(levelOf(C(false), given("{w: 1}", "{w: =m}")).nodes).toEqual({ c_p: [910n, 0n] });
+  });
+
+  it("checks only the branch chosen for parameters the component does not have (EVL-08)", () => {
+    expect(levelOf(C(true), given("{w: 1}", "{zz: 2}")).nodes).toEqual({ c_p: [1n, 0n] });
+    expect(fail({ "doc.yaml": src(C(true), given("{w: 1, zz: 2}", "{w: 2}")) })).toEqual({
+      code: "EVL-08",
+      path: [...INCLUDE, "params", "cases", 0, "then", "zz"],
+    });
+  });
+});
+
+describe("params inside a default (evaluator-dedupe S11)", () => {
+  // A default is read under no field, so a params key in it is the field, not parameter names: its name
+  // is text and names no parameter, and the walk rejects it with EVL-12 below the top of the document.
+  const comp = (params: string) => `components:\n  pt:\n    params: ${params}\n    nodes: {p: [0, 0]}`;
+
+  it.each([
+    ["{a: {default: {params: {name: '=b'}}}, b: {default: '=a'}}", "a"],
+    ["{b: {default: {params: {name: '=b'}}}}", "b"],
+  ])("rejects the default of %s with EVL-12 at its params when it is used", (params, k) => {
+    expect(fail({ "doc.yaml": src(comp(params), "include: [{component: pt, as: c}]") })).toEqual({
+      code: "EVL-12",
+      path: ["components", "pt", "params", k, "params"],
+    });
+  });
+
+  it("leaves a default that is not used unread", () => {
+    expect(levelOf(comp("{b: {default: {params: {name: '=b'}}}}"), "include: [{component: pt, as: c, params: {b: 1}}]").nodes).toEqual({
+      c_p: [0n, 0n],
+    });
   });
 });

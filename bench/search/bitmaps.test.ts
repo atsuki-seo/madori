@@ -237,3 +237,14 @@ describe("bitmapBytes", () => {
     expect(bitmapBytes(b)).toBe(maps * 8);
   });
 });
+
+describe("bitmaps from another corpus", () => {
+  it("are refused when the layout dictionaries differ", () => {
+    const rows = randomRecords(300, 11, 0.2);
+    const a = build(rows);
+    const b = build([...rows].reverse().map((r, i) => ({ ...r, id: i })));
+    expect(b.layoutDict).not.toEqual(a.layoutDict);
+    const q: Query = { id: "t", where: { op: "in", field: "layout", values: ["1K"] }, offset: 0, limit: 10 };
+    expect(() => runQuery(b, q, FOREVER, { bitmaps: buildBitmaps(a) })).toThrow(/another layout dictionary/);
+  });
+});

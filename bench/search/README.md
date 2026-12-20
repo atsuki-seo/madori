@@ -20,6 +20,9 @@ It is a prototype for a madori-specific store. It is not part of the conformant 
 | `updates.ts` | The write-side scenarios: ingest, ruleset bump, and change ripple. |
 | `report.ts` | The `Measurement` record that every runner emits. |
 | `harness.ts` | The command line that runs scenarios and writes the report. |
+| `bitmaps.ts` | `buildBitmaps`: one bitset per value, which the leaves `in`, `is`, `hasAll`, `hasAny` and `known` read 32 rows at a time. |
+| `parallel.ts` | `QueryPool`: splits a query's rows across worker threads and merges the parts. `parallel-worker.ts` is its worker. |
+| `compare.ts` | The command line that measures each optimization against the plain engine on the same data, alternating engines per round. |
 
 ## Running
 
@@ -34,6 +37,12 @@ The other options are `--runs`, `--warmup`, `--oracle full|sample|off`, `--threa
 Shape files go under `os.tmpdir()`. Set `TMPDIR` to a disk path when `/tmp` is in memory.
 Each run writes `summary.md` and one JSONL file to `bench/search/results/<timestamp>/`, which git ignores.
 The exit code is 1 when any query result differs from the oracle.
+
+```sh
+node --experimental-transform-types bench/search/compare.ts --n 16000000 --variants base,bitmaps,adjacency,parallel,all
+```
+
+`compare.ts` builds the realistic scenario's data once per variant family, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's. `--disk` keeps the shapes in a file instead of memory.
 
 The script runs under plain `node --experimental-transform-types`, not tsx.
 tsx keeps function names by wrapping closures, and the wrapper took about 13% of the self time in a profile.
@@ -98,7 +107,12 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 - `range` limits the query to rows `start` to `end - 1`. `start` is a multiple of 65,536. `count`, `ids` and `hitHash` then cover only those rows, so a caller that splits the rows merges the parts: it adds the counts, combines the digests with `combineHitHashes`, and merges the pages.
 - `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
 
-A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node. Shape patterns must give the same results with and without it.
+A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `adjacency` is set.
+`adjOff` has one entry per node of the chunk plus one, indexed like `nodeKind`, and the neighbours of node `j` are `adj[adjOff[j]]` to `adj[adjOff[j + 1] - 1]`: local node indices, sorted and without repeats.
+A self-link lists the node once in its own list.
+Shape patterns must give the same results with and without the table.
+
+Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
 
 ### Budget
 

@@ -48,7 +48,7 @@ export function buildBitmaps(c: Corpus, opts: BitmapOptions = {}): ValueBitmaps 
       hi &= hi - 1;
     }
   }
-  return { layout, dir8, corner, topFloor, features, known };
+  return { layoutDict: [...c.layoutDict], layout, dir8, corner, topFloor, features, known };
 }
 
 export function bitmapBytes(b: ValueBitmaps): number {

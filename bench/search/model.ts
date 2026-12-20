@@ -97,6 +97,7 @@ export function combineHitHashes(digests: readonly string[]): string {
 }
 
 export interface ValueBitmaps {
+  readonly layoutDict: readonly (string | null)[];
   readonly layout: readonly Uint32Array[];
   readonly dir8: readonly Uint32Array[];
   readonly corner: readonly Uint32Array[];

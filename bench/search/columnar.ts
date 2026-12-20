@@ -953,6 +953,10 @@ function cmp(ka: number, ia: number, kb: number, ib: number): number {
   return ka < kb ? -1 : ka > kb ? 1 : ia - ib;
 }
 
+function sameDict(a: readonly (string | null)[], b: readonly (string | null)[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 export interface RunOptions {
   readonly range?: { readonly start: number; readonly end: number };
   readonly bitmaps?: ValueBitmaps;
@@ -963,6 +967,7 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions =
   if (!Number.isInteger(first) || first < 0 || first % BLOCK !== 0) throw new RangeError(`range start ${first} is not a multiple of ${BLOCK}`);
   const last = Math.min(c.n, opts.range?.end ?? c.n);
   const ticker = new Ticker(q.id, budget.deadline);
+  if (opts.bitmaps !== undefined && !sameDict(opts.bitmaps.layoutDict, c.layoutDict)) throw new Error("the bitmaps were built from a corpus with another layout dictionary");
   const root = compile(q.where, c, opts.bitmaps);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
   const collector = makeCollector(c, q);

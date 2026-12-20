@@ -1,7 +1,8 @@
 import { Worker } from "node:worker_threads";
 import { BLOCK, sortKey } from "./columnar.ts";
 import { BudgetExceeded, combineHitHashes } from "./model.ts";
-import type { Budget, Corpus, Query, QueryResult, ShapeChunk, ValueBitmaps } from "./model.ts";
+import type { Budget, Corpus, Query, QueryResult, ShapeChunk, ShapeFact, ShapeFacts, ShapePattern, ValueBitmaps } from "./model.ts";
+import { newFact } from "./facts.ts";
 import { WORKER_EXEC_ARGV } from "./synth.ts";
 
 export interface PoolTask {
@@ -11,16 +12,26 @@ export interface PoolTask {
   readonly bitmaps?: ValueBitmaps;
 }
 
-export interface PartRequest {
-  readonly type: "run";
-  readonly query: Query;
-  readonly range: { readonly start: number; readonly end: number };
-  readonly budgetMs: number;
-}
+export type PartRequest =
+  | {
+      readonly type: "run";
+      readonly query: Query;
+      readonly range: { readonly start: number; readonly end: number };
+      readonly budgetMs: number;
+      readonly facts?: ShapeFacts;
+    }
+  | {
+      readonly type: "fill";
+      readonly pattern: ShapePattern;
+      readonly range: { readonly start: number; readonly end: number };
+      readonly budgetMs: number;
+      readonly out: ShapeFact;
+    };
 
 export type PartReply =
   | { readonly type: "ready" }
   | { readonly type: "part"; readonly result: QueryResult }
+  | { readonly type: "filled" }
   | { readonly type: "budget"; readonly queryId: string }
   | { readonly type: "failed"; readonly message: string };
 
@@ -124,22 +135,46 @@ export class QueryPool {
     return new QueryPool(corpus, lanes);
   }
 
-  run(q: Query, budget: Budget): Promise<QueryResult> {
-    const result = this.#tail.then(() => this.#runNow(q, budget));
+  run(q: Query, budget: Budget, facts?: ShapeFacts): Promise<QueryResult> {
+    return this.#queue(() => this.#runNow(q, budget, facts));
+  }
+
+  promote(pattern: ShapePattern, budget: Budget): Promise<ShapeFact> {
+    return this.#queue(() => this.#promoteNow(pattern, budget));
+  }
+
+  #queue<T>(job: () => Promise<T>): Promise<T> {
+    const result = this.#tail.then(job);
     this.#tail = result.catch(() => {});
     return result;
   }
 
-  async #runNow(q: Query, budget: Budget): Promise<QueryResult> {
+  async #promoteNow(pattern: ShapePattern, budget: Budget): Promise<ShapeFact> {
+    const budgetMs = budget.deadline - performance.now();
+    const out = newFact(this.#corpus.n, true);
+    const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
+    const parts = await Promise.allSettled(ranges.map((range, i) => (this.#lanes[i] as Lane).run({ type: "fill", pattern, range, budgetMs, out })));
+    let overrun = false;
+    for (const p of parts) {
+      if (p.status === "rejected") throw p.reason;
+      if (p.value.type === "failed") throw new Error(p.value.message);
+      if (p.value.type === "budget") overrun = true;
+    }
+    if (overrun) throw new BudgetExceeded("promote");
+    return out;
+  }
+
+  async #runNow(q: Query, budget: Budget, facts: ShapeFacts | undefined): Promise<QueryResult> {
     const offset = Math.max(0, q.offset);
     const limit = Math.max(0, q.limit);
     // performance.now() counts from each thread's own start, so a deadline cannot cross threads; the remaining time can.
     const budgetMs = budget.deadline - performance.now();
-    if (offset + limit > DEEP_PAGE) return this.#runWhole(q, budgetMs);
+    const withFacts = facts === undefined ? {} : { facts };
+    if (offset + limit > DEEP_PAGE) return this.#runWhole(q, budgetMs, withFacts);
     const query: Query = { ...q, offset: 0, limit: limit === 0 ? 0 : offset + limit };
     const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
     const parts = await Promise.allSettled(
-      ranges.map((range, i) => (this.#lanes[i] as Lane).run({ type: "run", query, range, budgetMs })),
+      ranges.map((range, i) => (this.#lanes[i] as Lane).run({ type: "run", query, range, budgetMs, ...withFacts })),
     );
     const done: QueryResult[] = [];
     let overrun = false;
@@ -147,7 +182,7 @@ export class QueryPool {
       if (p.status === "rejected") throw p.reason;
       if (p.value.type === "failed") throw new Error(p.value.message);
       if (p.value.type === "budget") overrun = true;
-      else done.push(p.value.result);
+      else if (p.value.type === "part") done.push(p.value.result);
     }
     if (overrun) throw new BudgetExceeded(q.id);
     return {
@@ -157,10 +192,11 @@ export class QueryPool {
     };
   }
 
-  async #runWhole(q: Query, budgetMs: number): Promise<QueryResult> {
-    const part = await (this.#lanes[0] as Lane).run({ type: "run", query: q, range: { start: 0, end: this.#corpus.n }, budgetMs });
+  async #runWhole(q: Query, budgetMs: number, withFacts: { facts?: ShapeFacts }): Promise<QueryResult> {
+    const part = await (this.#lanes[0] as Lane).run({ type: "run", query: q, range: { start: 0, end: this.#corpus.n }, budgetMs, ...withFacts });
     if (part.type === "failed") throw new Error(part.message);
     if (part.type === "budget") throw new BudgetExceeded(q.id);
+    if (part.type !== "part") throw new Error("a query worker answered a query with no result");
     return part.result;
   }
 

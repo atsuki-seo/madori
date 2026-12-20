@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BLOCK, CorpusBuilder, decode, runQuery } from "./columnar.ts";
-import type { BuilderOptions } from "./columnar.ts";
+import type { BuilderOptions, RunOptions } from "./columnar.ts";
+import { newFact, noFacts, promote, withFact } from "./facts.ts";
 import { DIR8, FEATURES, Rng, SPACE_KINDS, WIDE_NODES } from "./model.ts";
-import type { Budget, CompactChunk, Corpus, Pred, Query, QueryResult, ShapeChunk, ShapePattern, UnitRecord } from "./model.ts";
+import type { Budget, CompactChunk, Corpus, Pred, Query, QueryResult, ShapeChunk, ShapeFact, ShapePattern, UnitRecord } from "./model.ts";
 import { runOracle } from "./oracle.ts";
 import { QueryPool } from "./parallel.ts";
 import { adversarialShapeQueries, CALIBRATION_IDS, calibrate, SCENARIOS, shapeQueries } from "./scenarios.ts";
 import type { SynthKnobs } from "./scenarios.ts";
+import { factKey } from "./shape.ts";
 import { buildCorpusParallel, synthesize } from "./synth.ts";
 
 const FOREVER: Budget = { deadline: Infinity };
@@ -120,7 +122,7 @@ const compactChunks = (c: Corpus): CompactChunk[] =>
     return ch;
   });
 
-const resultsOf = (c: Corpus, qs: readonly Query[]): QueryResult[] => qs.map((q) => runQuery(c, q, FOREVER));
+const resultsOf = (c: Corpus, qs: readonly Query[], opts: RunOptions = {}): QueryResult[] => qs.map((q) => runQuery(c, q, FOREVER, opts));
 
 const N = 3000;
 let records: UnitRecord[];
@@ -230,4 +232,102 @@ describe("the compact store in the query pool", () => {
   it("gives runQuery's results", async () => {
     for (const [i, q] of mixed.entries()) expect(await pool.run(q, FOREVER), q.id).toEqual(mixedWant[i]);
   }, 60_000);
+});
+
+const bitsOf = (f: ShapeFact, n: number): { t: Set<number>; u: Set<number> } => {
+  const t = new Set<number>();
+  const u = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    if (((f.T[i >>> 5] as number) >>> (i & 31)) & 1) t.add(i);
+    if (((f.U[i >>> 5] as number) >>> (i & 31)) & 1) u.add(i);
+  }
+  return { t, u };
+};
+
+describe("shape facts", () => {
+  it("are the same bits from one thread and from the pool", async () => {
+    for (const p of patterns) {
+      const one = promote(big, p, FOREVER);
+      const many = await pool.promote(p, FOREVER);
+      expect(many.T.buffer).toBeInstanceOf(SharedArrayBuffer);
+      expect(Array.from(many.T)).toEqual(Array.from(one.T));
+      expect(Array.from(many.U)).toEqual(Array.from(one.U));
+      expect(one.U.every((w) => w === 0)).toBe(true);
+    }
+  }, 60_000);
+
+  it("replace shape leaves without changing any result, under not too", async () => {
+    let facts = noFacts(big);
+    for (const p of patterns) facts = withFact(facts, p, await pool.promote(p, FOREVER));
+    expect(mixed.some((q) => JSON.stringify(q.where).includes('"not"') && JSON.stringify(q.where).includes('"shape"'))).toBe(true);
+    expect(resultsOf(big, mixed, { facts })).toEqual(mixedWant);
+    for (const [i, q] of mixed.entries()) expect(await pool.run(q, FOREVER, facts), q.id).toEqual(mixedWant[i]);
+    const sample = bigRecords.slice(0, 4000);
+    const small = build(sample, { form: "compact" });
+    let smallFacts = noFacts(small);
+    for (const p of patterns) smallFacts = withFact(smallFacts, p, promote(small, p, FOREVER));
+    for (const q of mixed) expect(runQuery(small, q, FOREVER, { facts: smallFacts }), q.id).toEqual(runOracle(sample, q, FOREVER));
+  }, 60_000);
+
+  it("are used in place of the matcher", () => {
+    const p = patterns[0]!;
+    const fake = newFact(big.n, false);
+    fake.T[0] = 0b1011;
+    const facts = withFact(noFacts(big), p, fake);
+    const q: Query = { id: "fake", where: { op: "shape", pattern: p }, offset: 0, limit: 10 };
+    expect(runQuery(big, q, FOREVER, { facts }).ids).toEqual([0, 1, 3]);
+  });
+
+  it("follow Kleene logic when a fact has unknown rows", () => {
+    const p = patterns[1]!;
+    const real = promote(big, p, FOREVER);
+    const fact = newFact(big.n, false);
+    for (let w = 0; w < fact.T.length; w++) {
+      const unknown = Math.imul(w + 1, 0x9e3779b1) >>> 0;
+      fact.U[w] = unknown;
+      fact.T[w] = (real.T[w] as number) & ~unknown;
+    }
+    const last = big.n & 31;
+    if (last !== 0) fact.U[fact.U.length - 1] = (fact.U[fact.U.length - 1] as number) & ((1 << last) - 1);
+    const { t, u } = bitsOf(fact, big.n);
+    expect(u.size).toBeGreaterThan(1000);
+    const facts = withFact(noFacts(big), p, fact);
+    const leaf: Pred = { op: "shape", pattern: p };
+    const ids = (where: Pred): number[] => {
+      const r = runQuery(big, { id: "k", where, offset: 0, limit: big.n }, FOREVER, { facts });
+      expect(r.ids.length).toBe(r.count);
+      return [...r.ids];
+    };
+    const rows = bigRecords;
+    const isFalse = (i: number) => !t.has(i) && !u.has(i);
+    expect(ids(leaf)).toEqual(rows.filter((r) => t.has(r.id)).map((r) => r.id));
+    expect(ids({ op: "not", of: leaf })).toEqual(rows.filter((r) => isFalse(r.id)).map((r) => r.id));
+    expect(ids({ op: "or", of: [{ op: "not", of: leaf }, { op: "is", field: "corner", value: true }] })).toEqual(
+      rows.filter((r) => r.corner === true || isFalse(r.id)).map((r) => r.id),
+    );
+    expect(ids({ op: "not", of: { op: "and", of: [leaf, { op: "known", field: "floor" }] } })).toEqual(
+      rows.filter((r) => isFalse(r.id) || r.floor === null).map((r) => r.id),
+    );
+  });
+
+  it("refuse a corpus of another generation", () => {
+    const again = build(bigRecords.slice(0, 1000), { form: "compact" });
+    const other = build(bigRecords.slice(0, 1000), { form: "compact" });
+    expect(again.generation).not.toBe(other.generation);
+    const facts = withFact(noFacts(again), patterns[0]!, promote(again, patterns[0]!, FOREVER));
+    const q: Query = { id: "gen", where: { op: "shape", pattern: patterns[0]! }, offset: 0, limit: 10 };
+    expect(() => runQuery(other, q, FOREVER, { facts })).toThrow(/generation/);
+    expect(() => runQuery(again, q, FOREVER, { facts })).not.toThrow();
+  });
+
+  it("must cover every row", () => {
+    expect(() => withFact(noFacts(big), patterns[0]!, newFact(big.n - 64, false))).toThrow(/words/);
+  });
+
+  it("share one key across spellings of the same pattern", () => {
+    expect(factKey({ kind: "noLink", from: ["toilet", "bath", "toilet"], to: ["western"] })).toBe(factKey({ kind: "noLink", from: ["western"], to: ["bath", "toilet"] }));
+    expect(factKey({ kind: "reachAvoiding", targets: ["a", "b"], avoid: ["c"] })).toBe(factKey({ kind: "reachAvoiding", targets: ["b", "a", "a"], avoid: ["c"] }));
+    expect(factKey({ kind: "reachAvoiding", targets: ["a"], avoid: ["c"] })).not.toBe(factKey({ kind: "reachAvoiding", targets: ["c"], avoid: ["a"] }));
+    expect(factKey({ kind: "clique", of: "western", size: 3 })).not.toBe(factKey({ kind: "clique", of: "western", size: 4 }));
+  });
 });

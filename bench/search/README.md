@@ -12,7 +12,8 @@ It is a prototype for a madori-specific store. It is not part of the conformant 
 | `gen-doc.ts` | `generateDocument`: a resolved madori document built from one layout. It passes `validate` with no error. |
 | `ingest.ts` | Turning a resolved document into `UnitRecord`s through the core `build`. |
 | `columnar.ts` | `CorpusBuilder`, `decode`, and the columnar query engine. |
-| `shape.ts` | The shape-pattern engine over `ShapeChunk`s. |
+| `shape.ts` | The shape-pattern engine over `ShapeChunk`s, and `factKey`, the canonical key of a pattern. |
+| `facts.ts` | Shape facts: one pattern evaluated over every row, kept as bitsets. |
 | `shape-file.ts` | A shape store on disk that streams chunk by chunk. |
 | `oracle.ts` | A naive query engine over `UnitRecord`s. It imports only `model.ts`. |
 | `synth.ts` | Large synthetic `UnitRecord` streams from knobs and a seed, built in worker threads. |
@@ -70,6 +71,8 @@ The columnar form of a record stream. `CorpusBuilder` builds it, and nothing cha
 Unknown values use sentinels: `UNKNOWN_U8`, `UNKNOWN_U32`, `UNKNOWN_I16`, and `TRI_UNKNOWN` for the two booleans.
 Feature bit `i` of `featLo` is `FEATURES[i]`, and bit `i` of `featHi` is `FEATURES[32 + i]`.
 
+`Corpus.generation` names one build. Two builds of the same records get different generations.
+
 Shapes live in a `ShapeStore` of `ShapeChunk`s in CSR form. The builder option `form` picks one of three forms:
 
 - `links` (the default): a `LinkChunk` holds the link table `linkA` and `linkB`. It can stream from disk (`shape-file.ts`).
@@ -111,6 +114,7 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 
 - `range` limits the query to rows `start` to `end - 1`. `start` is a multiple of 65,536. `count`, `ids` and `hitHash` then cover only those rows, so a caller that splits the rows merges the parts: it adds the counts, combines the digests with `combineHitHashes`, and merges the pages.
 - `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
+- `facts` passes `ShapeFacts` (below).
 
 Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
 
@@ -123,6 +127,15 @@ A `CompactChunk` stores per node its kind (`nodeKind`) and its count of distinct
 A shape with fewer than `WIDE_NODES` (256) nodes keeps its neighbour lists in `adj` as u8 local indices, node by node, sorted and without repeats.
 A larger shape keeps them in `wide` as u16 instead: its node degrees from `adjStart`, then its neighbour lists. Its `degree` entries are 0.
 A compact shape has at most 65,535 nodes. `decode` refuses a compact store, because the store does not keep repeated links.
+
+### Shape facts
+
+A `ShapeFact` is one shape pattern evaluated over every row: `T` and `U`, one bit per row each, word `i` covering rows `32i` to `32i + 31`, with no bit set past `n`.
+A row is true when its `T` bit is set and unknown when its `U` bit is set. Today the matcher never answers unknown, so promoted facts have an empty `U`.
+`ShapeFacts` holds facts by `factKey(pattern)` for one corpus generation. `factKey` sorts and deduplicates kind lists, and orders the two sides of `noLink`, which is symmetric.
+`RunOptions.facts` replaces each `shape` leaf whose key it holds by a bitset leaf, so the leaf obeys the Kleene table above, under `not` too.
+`runQuery` refuses facts of another generation or another row count.
+`promote` builds a fact on one thread, and `QueryPool.promote` builds it on every worker, each writing the words of its own rows into shared memory.
 
 ### Budget
 

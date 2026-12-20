@@ -96,6 +96,17 @@ export function combineHitHashes(digests: readonly string[]): string {
   return hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
 }
 
+export interface ShapeFact {
+  readonly T: Uint32Array;
+  readonly U: Uint32Array;
+}
+
+export interface ShapeFacts {
+  readonly generation: string;
+  readonly n: number;
+  readonly byKey: ReadonlyMap<string, ShapeFact>;
+}
+
 export interface ValueBitmaps {
   readonly layoutDict: readonly (string | null)[];
   readonly layout: readonly Uint32Array[];
@@ -134,6 +145,7 @@ export const TRI_UNKNOWN = 2;
 
 export interface Corpus {
   readonly n: number;
+  readonly generation: string;
   readonly layoutDict: readonly (string | null)[];
   readonly layoutCode: Uint16Array;
   readonly habitable: Uint8Array;

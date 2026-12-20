@@ -69,6 +69,25 @@ export function compileShape(p: ShapePattern): CompiledShape {
   }
 }
 
+const sortedSet = (xs: readonly string[]): string[] => [...new Set(xs)].sort();
+
+export function factKey(p: ShapePattern): string {
+  switch (p.kind) {
+    case "noLink": {
+      const a = sortedSet(p.from);
+      const b = sortedSet(p.to);
+      const swap = JSON.stringify(a) > JSON.stringify(b);
+      return JSON.stringify({ kind: p.kind, from: swap ? b : a, to: swap ? a : b });
+    }
+    case "reachAvoiding":
+      return JSON.stringify({ kind: p.kind, targets: sortedSet(p.targets), avoid: sortedSet(p.avoid) });
+    case "cycle":
+      return JSON.stringify({ kind: p.kind });
+    case "clique":
+      return JSON.stringify({ kind: p.kind, of: p.of, size: p.size });
+  }
+}
+
 let adjOff = new Uint32Array(256);
 let adj = new Uint16Array(1024);
 let queue = new Uint16Array(256);

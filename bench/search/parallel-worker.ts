@@ -1,5 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { runQuery } from "./columnar.ts";
+import { evaluateInto, runQuery } from "./columnar.ts";
 import { BudgetExceeded } from "./model.ts";
 import type { Corpus, ShapeStore } from "./model.ts";
 import type { PartReply, PartRequest, PoolTask } from "./parallel.ts";
@@ -27,8 +27,13 @@ port.on("message", (m: PartRequest | { type: "close" }) => {
     port.close();
     return;
   }
+  const budget = { deadline: performance.now() + m.budgetMs };
+  const opts = { range: m.range, ...(task.bitmaps === undefined ? {} : { bitmaps: task.bitmaps }) };
   try {
-    reply({ type: "part", result: runQuery(corpus, m.query, { deadline: performance.now() + m.budgetMs }, { range: m.range, ...(task.bitmaps === undefined ? {} : { bitmaps: task.bitmaps }) }) });
+    if (m.type === "fill") {
+      evaluateInto(corpus, { op: "shape", pattern: m.pattern }, budget, m.out, opts);
+      reply({ type: "filled" });
+    } else reply({ type: "part", result: runQuery(corpus, m.query, budget, { ...opts, ...(m.facts === undefined ? {} : { facts: m.facts }) }) });
   } catch (e) {
     reply(e instanceof BudgetExceeded ? { type: "budget", queryId: e.queryId } : { type: "failed", message: e instanceof Error ? (e.stack ?? e.message) : String(e) });
   }

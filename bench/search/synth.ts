@@ -490,6 +490,7 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
   }
   const corpus: Corpus = {
     n,
+    generation: crypto.randomUUID(),
     layoutDict,
     layoutCode,
     habitable,

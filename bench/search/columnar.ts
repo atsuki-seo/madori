@@ -13,8 +13,8 @@ import {
   pairBit,
 } from "./model.ts";
 import { UNKNOWN_DIR8 } from "./bitmaps.ts";
-import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeForm, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
-import { Ticker, appendAdjacency, compileShape, evalShape } from "./shape.ts";
+import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeFact, ShapeFacts, ShapeForm, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
+import { Ticker, appendAdjacency, compileShape, evalShape, factKey } from "./shape.ts";
 import type { CompiledShape } from "./shape.ts";
 
 export interface IndexedShapeStore extends ShapeStore {
@@ -386,6 +386,7 @@ export class CorpusBuilder {
     };
     return {
       n,
+      generation: crypto.randomUUID(),
       layoutDict: this.#layoutDict,
       layoutCode: trim(this.#layoutCode, Uint16Array),
       habitable: trim(this.#habitable, Uint8Array),
@@ -531,17 +532,17 @@ function bits(out: Out, mode: "or" | "and" | "not", sets: readonly Uint32Array[]
   return { ...out, op: "bits", mode, sets, unk, shapeCost: 0 };
 }
 
-function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
+function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined, facts: ShapeFacts | undefined): Node {
   const out = newOut();
   switch (p.op) {
     case "and":
     case "or": {
-      const kids = p.of.map((k) => compile(k, c, bm));
+      const kids = p.of.map((k) => compile(k, c, bm, facts));
       kids.sort((a, b) => a.shapeCost - b.shapeCost);
       return { ...out, op: p.op, kids, act: new Uint32Array(WORDS), shapeCost: Math.max(0, ...kids.map((k) => k.shapeCost)) };
     }
     case "not": {
-      const kid = compile(p.of, c, bm);
+      const kid = compile(p.of, c, bm, facts);
       return { ...out, op: "not", kid, shapeCost: kid.shapeCost };
     }
     case "known": {
@@ -644,6 +645,8 @@ function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
       return { ...out, op: "feat", all: p.op === "hasAll", lo, hi, shapeCost: 0 };
     }
     case "shape": {
+      const fact = facts?.byKey.get(factKey(p.pattern));
+      if (fact !== undefined) return bits(out, "or", [fact.T], fact.U);
       const memo = c.shapes.count < c.n ? new Uint8Array(c.shapes.count) : null;
       return { ...out, op: "shape", cs: compileShape(p.pattern), memo, shapeCost: 1 };
     }
@@ -1018,20 +1021,19 @@ function sameDict(a: readonly (string | null)[], b: readonly (string | null)[]):
 export interface RunOptions {
   readonly range?: { readonly start: number; readonly end: number };
   readonly bitmaps?: ValueBitmaps;
+  readonly facts?: ShapeFacts;
 }
 
-export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
+function* blocks(c: Corpus, where: Pred, queryId: string, budget: Budget, opts: RunOptions): Generator<{ start: number; nw: number; root: Node; full: Uint32Array }> {
   const first = opts.range?.start ?? 0;
   if (!Number.isInteger(first) || first < 0 || first % BLOCK !== 0) throw new RangeError(`range start ${first} is not a multiple of ${BLOCK}`);
   const last = Math.min(c.n, opts.range?.end ?? c.n);
-  const ticker = new Ticker(q.id, budget.deadline);
+  const ticker = new Ticker(queryId, budget.deadline);
   if (opts.bitmaps !== undefined && !sameDict(opts.bitmaps.layoutDict, c.layoutDict)) throw new Error("the bitmaps were built from a corpus with another layout dictionary");
-  const root = compile(q.where, c, opts.bitmaps);
+  if (opts.facts !== undefined && (opts.facts.generation !== c.generation || opts.facts.n !== c.n)) throw new Error("the shape facts were built from another corpus generation");
+  const root = compile(where, c, opts.bitmaps, opts.facts);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
-  const collector = makeCollector(c, q);
-  const hasher = new HitHasher();
   const full = new Uint32Array(WORDS);
-  let count = 0;
   for (let start = first; start < last; start += BLOCK) {
     ticker.check();
     const len = Math.min(BLOCK, last - start);
@@ -1042,6 +1044,15 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions =
     full.fill(0xffffffff, 0, nw);
     if ((len & 31) !== 0) full[nw - 1] = (1 << (len & 31)) - 1;
     evalNode(root, x, full);
+    yield { start, nw, root, full };
+  }
+}
+
+export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
+  const collector = makeCollector(c, q);
+  const hasher = new HitHasher();
+  let count = 0;
+  for (const { start, nw, root, full } of blocks(c, q.where, q.id, budget, opts)) {
     const T = root.T;
     for (let w = 0; w < nw; w++) {
       let m = (T[w] as number) & (full[w] as number);
@@ -1055,4 +1066,15 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions =
     }
   }
   return { count, ids: collector.page(), hitHash: hasher.digest() };
+}
+
+export function evaluateInto(c: Corpus, where: Pred, budget: Budget, out: ShapeFact, opts: RunOptions = {}): void {
+  for (const { start, nw, root, full } of blocks(c, where, "evaluate", budget, opts)) {
+    const g = start >>> 5;
+    for (let w = 0; w < nw; w++) {
+      const f = full[w] as number;
+      out.T[g + w] = (root.T[w] as number) & f;
+      out.U[g + w] = (root.U[w] as number) & f;
+    }
+  }
 }

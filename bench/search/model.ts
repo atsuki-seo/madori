@@ -72,7 +72,7 @@ export interface Query {
 export interface QueryResult {
   readonly count: number;
   readonly ids: readonly number[];
-  readonly hitHash: string;
+  readonly hitHash?: string;
 }
 
 export interface Budget {
@@ -149,6 +149,37 @@ export interface Corpus {
   readonly shapeOf: Uint32Array;
   readonly shapes: ShapeStore;
 }
+
+export function numColumn(c: Corpus, field: NumField): { readonly col: ArrayLike<number>; readonly unk: number } {
+  switch (field) {
+    case "habitable":
+      return { col: c.habitable, unk: NaN };
+    case "floorAreaMm2":
+      return { col: c.floorAreaMm2, unk: NaN };
+    case "floor":
+      return { col: c.floor, unk: UNKNOWN_I16 };
+    case "rentYen":
+      return { col: c.rentYen, unk: UNKNOWN_U32 };
+    case "walkMin":
+      return { col: c.walkMin, unk: UNKNOWN_U8 };
+  }
+}
+
+export interface SortIndex {
+  readonly field: NumField;
+  readonly perm: Uint32Array;
+  readonly known: number;
+}
+
+export type SortIndexes = Readonly<Partial<Record<NumField, SortIndex>>>;
+
+export interface ColumnSummary {
+  readonly min: Float64Array;
+  readonly max: Float64Array;
+  readonly unknown: Uint32Array;
+}
+
+export type BlockSummaries = Readonly<Record<NumField, ColumnSummary>>;
 
 export interface ShapeChunk {
   readonly first: number;

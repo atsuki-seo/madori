@@ -21,6 +21,8 @@ It is a prototype for a madori-specific store. It is not part of the conformant 
 | `report.ts` | The `Measurement` record that every runner emits. |
 | `harness.ts` | The command line that runs scenarios and writes the report. |
 | `bitmaps.ts` | `buildBitmaps`: one bitset per value, which the leaves `in`, `is`, `hasAll`, `hasAny` and `known` read 32 rows at a time. |
+| `sorted.ts` | `buildSortIndexes`: one row permutation per numeric field, and the walks and counts that page through it. |
+| `summaries.ts` | `buildBlockSummaries`: the minimum, maximum and unknown count of each numeric field per block of 65,536 rows. |
 | `parallel.ts` | `QueryPool`: splits a query's rows across worker threads and merges the parts. `parallel-worker.ts` is its worker. |
 | `compare.ts` | The command line that measures each optimization against the plain engine on the same data, alternating engines per round. |
 
@@ -92,6 +94,7 @@ The tree is evaluated in Kleene three-valued logic:
 `orderBy` sorts the matching rows. Rows whose sort value is unknown come last in both directions.
 Ties, and the order without `orderBy`, go by id ascending.
 The result has the total `count`, the `ids` of rows `offset` to `offset + limit - 1`, and `hitHash`, the `HitHasher` digest of every matching id.
+`hitHash` is absent when the caller turned it off.
 
 ### Shape patterns
 
@@ -106,6 +109,15 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 
 - `range` limits the query to rows `start` to `end - 1`. `start` is a multiple of 65,536. `count`, `ids` and `hitHash` then cover only those rows, so a caller that splits the rows merges the parts: it adds the counts, combines the digests with `combineHitHashes`, and merges the pages.
 - `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
+- `summaries` passes `BlockSummaries`. A `range` leaf answers a block at once when every known value of the block is outside the range or inside it, and reads the rows otherwise. The minimum and maximum cover known values only.
+- `sorts` passes `SortIndexes` and switches to the planned path: the query writes its matches into one bitset over all rows, counts them by popcount, and takes the page from the bitset. With `orderBy`, it either gathers the matches and sorts them, or reads the field's permutation in sort order until the page is full, whichever it estimates as fewer steps.
+- `hitHash: false` skips the digest.
+
+A `SortIndex` holds `perm`, every row id ordered by the field's value with ties by id, and the rows with an unknown value after them in id order. `known` is the number of rows with a known value.
+A descending read takes runs of equal values from the last to the first and reads each run in id order, so ties stay in id order in both directions.
+
+A `QueryPool` created with `sorts` runs every query on the planned path. Each worker writes its rows' matches into a bitset shared by the pool.
+A page that reading the permutation from the start would reach slowly is found instead by splitting the permutation into parts, counting each part's matches on the workers, and reading only the part that holds `offset`.
 
 A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `adjacency` is set.
 `adjOff` has one entry per node of the chunk plus one, indexed like `nodeKind`, and the neighbours of node `j` are `adj[adjOff[j]]` to `adj[adjOff[j + 1] - 1]`: local node indices, sorted and without repeats.

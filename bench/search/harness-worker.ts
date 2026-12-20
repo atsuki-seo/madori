@@ -9,7 +9,7 @@ export interface ConcurrencyTask {
   readonly shapeCount: number;
   readonly chunks: readonly ShapeChunk[];
   readonly queries: readonly Query[];
-  readonly expected: readonly ({ readonly count: number; readonly hitHash: string } | null)[];
+  readonly expected: readonly ({ readonly count: number; readonly hitHash: string | undefined } | null)[];
   readonly budgetMs: number;
   readonly index: number;
 }

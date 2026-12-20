@@ -9,11 +9,27 @@ import {
   UNKNOWN_I16,
   UNKNOWN_U32,
   UNKNOWN_U8,
+  numColumn,
   pairBit,
 } from "./model.ts";
 import { UNKNOWN_DIR8 } from "./bitmaps.ts";
-import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
+import type {
+  BlockSummaries,
+  Budget,
+  ColumnSummary,
+  Corpus,
+  Pred,
+  Query,
+  QueryResult,
+  ShapeChunk,
+  ShapeStore,
+  SortIndex,
+  SortIndexes,
+  UnitRecord,
+  ValueBitmaps,
+} from "./model.ts";
 import { Ticker, appendAdjacency, compileShape, evalShape } from "./shape.ts";
+import { logicalParts, walkParts } from "./sorted.ts";
 import type { CompiledShape } from "./shape.ts";
 
 export interface IndexedShapeStore extends ShapeStore {
@@ -430,6 +446,9 @@ type Node = Out &
         readonly unk: number;
         readonly min: number;
         readonly max: number;
+        readonly sum: ColumnSummary | null;
+        readonly known: Uint32Array | null;
+        readonly needU: boolean;
         readonly shapeCost: number;
       }
     | {
@@ -461,29 +480,27 @@ function newOut(): Out {
   return { T: new Uint32Array(WORDS), U: new Uint32Array(WORDS) };
 }
 
-const numCols = (c: Corpus): Record<NumField, { col: ArrayLike<number>; unk: number }> => ({
-  habitable: { col: c.habitable, unk: NaN },
-  floorAreaMm2: { col: c.floorAreaMm2, unk: NaN },
-  floor: { col: c.floor, unk: UNKNOWN_I16 },
-  rentYen: { col: c.rentYen, unk: UNKNOWN_U32 },
-  walkMin: { col: c.walkMin, unk: UNKNOWN_U8 },
-});
-
 function bits(out: Out, mode: "or" | "and" | "not", sets: readonly Uint32Array[], unk: Uint32Array | null = null): Node {
   return { ...out, op: "bits", mode, sets, unk, shapeCost: 0 };
 }
 
-function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
+interface Sources {
+  readonly bm: ValueBitmaps | undefined;
+  readonly sums: BlockSummaries | undefined;
+}
+
+function compile(p: Pred, c: Corpus, src: Sources, needU: boolean): Node {
   const out = newOut();
+  const bm = src.bm;
   switch (p.op) {
     case "and":
     case "or": {
-      const kids = p.of.map((k) => compile(k, c, bm));
+      const kids = p.of.map((k) => compile(k, c, src, needU));
       kids.sort((a, b) => a.shapeCost - b.shapeCost);
       return { ...out, op: p.op, kids, act: new Uint32Array(WORDS), shapeCost: Math.max(0, ...kids.map((k) => k.shapeCost)) };
     }
     case "not": {
-      const kid = compile(p.of, c, bm);
+      const kid = compile(p.of, c, src, true);
       return { ...out, op: "not", kid, shapeCost: kid.shapeCost };
     }
     case "known": {
@@ -515,7 +532,7 @@ function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
         case "rentYen":
         case "walkMin": {
           if (bm !== undefined) return bits(out, "or", [bm.known[p.field]]);
-          const { col, unk } = numCols(c)[p.field];
+          const { col, unk } = numColumn(c, p.field);
           return { ...out, op: "known", col, unk, shapeCost: 0 };
         }
       }
@@ -550,8 +567,10 @@ function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
       return { ...out, op: "lut8", col: c.dir8, lut, shapeCost: 0 };
     }
     case "range": {
-      const { col, unk } = numCols(c)[p.field];
-      return { ...out, op: "range", col, unk, min: p.min ?? -Infinity, max: p.max ?? Infinity, shapeCost: 0 };
+      const { col, unk } = numColumn(c, p.field);
+      const known = bm !== undefined && (p.field === "floor" || p.field === "rentYen" || p.field === "walkMin") ? bm.known[p.field] : null;
+      const sum = src.sums?.[p.field] ?? null;
+      return { ...out, op: "range", col, unk, min: p.min ?? -Infinity, max: p.max ?? Infinity, sum, known, needU, shapeCost: 0 };
     }
     case "is": {
       if (bm !== undefined) {
@@ -697,6 +716,7 @@ function evalNode(n: Node, x: Ctx, alive: Uint32Array): void {
       return;
     }
     case "range": {
+      if (n.sum !== null && summaryLeaf(n, x)) return;
       const { col, unk, min, max } = n;
       const { start, len } = x;
       for (let w = 0; w < nw; w++) {
@@ -738,6 +758,35 @@ function evalNode(n: Node, x: Ctx, alive: Uint32Array): void {
       shapeLeaf(n, x, alive);
       return;
   }
+}
+
+function summaryLeaf(n: Node & { op: "range" }, x: Ctx): boolean {
+  const sum = n.sum as ColumnSummary;
+  const b = x.start / BLOCK;
+  const lo = sum.min[b] as number;
+  const hi = sum.max[b] as number;
+  const unknown = sum.unknown[b] as number;
+  const none = unknown === x.len || hi < n.min || lo > n.max;
+  if (!none && !(n.min <= lo && hi <= n.max)) return false;
+  const { T, U } = n;
+  const nw = x.nw;
+  const tail = (x.len & 31) === 0 ? 0xffffffff : (1 << (x.len & 31)) - 1;
+  if (unknown === 0) U.fill(0, 0, nw);
+  else if (unknown === x.len) {
+    U.fill(0xffffffff, 0, nw);
+    U[nw - 1] = tail;
+  } else if (n.known !== null) {
+    const g = x.start >>> 5;
+    for (let w = 0; w < nw; w++) U[w] = ~(n.known[g + w] as number);
+    U[nw - 1] = (U[nw - 1] as number) & tail;
+  } else if (none && !n.needU) U.fill(0, 0, nw);
+  else return false;
+  if (none) T.fill(0, 0, nw);
+  else {
+    for (let w = 0; w < nw; w++) T[w] = ~(U[w] as number);
+    T[nw - 1] = (T[nw - 1] as number) & tail;
+  }
+  return true;
 }
 
 function bitsLeaf(n: Node & { op: "bits" }, x: Ctx): void {
@@ -834,7 +883,7 @@ interface Collector {
 }
 
 export function sortKey(c: Corpus, orderBy: NonNullable<Query["orderBy"]>): (id: number) => number {
-  const { col, unk } = numCols(c)[orderBy.field];
+  const { col, unk } = numColumn(c, orderBy.field);
   const sign = orderBy.dir === "asc" ? 1 : -1;
   return (id) => {
     const v = col[id] as number;
@@ -960,18 +1009,38 @@ function sameDict(a: readonly (string | null)[], b: readonly (string | null)[]):
 export interface RunOptions {
   readonly range?: { readonly start: number; readonly end: number };
   readonly bitmaps?: ValueBitmaps;
+  readonly summaries?: BlockSummaries;
+  readonly sorts?: SortIndexes;
+  readonly hitHash?: boolean;
 }
 
-export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
+export interface Evaluation {
+  readonly count: number;
+  readonly hitHash?: string;
+}
+
+function rowSpan(c: Corpus, opts: RunOptions): { first: number; last: number } {
   const first = opts.range?.start ?? 0;
   if (!Number.isInteger(first) || first < 0 || first % BLOCK !== 0) throw new RangeError(`range start ${first} is not a multiple of ${BLOCK}`);
-  const last = Math.min(c.n, opts.range?.end ?? c.n);
-  const ticker = new Ticker(q.id, budget.deadline);
+  return { first, last: Math.min(c.n, opts.range?.end ?? c.n) };
+}
+
+export function matchWords(n: number): number {
+  return (n + 31) >>> 5;
+}
+
+function popcount(x: number): number {
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+}
+
+function scan(c: Corpus, where: Pred, ticker: Ticker, opts: RunOptions, bits: Uint32Array | null, collector: Collector | null): Evaluation {
+  const { first, last } = rowSpan(c, opts);
   if (opts.bitmaps !== undefined && !sameDict(opts.bitmaps.layoutDict, c.layoutDict)) throw new Error("the bitmaps were built from a corpus with another layout dictionary");
-  const root = compile(q.where, c, opts.bitmaps);
+  const root = compile(where, c, { bm: opts.bitmaps, sums: opts.summaries }, false);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
-  const collector = makeCollector(c, q);
-  const hasher = new HitHasher();
+  const hasher = opts.hitHash === false ? null : new HitHasher();
   const full = new Uint32Array(WORDS);
   let count = 0;
   for (let start = first; start < last; start += BLOCK) {
@@ -985,16 +1054,96 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions =
     if ((len & 31) !== 0) full[nw - 1] = (1 << (len & 31)) - 1;
     evalNode(root, x, full);
     const T = root.T;
+    const g = start >>> 5;
     for (let w = 0; w < nw; w++) {
       let m = (T[w] as number) & (full[w] as number);
+      if (bits !== null) bits[g + w] = m;
+      count += popcount(m);
+      if (hasher === null && collector === null) continue;
       while (m !== 0) {
         const id = start + (w << 5) + (31 - Math.clz32(m & -m));
         m &= m - 1;
-        count++;
-        hasher.add(id);
-        collector.add(id);
+        hasher?.add(id);
+        collector?.add(id);
       }
     }
   }
-  return { count, ids: collector.page(), hitHash: hasher.digest() };
+  return hasher === null ? { count } : { count, hitHash: hasher.digest() };
+}
+
+export function evaluateInto(c: Corpus, q: Query, budget: Budget, opts: RunOptions, bits: Uint32Array): Evaluation {
+  return scan(c, q.where, new Ticker(q.id, budget.deadline), opts, bits, null);
+}
+
+function bitsPage(bits: Uint32Array, first: number, last: number, offset: number, limit: number): number[] {
+  const ids: number[] = [];
+  let left = offset;
+  for (let w = first >>> 5; w < matchWords(last); w++) {
+    let m = bits[w] as number;
+    if (m === 0) continue;
+    const k = popcount(m);
+    if (left >= k) {
+      left -= k;
+      continue;
+    }
+    while (m !== 0) {
+      const id = (w << 5) + (31 - Math.clz32(m & -m));
+      m &= m - 1;
+      if (left > 0) left--;
+      else if (ids.push(id) === limit) return ids;
+    }
+  }
+  return ids;
+}
+
+function collectPage(c: Corpus, q: Query, bits: Uint32Array, first: number, last: number, ticker: Ticker): number[] {
+  const collector = makeCollector(c, q);
+  for (let w = first >>> 5; w < matchWords(last); w++) {
+    if ((w & 0x7ff) === 0) ticker.check();
+    let m = bits[w] as number;
+    while (m !== 0) {
+      collector.add((w << 5) + (31 - Math.clz32(m & -m)));
+      m &= m - 1;
+    }
+  }
+  return collector.page();
+}
+
+const WALK_STEPS_PER_SORT_COMPARE = 4;
+
+export function walkSteps(n: number, count: number, end: number): number {
+  return Math.min(n, (end * n) / count);
+}
+
+function collectSteps(count: number, end: number): number {
+  return end <= HEAP_LIMIT ? count : WALK_STEPS_PER_SORT_COMPARE * count * Math.log2(count);
+}
+
+export type BitsPage = { readonly ids: number[] } | { readonly walk: SortIndex };
+
+export function pageFromBits(c: Corpus, q: Query, bits: Uint32Array, count: number, sorts: SortIndexes, ticker: Ticker, first = 0, last = c.n): BitsPage {
+  const offset = Math.max(0, q.offset);
+  const limit = Math.max(0, q.limit);
+  if (limit === 0 || offset >= count) return { ids: [] };
+  if (q.orderBy === undefined) return { ids: bitsPage(bits, first, last, offset, limit) };
+  const s = sorts[q.orderBy.field];
+  if (s === undefined || walkSteps(c.n, count, offset + limit) > collectSteps(count, offset + limit)) return { ids: collectPage(c, q, bits, first, last, ticker) };
+  return { walk: s };
+}
+
+export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
+  const ticker = new Ticker(q.id, budget.deadline);
+  if (opts.sorts === undefined) {
+    const collector = makeCollector(c, q);
+    const e = scan(c, q.where, ticker, opts, null, collector);
+    return { ...e, ids: collector.page() };
+  }
+  const { first, last } = rowSpan(c, opts);
+  const bits = new Uint32Array(matchWords(c.n));
+  const e = scan(c, q.where, ticker, opts, bits, null);
+  const page = pageFromBits(c, q, bits, e.count, opts.sorts, ticker, first, last);
+  if ("ids" in page) return { ...e, ids: page.ids };
+  const dir = (q.orderBy as NonNullable<Query["orderBy"]>).dir;
+  const ids = walkParts(c, page.walk, logicalParts(c, page.walk, dir, 1), 0, Math.max(0, q.offset), q.limit, bits, ticker, Infinity) as number[];
+  return { ...e, ids };
 }

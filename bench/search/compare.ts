@@ -121,6 +121,7 @@ export async function compare(opts: {
   readonly synthThreads: number;
   readonly budgetMs: number;
   readonly disk: boolean;
+  readonly queries?: readonly string[];
   readonly outDir: string;
   readonly log: (s: string) => void;
 }): Promise<{ rows: Row[]; mismatches: number }> {
@@ -137,7 +138,7 @@ export async function compare(opts: {
     const dir = opts.disk ? fs.mkdtempSync(path.join(os.tmpdir(), "madori-compare-")) : undefined;
     const e = await engines(opts.variants, k, { threads: opts.threads, synthThreads: opts.synthThreads, ...(dir === undefined ? {} : { dir }) }, opts.log);
     try {
-      for (const q of [...attributeQueries(n, cal), ...shapeQueries(cal)]) {
+      for (const q of [...attributeQueries(n, cal), ...shapeQueries(cal)].filter((x) => opts.queries === undefined || opts.queries.includes(x.id))) {
         const times = new Map<Variant, number[]>(opts.variants.map((v) => [v, []]));
         const mism = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
         const over = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
@@ -231,6 +232,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       "synth-threads": { type: "string" },
       "budget-ms": { type: "string", default: "300000" },
       disk: { type: "boolean", default: false },
+      queries: { type: "string" },
       out: { type: "string" },
     },
   });
@@ -250,6 +252,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     synthThreads: values["synth-threads"] === undefined ? cores : Number(values["synth-threads"]),
     budgetMs: Number(values["budget-ms"]),
     disk: values.disk,
+    ...(values.queries === undefined ? {} : { queries: values.queries.split(",") }),
     outDir: values.out ?? path.join(import.meta.dirname, "results", `compare-${new Date().toISOString().replace(/[:.]/g, "-")}`),
     log: (s) => console.log(s),
   });

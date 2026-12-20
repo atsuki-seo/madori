@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { Worker } from "node:worker_threads";
 import { CorpusBuilder, type IndexedShapeStore } from "./columnar.ts";
 import { CELL_MM, generateLayout, type Layout, layoutShape } from "./gen-layout.ts";
-import { DIR8, FEATURES, Rng, SPACE_GROUP, type Corpus, type ShapeChunk, type ShapeStore, type UnitRecord } from "./model.ts";
+import { DIR8, FEATURES, Rng, SPACE_GROUP, type Corpus, type ShapeChunk, type ShapeForm, type ShapeStore, type UnitRecord } from "./model.ts";
 import type { SynthKnobs } from "./scenarios.ts";
 import { openShapeStore, writeShapeStore, type FileShapeStore } from "./shape-file.ts";
 
@@ -210,7 +210,7 @@ export interface SynthTask {
   readonly endBlock: number;
   readonly shared: boolean;
   readonly shapeFile: string | null;
-  readonly adjacency: boolean;
+  readonly form: ShapeForm;
 }
 
 export interface BlockMessage {
@@ -226,15 +226,16 @@ export interface DoneMessage {
   readonly shapeBytes: number;
 }
 
-const chunkBytes = (c: ShapeChunk): number =>
-  c.nodeOff.byteLength +
-  c.nodeKind.byteLength +
-  c.linkOff.byteLength +
-  c.linkA.byteLength +
-  c.linkB.byteLength +
-  c.pairBloom.byteLength +
-  (c.adjOff?.byteLength ?? 0) +
-  (c.adj?.byteLength ?? 0);
+const chunkArrays = (c: ShapeChunk): ArrayBufferView[] =>
+  c.form === "compact"
+    ? [c.nodeOff, c.nodeKind, c.degree, c.adjStart, c.adj, c.wide, c.pairBloom]
+    : [c.nodeOff, c.nodeKind, c.linkOff, c.linkA, c.linkB, c.pairBloom, ...(c.adjOff === undefined || c.adj === undefined ? [] : [c.adjOff, c.adj])];
+
+export const shapeStoreBytes = (store: ShapeStore): number => {
+  let bytes = 0;
+  for (const c of store.chunks()) for (const a of chunkArrays(c)) bytes += a.byteLength;
+  return bytes;
+};
 
 const buffersOf = (columns: Columns, chunk: ShapeChunk | null): ArrayBuffer[] => {
   const arrays: ArrayBufferView[] = [
@@ -251,15 +252,12 @@ const buffersOf = (columns: Columns, chunk: ShapeChunk | null): ArrayBuffer[] =>
     columns.featHi,
     columns.shapeOf,
   ];
-  if (chunk !== null) {
-    arrays.push(chunk.nodeOff, chunk.nodeKind, chunk.linkOff, chunk.linkA, chunk.linkB, chunk.pairBloom);
-    if (chunk.adjOff !== undefined && chunk.adj !== undefined) arrays.push(chunk.adjOff, chunk.adj);
-  }
+  if (chunk !== null) arrays.push(...chunkArrays(chunk));
   return arrays.map((a) => a.buffer as ArrayBuffer);
 };
 
 export function runSynthTask(task: SynthTask, post: (m: BlockMessage | DoneMessage, transfer: ArrayBuffer[]) => void): void {
-  const { knobs: k, firstBlock, endBlock, shared, adjacency } = task;
+  const { knobs: k, firstBlock, endBlock, shared, form } = task;
   const pool = poolOf(k);
   const poolIndex = pool === null ? null : new Map<UnitRecord["shape"], number>(pool.map((d, i) => [d.shape, i]));
   const rowsOf = (block: number): number => Math.min(BLOCK_IDS, k.n - block * BLOCK_IDS);
@@ -272,7 +270,7 @@ export function runSynthTask(task: SynthTask, post: (m: BlockMessage | DoneMessa
 
   const produce = (block: number): ShapeChunk | null => {
     const rows = rowsOf(block);
-    const builder = new CorpusBuilder({ shared, shapesPerChunk: BLOCK_IDS, adjacency });
+    const builder = new CorpusBuilder({ shared, shapesPerChunk: BLOCK_IDS, form });
     const shapeIds = poolIndex === null ? null : new Uint32Array(rows);
     let i = 0;
     for (const r of blockRecords(k, block, 0, rows, 0, pool)) {
@@ -285,7 +283,7 @@ export function runSynthTask(task: SynthTask, post: (m: BlockMessage | DoneMessa
     const out: Columns = shapeIds === null ? columns : { ...columns, shapeOf: shapeIds };
     const chunk = shapeIds === null ? ([...shapes.chunks()][0] as ShapeChunk) : null;
     const forWire = chunk === null ? null : { ...chunk, first: block * BLOCK_IDS };
-    if (chunk !== null && task.shapeFile === null) shapeBytes += chunkBytes(chunk);
+    if (chunk !== null && task.shapeFile === null) for (const a of chunkArrays(chunk)) shapeBytes += a.byteLength;
     const msg: BlockMessage = { type: "block", block, rows, columns: out, chunk: task.shapeFile === null ? forWire : null };
     post(msg, shared ? [] : buffersOf(out, task.shapeFile === null ? forWire : null));
     return forWire;
@@ -357,7 +355,7 @@ export interface BuildOptions {
   readonly threads: number;
   readonly shared: boolean;
   readonly shapeFile?: string;
-  readonly adjacency?: boolean;
+  readonly form?: ShapeForm;
   readonly onProgress?: (rows: number, total: number) => void;
 }
 
@@ -378,8 +376,8 @@ function alloc<T>(ctor: TypedCtor<T>, length: number, shared: boolean): T {
 const WORKER_URL = new URL("./harness-worker.ts", import.meta.url);
 export const WORKER_EXEC_ARGV = ["--experimental-transform-types", "--disable-warning=ExperimentalWarning"];
 
-function poolStore(pool: readonly Drawn[], shared: boolean, adjacency: boolean): ShapeStore {
-  const builder = new CorpusBuilder({ shared, adjacency });
+function poolStore(pool: readonly Drawn[], shared: boolean, form: ShapeForm): ShapeStore {
+  const builder = new CorpusBuilder({ shared, form });
   pool.forEach((d, id) =>
     builder.append({ id, layout: null, habitable: 0, floorAreaMm2: 0, dir8: null, corner: null, topFloor: null, floor: null, rentYen: null, walkMin: null, features: [], shape: d.shape }),
   );
@@ -393,7 +391,7 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
   const useFile = opts.shapeFile !== undefined && pool === null;
   const threads = Math.max(1, Math.min(opts.threads, blocks));
   const shared = opts.shared;
-  const adjacency = opts.adjacency ?? false;
+  const form = opts.form ?? "links";
 
   const layoutCode = alloc(Uint16Array, n, shared);
   const habitable = alloc(Uint8Array, n, shared);
@@ -455,7 +453,7 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
         ranges.push({ first, end });
         const shapeFile = useFile ? `${opts.shapeFile}.${w}` : null;
         if (shapeFile !== null) files.push(shapeFile);
-        const task: SynthTask = { task: "synth", knobs: k, firstBlock: first, endBlock: end, shared, shapeFile, adjacency };
+        const task: SynthTask = { task: "synth", knobs: k, firstBlock: first, endBlock: end, shared, shapeFile, form };
         return new Promise<void>((resolve, reject) => {
           const worker = new Worker(WORKER_URL, { workerData: task, execArgv: WORKER_EXEC_ARGV });
           workers.push(worker);
@@ -480,7 +478,8 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
   let store: IndexedShapeStore;
   let close = (): void => {};
   if (pool !== null) {
-    store = poolStore(pool, shared, adjacency) as IndexedShapeStore;
+    store = poolStore(pool, shared, form) as IndexedShapeStore;
+    shapeBytes = shapeStoreBytes(store);
   } else if (useFile) {
     const parts = files.map((f) => openShapeStore(f));
     store = new PartsStore(n, ranges.map((r) => r.first * BLOCK_IDS), parts);
@@ -491,6 +490,7 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
   }
   const corpus: Corpus = {
     n,
+    generation: crypto.randomUUID(),
     layoutDict,
     layoutCode,
     habitable,
@@ -510,8 +510,8 @@ export async function buildCorpusParallel(k: SynthKnobs, opts: BuildOptions): Pr
   return { corpus, shapeBytes, columnBytes, close };
 }
 
-export function buildCorpusSerial(k: SynthKnobs, opts: { readonly shared?: boolean; readonly shapeFile?: string; readonly adjacency?: boolean } = {}): BuiltCorpus {
-  const builder = new CorpusBuilder({ shared: opts.shared ?? false, dedupeShapes: !k.uniqueShapes, adjacency: opts.adjacency ?? false });
+export function buildCorpusSerial(k: SynthKnobs, opts: { readonly shared?: boolean; readonly shapeFile?: string; readonly form?: ShapeForm } = {}): BuiltCorpus {
+  const builder = new CorpusBuilder({ shared: opts.shared ?? false, dedupeShapes: !k.uniqueShapes, form: opts.form ?? "links" });
   for (const r of synthesize(k)) builder.append(r);
   const built = builder.finish();
   const columnBytes = [built.layoutCode, built.habitable, built.floorAreaMm2, built.dir8, built.corner, built.topFloor, built.floor, built.rentYen, built.walkMin, built.featLo, built.featHi, built.shapeOf].reduce(
@@ -519,8 +519,7 @@ export function buildCorpusSerial(k: SynthKnobs, opts: { readonly shared?: boole
     0,
   );
   if (opts.shapeFile === undefined) {
-    const shapeBytes = [...built.shapes.chunks()].reduce((s, c) => s + chunkBytes(c), 0);
-    return { corpus: built, shapeBytes, columnBytes, close: () => {} };
+    return { corpus: built, shapeBytes: shapeStoreBytes(built.shapes), columnBytes, close: () => {} };
   }
   writeShapeStore(built.shapes, opts.shapeFile);
   const file = openShapeStore(opts.shapeFile);

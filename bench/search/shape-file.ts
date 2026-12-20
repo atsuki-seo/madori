@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { ShapeChunk, ShapeStore } from "./model.ts";
+import type { LinkChunk, ShapeStore } from "./model.ts";
 import type { IndexedShapeStore } from "./columnar.ts";
 
 const MAGIC = 0x5048534d;
@@ -72,6 +72,7 @@ export function writeShapeStore(store: ShapeStore, path: string): void {
     let maxAdj = 0;
     let withAdj: boolean | null = null;
     for (const chunk of store.chunks()) {
+      if (chunk.form === "compact") throw new Error("a compact shape store lives only in memory");
       const count = chunk.count;
       const nodes = chunk.nodeOff[count] as number;
       const links = chunk.linkOff[count] as number;
@@ -135,7 +136,7 @@ class Reader {
   readonly bytes: Uint8Array;
   readonly withAdj: boolean;
   loaded = -1;
-  chunk: ShapeChunk | null = null;
+  chunk: LinkChunk | null = null;
   constructor(size: number, withAdj: boolean) {
     this.withAdj = withAdj;
     this.buf = new ArrayBuffer(size);
@@ -192,12 +193,13 @@ class FileStore implements FileShapeStore {
     }
   }
 
-  #load(index: number, reader: Reader): ShapeChunk {
+  #load(index: number, reader: Reader): LinkChunk {
     if (reader.loaded === index && reader.chunk !== null) return reader.chunk;
     const e = this.#entries[index] as Entry;
     const l = layout(e.count, e.nodes, e.links, reader.withAdj ? e.adjLen : null);
     readAll(this.#fd, reader.bytes, l.total, e.offset);
-    const base: ShapeChunk = {
+    const base: LinkChunk = {
+      form: "links",
       first: e.first,
       count: e.count,
       nodeOff: new Uint32Array(reader.buf, 0, e.count + 1),
@@ -207,7 +209,7 @@ class FileStore implements FileShapeStore {
       linkB: new Uint16Array(reader.buf, l.linkB, e.links),
       pairBloom: new Uint32Array(reader.buf, l.bloom, e.count * 2),
     };
-    const chunk: ShapeChunk = reader.withAdj
+    const chunk: LinkChunk = reader.withAdj
       ? { ...base, adjOff: new Uint32Array(reader.buf, l.adjOff, e.nodes + 1), adj: new Uint16Array(reader.buf, l.adj, e.adjLen) }
       : base;
     reader.loaded = index;
@@ -215,11 +217,11 @@ class FileStore implements FileShapeStore {
     return chunk;
   }
 
-  *chunks(): Iterable<ShapeChunk> {
+  *chunks(): Iterable<LinkChunk> {
     for (let i = 0; i < this.#entries.length; i++) yield this.#load(i, this.#stream);
   }
 
-  chunkOf(shapeId: number): ShapeChunk {
+  chunkOf(shapeId: number): LinkChunk {
     const entries = this.#entries;
     const hint = this.#random.loaded;
     const h = entries[hint];

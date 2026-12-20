@@ -9,6 +9,8 @@ import { runOracle } from "./oracle.ts";
 import { buildBitmaps } from "./bitmaps.ts";
 import { DEEP_PAGE, QueryPool } from "./parallel.ts";
 import { openShapeStore, writeShapeStore } from "./shape-file.ts";
+import { buildSortIndexes } from "./sorted.ts";
+import { buildBlockSummaries } from "./summaries.ts";
 
 const FOREVER: Budget = { deadline: Infinity };
 const LAYOUTS = ["1R", "1K", "1DK", "1LDK", "2LDK", "3LDK"];
@@ -335,5 +337,145 @@ describe("runQuery with a range equals the oracle filtered to the range", () => 
   it("rejects a start that is not a multiple of the block size", () => {
     const q = bigQueries[0] as Query;
     expect(() => runQuery(big, q, FOREVER, { range: { start: 100, end: BLOCK } })).toThrow(RangeError);
+  });
+});
+
+function blockyRecords(): UnitRecord[] {
+  return bigRecords.map((r) => {
+    const block = Math.floor(r.id / BLOCK);
+    if (block === 1) return { ...r, rentYen: null, walkMin: r.id % 2 === 0 ? null : 7 };
+    if (block === 2) return { ...r, rentYen: 1000 * (r.id % 50), floor: 3, habitable: 2 };
+    if (block === 3) return { ...r, floorAreaMm2: r.id % 11 === 0 ? -0 : ((r.id % 7) - 3) * 0.5 };
+    return r;
+  });
+}
+
+const all: Pred = { op: "and", of: [] };
+const rentAsc = { field: "rentYen", dir: "asc" } as const;
+const rentDesc = { field: "rentYen", dir: "desc" } as const;
+const areaDesc = { field: "floorAreaMm2", dir: "desc" } as const;
+
+function edgeQueries(n: number): Query[] {
+  const q = (id: string, where: Pred, extra: Partial<Query> = {}): Query => ({ id, where, offset: 0, limit: 20, ...extra });
+  return [
+    q("deep-area-desc", all, { orderBy: areaDesc, offset: Math.floor(n / 2) }),
+    q("deep-area-asc", all, { orderBy: { field: "floorAreaMm2", dir: "asc" }, offset: Math.floor(n / 3), limit: 300 }),
+    q("unknown-tail-desc", all, { orderBy: rentDesc, offset: Math.floor(n * 0.9) }),
+    q("unknown-tail-asc", all, { orderBy: rentAsc, offset: n - 5 }),
+    q("habitable-desc-ties", all, { orderBy: { field: "habitable", dir: "desc" }, offset: Math.floor(n / 4), limit: 70 }),
+    q("matches-at-the-end", { op: "range", field: "rentYen", min: 380_000 }, { orderBy: rentAsc }),
+    q("capped-walk-asc", { op: "range", field: "floorAreaMm2", min: 119_000_000 }, { orderBy: { field: "floorAreaMm2", dir: "asc" } }),
+    q("capped-walk-desc", { op: "range", field: "rentYen", max: 1000 }, { orderBy: rentDesc, offset: 5 }),
+    q("matches-at-the-end-desc", { op: "range", field: "rentYen", max: 31_000 }, { orderBy: rentDesc, offset: 3 }),
+    q("not-out-of-range", { op: "not", of: { op: "range", field: "rentYen", max: -1 } }, { orderBy: rentDesc }),
+    q("not-fully-in-range", { op: "not", of: { op: "range", field: "rentYen", min: 0 } }),
+    q("not-open-range", { op: "or", of: [{ op: "not", of: { op: "range", field: "walkMin" } }, { op: "is", field: "corner", value: true }] }),
+    q("not-and-range", { op: "not", of: { op: "and", of: [{ op: "range", field: "floor", min: 3, max: 3 }, { op: "range", field: "habitable", max: 2 }] } }, { offset: 100 }),
+    q("no-match", { op: "range", field: "rentYen", max: -1 }, { orderBy: rentAsc }),
+    q("offset-past-count", { op: "range", field: "walkMin", max: 3 }, { orderBy: areaDesc, offset: n }),
+    q("offset-at-count", { op: "range", field: "habitable", min: 99 }, { orderBy: areaDesc, offset: 0 }),
+    q("limit-zero", all, { orderBy: rentAsc, offset: 10, limit: 0 }),
+    q("deep-no-order", { op: "range", field: "floor", max: 10 }, { offset: Math.floor(n / 3), limit: 40 }),
+    q("filtered-deep-desc", { op: "or", of: [{ op: "range", field: "walkMin", max: 5 }, { op: "not", of: { op: "known", field: "walkMin" } }] }, { orderBy: rentDesc, offset: Math.floor(n / 5) }),
+  ];
+}
+
+describe("the planned path: sort permutations, block summaries, and counts by popcount", () => {
+  let blockyRecs: UnitRecord[];
+  let blocky: Corpus;
+  beforeAll(() => {
+    blockyRecs = blockyRecords();
+    blocky = build(blockyRecs, { dedupeShapes: true, shapesPerChunk: 20000 });
+  });
+
+  it("orders each permutation by value, ties and unknowns by id, unknowns last", () => {
+    const sorts = buildSortIndexes(blocky);
+    for (const field of NUMERIC) {
+      const s = sorts[field]!;
+      const keyOf = (id: number): number | null => blockyRecs[id]![field];
+      const want = blockyRecs.map((r) => r.id).sort((a, b) => {
+        const ka = keyOf(a);
+        const kb = keyOf(b);
+        if (ka !== kb) {
+          if (ka === null) return 1;
+          if (kb === null) return -1;
+          return ka - kb;
+        }
+        return a - b;
+      });
+      expect(s.known, field).toBe(blockyRecs.filter((r) => r[field] !== null).length);
+      expect(Array.from(s.perm), field).toEqual(want);
+    }
+  });
+
+  it("runQuery equals the oracle on edge cases, with and without bitmaps", () => {
+    const sorts = buildSortIndexes(blocky);
+    const summaries = buildBlockSummaries(blocky);
+    const bitmaps = buildBitmaps(blocky);
+    for (const q of edgeQueries(BIG)) {
+      const want = runOracle(blockyRecs, q, FOREVER);
+      expect(runQuery(blocky, q, FOREVER, { sorts, summaries }), q.id).toEqual(want);
+      expect(runQuery(blocky, q, FOREVER, { sorts, summaries, bitmaps }), `${q.id} bitmaps`).toEqual(want);
+      expect(runQuery(blocky, q, FOREVER, { summaries }), `${q.id} summaries only`).toEqual(want);
+    }
+  }, 60_000);
+
+  it("runQuery equals the plain engine on the generated queries, and drops only the digest without hitHash", () => {
+    for (const [corpus, queries, expected] of [
+      [big, bigQueries, bigExpected],
+      [small, smallQueries, smallExpected],
+    ] as const) {
+      const sorts = buildSortIndexes(corpus);
+      const summaries = buildBlockSummaries(corpus);
+      const bitmaps = buildBitmaps(corpus);
+      for (const [i, q] of queries.entries()) {
+        const want = expected[i]!;
+        expect(runQuery(corpus, q, FOREVER, { sorts, summaries, bitmaps }), q.id).toEqual(want);
+        expect(runQuery(corpus, q, FOREVER, { sorts, summaries, hitHash: false }), `${q.id} no digest`).toEqual({ count: want.count, ids: want.ids });
+      }
+    }
+  }, 60_000);
+
+  it("runQuery with a range and the planned path equals the plain engine with that range", () => {
+    const sorts = buildSortIndexes(blocky);
+    const summaries = buildBlockSummaries(blocky);
+    for (const q of edgeQueries(BIG)) {
+      for (const range of [
+        { start: BLOCK, end: 3 * BLOCK },
+        { start: 3 * BLOCK, end: BIG },
+      ]) {
+        expect(runQuery(blocky, q, FOREVER, { range, sorts, summaries }), `${q.id} ${range.start}`).toEqual(runQuery(blocky, q, FOREVER, { range }));
+      }
+    }
+  }, 60_000);
+
+  for (const threads of [1, 3, 4]) {
+    it(`QueryPool with ${threads} threads equals the oracle on edge cases and the plain engine on the generated queries`, async () => {
+      const sorts = buildSortIndexes(blocky, { shared: true });
+      const pool = await QueryPool.create(blocky, { threads, sorts, summaries: buildBlockSummaries(blocky), bitmaps: buildBitmaps(blocky, { shared: true }) });
+      const bigPool = await QueryPool.create(big, { threads, sorts: buildSortIndexes(big, { shared: true }), summaries: buildBlockSummaries(big) });
+      try {
+        for (const q of edgeQueries(BIG)) {
+          const want = runOracle(blockyRecs, q, FOREVER);
+          expect(await pool.run(q, FOREVER), q.id).toEqual(want);
+          expect(await pool.run(q, FOREVER, { hitHash: false }), `${q.id} no digest`).toEqual({ count: want.count, ids: want.ids });
+        }
+        await expectPoolMatches(bigPool, bigQueries, bigExpected);
+      } finally {
+        await pool.close();
+        await bigPool.close();
+      }
+    }, 60_000);
+  }
+
+  it("the pool rejects with BudgetExceeded on the planned path, then keeps working", async () => {
+    const pool = await QueryPool.create(big, { threads: 3, sorts: buildSortIndexes(big, { shared: true }) });
+    try {
+      const q = bigQueries[0] as Query;
+      await expect(pool.run(q, { deadline: performance.now() - 1 })).rejects.toBeInstanceOf(BudgetExceeded);
+      expect(await pool.run(q, FOREVER)).toEqual(bigExpected[0]);
+    } finally {
+      await pool.close();
+    }
   });
 });

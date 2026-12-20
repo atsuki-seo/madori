@@ -1,5 +1,5 @@
-import { BudgetExceeded, NODE_KINDS, pairBit } from "./model.ts";
-import type { ShapeChunk, ShapePattern } from "./model.ts";
+import { BudgetExceeded, NODE_KINDS, WIDE_NODES, pairBit } from "./model.ts";
+import type { LinkChunk, ShapeChunk, ShapePattern } from "./model.ts";
 
 export class Ticker {
   steps = 0;
@@ -69,6 +69,25 @@ export function compileShape(p: ShapePattern): CompiledShape {
   }
 }
 
+const sortedSet = (xs: readonly string[]): string[] => [...new Set(xs)].sort();
+
+export function factKey(p: ShapePattern): string {
+  switch (p.kind) {
+    case "noLink": {
+      const a = sortedSet(p.from);
+      const b = sortedSet(p.to);
+      const swap = JSON.stringify(a) > JSON.stringify(b);
+      return JSON.stringify({ kind: p.kind, from: swap ? b : a, to: swap ? a : b });
+    }
+    case "reachAvoiding":
+      return JSON.stringify({ kind: p.kind, targets: sortedSet(p.targets), avoid: sortedSet(p.avoid) });
+    case "cycle":
+      return JSON.stringify({ kind: p.kind });
+    case "clique":
+      return JSON.stringify({ kind: p.kind, of: p.of, size: p.size });
+  }
+}
+
 let adjOff = new Uint32Array(256);
 let adj = new Uint16Array(1024);
 let queue = new Uint16Array(256);
@@ -105,14 +124,60 @@ function popcount(x: number): number {
   return Math.imul(x, 0x01010101) >>> 24;
 }
 
+interface Neighbours {
+  offs: Uint32Array;
+  list: Uint8Array | Uint16Array;
+  ob: number;
+}
+
+const nb: Neighbours = { offs: adjOff, list: adj, ob: 0 };
+
+function neighboursOf(chunk: ShapeChunk, local: number, n0: number, m: number): Neighbours {
+  growNodes(m);
+  if (chunk.form === "compact") {
+    const a0 = chunk.adjStart[local] as number;
+    let p: number;
+    if (m < WIDE_NODES) {
+      const deg = chunk.degree;
+      p = a0;
+      for (let i = 0; i < m; i++) {
+        adjOff[i] = p;
+        p += deg[n0 + i] as number;
+      }
+      nb.list = chunk.adj;
+    } else {
+      const wide = chunk.wide;
+      p = a0 + m;
+      for (let i = 0; i < m; i++) {
+        adjOff[i] = p;
+        p += wide[a0 + i] as number;
+      }
+      nb.list = wide;
+    }
+    adjOff[m] = p;
+    nb.offs = adjOff;
+    nb.ob = 0;
+  } else if (chunk.adjOff !== undefined && chunk.adj !== undefined) {
+    nb.offs = chunk.adjOff;
+    nb.list = chunk.adj;
+    nb.ob = n0;
+  } else {
+    const l0 = chunk.linkOff[local] as number;
+    const l1 = chunk.linkOff[local + 1] as number;
+    growLinks(l1 - l0);
+    buildAdjacency(chunk.linkA, chunk.linkB, m, l0, l1);
+    nb.offs = adjOff;
+    nb.list = adj;
+    nb.ob = 0;
+  }
+  return nb;
+}
+
 export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, ticker: Ticker): boolean {
   const n0 = chunk.nodeOff[local] as number;
   const m = (chunk.nodeOff[local + 1] as number) - n0;
-  const l0 = chunk.linkOff[local] as number;
-  const l1 = chunk.linkOff[local + 1] as number;
   const kinds = chunk.nodeKind;
-  const linkA = chunk.linkA;
-  const linkB = chunk.linkB;
+  const links = chunk.form === "links" && chunk.adjOff === undefined ? chunk : null;
   ticker.tick();
   switch (cs.kind) {
     case "noLink": {
@@ -120,25 +185,43 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       const hi = chunk.pairBloom[2 * local + 1] as number;
       if (((lo & cs.maskLo) | (hi & cs.maskHi)) === 0) return true;
       const { from, to } = cs;
-      const ao = chunk.adjOff;
-      const ad = chunk.adj;
-      if (ao !== undefined && ad !== undefined) {
-        for (let i = 0; i < m; i++) {
-          if (from[kinds[n0 + i] as number] !== 1) continue;
+      if (links !== null) {
+        const { linkA, linkB } = links;
+        const l1 = links.linkOff[local + 1] as number;
+        for (let l = links.linkOff[local] as number; l < l1; l++) {
           ticker.tick();
-          const end = ao[n0 + i + 1] as number;
-          for (let e = ao[n0 + i] as number; e < end; e++) {
-            ticker.tick();
-            if (to[kinds[n0 + (ad[e] as number)] as number] === 1) return false;
-          }
+          const ka = kinds[n0 + (linkA[l] as number)] as number;
+          const kb = kinds[n0 + (linkB[l] as number)] as number;
+          if ((from[ka] === 1 && to[kb] === 1) || (from[kb] === 1 && to[ka] === 1)) return false;
         }
         return true;
       }
-      for (let l = l0; l < l1; l++) {
+      if (chunk.form === "compact" && m < WIDE_NODES) {
+        const deg = chunk.degree;
+        const list = chunk.adj;
+        let p = chunk.adjStart[local] as number;
+        for (let i = 0; i < m; i++) {
+          const end = p + (deg[n0 + i] as number);
+          if (from[kinds[n0 + i] as number] === 1) {
+            ticker.tick();
+            for (let e = p; e < end; e++) {
+              ticker.tick();
+              if (to[kinds[n0 + (list[e] as number)] as number] === 1) return false;
+            }
+          }
+          p = end;
+        }
+        return true;
+      }
+      const { offs, list, ob } = neighboursOf(chunk, local, n0, m);
+      for (let i = 0; i < m; i++) {
+        if (from[kinds[n0 + i] as number] !== 1) continue;
         ticker.tick();
-        const ka = kinds[n0 + (linkA[l] as number)] as number;
-        const kb = kinds[n0 + (linkB[l] as number)] as number;
-        if ((from[ka] === 1 && to[kb] === 1) || (from[kb] === 1 && to[ka] === 1)) return false;
+        const end = offs[ob + i + 1] as number;
+        for (let e = offs[ob + i] as number; e < end; e++) {
+          ticker.tick();
+          if (to[kinds[n0 + (list[e] as number)] as number] === 1) return false;
+        }
       }
       return true;
     }
@@ -147,21 +230,7 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       let want = 0;
       for (let i = 0; i < m; i++) if (targets[kinds[n0 + i] as number] === 1) want++;
       if (want === 0) return false;
-      growNodes(m);
-      let offs: Uint32Array;
-      let list: Uint16Array;
-      let ob: number;
-      if (chunk.adjOff !== undefined && chunk.adj !== undefined) {
-        offs = chunk.adjOff;
-        list = chunk.adj;
-        ob = n0;
-      } else {
-        growLinks(l1 - l0);
-        buildAdjacency(chunk.linkA, chunk.linkB, m, l0, l1);
-        offs = adjOff;
-        list = adj;
-        ob = 0;
-      }
+      const { offs, list, ob } = neighboursOf(chunk, local, n0, m);
       state.fill(0, 0, m);
       let hits = 0;
       if (targets[kinds[n0] as number] === 1) {
@@ -195,9 +264,15 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       return false;
     }
     case "cycle": {
+      if (links === null) {
+        const { offs, list, ob } = neighboursOf(chunk, local, n0, m);
+        return hasCycle(offs, list, ob, m, ticker);
+      }
       growNodes(m);
-      if (chunk.adjOff !== undefined && chunk.adj !== undefined) return hasCycle(chunk.adjOff, chunk.adj, n0, m, ticker);
+      const l0 = links.linkOff[local] as number;
+      const l1 = links.linkOff[local + 1] as number;
       growLinks(l1 - l0);
+      const { linkA, linkB } = links;
       let k = 0;
       for (let l = l0; l < l1; l++) {
         const a = linkA[l] as number;
@@ -223,7 +298,7 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       return false;
     }
     case "clique":
-      return hasClique(chunk, n0, m, l0, l1, cs.of, cs.size, ticker);
+      return hasClique(chunk, local, links, n0, m, cs.of, cs.size, ticker);
   }
 }
 
@@ -287,7 +362,7 @@ export function appendAdjacency(
   return w;
 }
 
-function hasCycle(offs: Uint32Array, list: Uint16Array, n0: number, m: number, ticker: Ticker): boolean {
+function hasCycle(offs: Uint32Array, list: Uint8Array | Uint16Array, ob: number, m: number, ticker: Ticker): boolean {
   state.fill(0, 0, m);
   for (let s = 1; s < m; s++) {
     if (state[s] === 1) continue;
@@ -298,8 +373,8 @@ function hasCycle(offs: Uint32Array, list: Uint16Array, n0: number, m: number, t
     queue[tail++] = s;
     while (head < tail) {
       const v = queue[head++] as number;
-      const end = offs[n0 + v + 1] as number;
-      for (let e = offs[n0 + v] as number; e < end; e++) {
+      const end = offs[ob + v + 1] as number;
+      for (let e = offs[ob + v] as number; e < end; e++) {
         ticker.tick();
         const w = list[e] as number;
         if (w === 0) continue;
@@ -341,10 +416,10 @@ function find(x: number): number {
 
 function hasClique(
   chunk: ShapeChunk,
+  local: number,
+  links: LinkChunk | null,
   n0: number,
   m: number,
-  l0: number,
-  l1: number,
   of: number,
   size: number,
   ticker: Ticker,
@@ -364,23 +439,23 @@ function hasClique(
   if (cliqueRows.length < k * wd) cliqueRows = new Uint32Array(k * wd * 2);
   if (cliqueLevels.length < (size + 1) * wd) cliqueLevels = new Uint32Array((size + 1) * wd * 2);
   cliqueRows.fill(0, 0, k * wd);
-  const ao = chunk.adjOff;
-  const ad = chunk.adj;
-  if (ao !== undefined && ad !== undefined) {
+  if (links === null) {
+    const { offs, list, ob } = neighboursOf(chunk, local, n0, m);
     for (let a = 0; a < k; a++) {
-      const v = n0 + (cliqueCand[a] as number);
-      const end = ao[v + 1] as number;
-      for (let e = ao[v] as number; e < end; e++) {
+      const v = ob + (cliqueCand[a] as number);
+      const end = offs[v + 1] as number;
+      for (let e = offs[v] as number; e < end; e++) {
         ticker.tick();
-        const b = cliqueMap[ad[e] as number] as number;
+        const b = cliqueMap[list[e] as number] as number;
         if (b < 0 || a === b) continue;
         cliqueRows[a * wd + (b >>> 5)]! |= 1 << (b & 31);
       }
     }
   } else {
-    for (let l = l0; l < l1; l++) {
-      const a = cliqueMap[chunk.linkA[l] as number] as number;
-      const b = cliqueMap[chunk.linkB[l] as number] as number;
+    const l1 = links.linkOff[local + 1] as number;
+    for (let l = links.linkOff[local] as number; l < l1; l++) {
+      const a = cliqueMap[links.linkA[l] as number] as number;
+      const b = cliqueMap[links.linkB[l] as number] as number;
       if (a < 0 || b < 0 || a === b) continue;
       cliqueRows[a * wd + (b >>> 5)]! |= 1 << (b & 31);
       cliqueRows[b * wd + (a >>> 5)]! |= 1 << (a & 31);

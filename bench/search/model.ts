@@ -72,7 +72,7 @@ export interface Query {
 export interface QueryResult {
   readonly count: number;
   readonly ids: readonly number[];
-  readonly hitHash: string;
+  readonly hitHash?: string;
 }
 
 export interface Budget {
@@ -94,6 +94,17 @@ export function combineHitHashes(digests: readonly string[]): string {
     hi = (hi + Number.parseInt(d.slice(0, 8), 16) + (sum > 0xffffffff ? 1 : 0)) >>> 0;
   }
   return hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
+}
+
+export interface ShapeFact {
+  readonly T: Uint32Array;
+  readonly U: Uint32Array;
+}
+
+export interface ShapeFacts {
+  readonly generation: string;
+  readonly n: number;
+  readonly byKey: ReadonlyMap<string, ShapeFact>;
 }
 
 export interface ValueBitmaps {
@@ -134,6 +145,7 @@ export const TRI_UNKNOWN = 2;
 
 export interface Corpus {
   readonly n: number;
+  readonly generation: string;
   readonly layoutDict: readonly (string | null)[];
   readonly layoutCode: Uint16Array;
   readonly habitable: Uint8Array;
@@ -150,7 +162,41 @@ export interface Corpus {
   readonly shapes: ShapeStore;
 }
 
-export interface ShapeChunk {
+export function numColumn(c: Corpus, field: NumField): { readonly col: ArrayLike<number>; readonly unk: number } {
+  switch (field) {
+    case "habitable":
+      return { col: c.habitable, unk: NaN };
+    case "floorAreaMm2":
+      return { col: c.floorAreaMm2, unk: NaN };
+    case "floor":
+      return { col: c.floor, unk: UNKNOWN_I16 };
+    case "rentYen":
+      return { col: c.rentYen, unk: UNKNOWN_U32 };
+    case "walkMin":
+      return { col: c.walkMin, unk: UNKNOWN_U8 };
+  }
+}
+
+export interface SortIndex {
+  readonly field: NumField;
+  readonly perm: Uint32Array;
+  readonly known: number;
+}
+
+export type SortIndexes = Readonly<Partial<Record<NumField, SortIndex>>>;
+
+export interface ColumnSummary {
+  readonly min: Float64Array;
+  readonly max: Float64Array;
+  readonly unknown: Uint32Array;
+}
+
+export type BlockSummaries = Readonly<Record<NumField, ColumnSummary>>;
+
+export type ShapeForm = "links" | "adjacency" | "compact";
+
+export interface LinkChunk {
+  readonly form: "links";
   readonly first: number;
   readonly count: number;
   readonly nodeOff: Uint32Array;
@@ -162,6 +208,23 @@ export interface ShapeChunk {
   readonly adjOff?: Uint32Array;
   readonly adj?: Uint16Array;
 }
+
+export const WIDE_NODES = 256;
+
+export interface CompactChunk {
+  readonly form: "compact";
+  readonly first: number;
+  readonly count: number;
+  readonly nodeOff: Uint32Array;
+  readonly nodeKind: Uint8Array;
+  readonly degree: Uint8Array;
+  readonly adjStart: Uint32Array;
+  readonly adj: Uint8Array;
+  readonly wide: Uint16Array;
+  readonly pairBloom: Uint32Array;
+}
+
+export type ShapeChunk = LinkChunk | CompactChunk;
 
 export interface ShapeStore {
   readonly count: number;

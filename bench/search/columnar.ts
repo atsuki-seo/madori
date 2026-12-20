@@ -13,7 +13,7 @@ import {
 } from "./model.ts";
 import { UNKNOWN_DIR8 } from "./bitmaps.ts";
 import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
-import { Ticker, compileShape, evalShape } from "./shape.ts";
+import { Ticker, appendAdjacency, compileShape, evalShape } from "./shape.ts";
 import type { CompiledShape } from "./shape.ts";
 
 export interface IndexedShapeStore extends ShapeStore {
@@ -98,12 +98,14 @@ export interface BuilderOptions {
   readonly shared?: boolean;
   readonly dedupeShapes?: boolean;
   readonly shapesPerChunk?: number;
+  readonly adjacency?: boolean;
 }
 
 export class CorpusBuilder {
   readonly #shared: boolean;
   readonly #dedupe: Map<string, number> | null;
   readonly #perChunk: number;
+  readonly #adjacency: boolean;
   #n = 0;
   #cap = 0;
   #finished = false;
@@ -135,11 +137,15 @@ export class CorpusBuilder {
   #linkA = new Uint16Array(0);
   #linkB = new Uint16Array(0);
   #bloom = new Uint32Array(0);
+  #adjCount = 0;
+  #adjOff = new Uint32Array(0);
+  #adj = new Uint16Array(0);
 
   constructor(opts: BuilderOptions = {}) {
     this.#shared = opts.shared ?? false;
     this.#dedupe = opts.dedupeShapes ? new Map() : null;
     this.#perChunk = opts.shapesPerChunk ?? 65536;
+    this.#adjacency = opts.adjacency ?? false;
     if (!Number.isInteger(this.#perChunk) || this.#perChunk < 1) throw new Error("shapesPerChunk must be a positive integer");
     this.#nodeOff = new Uint32Array(this.#perChunk + 1);
     this.#linkOff = new Uint32Array(this.#perChunk + 1);
@@ -147,6 +153,10 @@ export class CorpusBuilder {
     this.#nodeKind = new Uint8Array(1024);
     this.#linkA = new Uint16Array(1024);
     this.#linkB = new Uint16Array(1024);
+    if (this.#adjacency) {
+      this.#adjOff = new Uint32Array(1025);
+      this.#adj = new Uint16Array(2048);
+    }
     this.#growRows(1024);
   }
 
@@ -256,6 +266,15 @@ export class CorpusBuilder {
     }
     this.#bloom[2 * local] = bloomLo;
     this.#bloom[2 * local + 1] = bloomHi;
+    if (this.#adjacency) {
+      if (n0 + kinds.length + 1 > this.#adjOff.length) {
+        this.#adjOff = grown(this.#adjOff, (n) => new Uint32Array(n), Math.max(this.#adjOff.length * 2, n0 + kinds.length + 1));
+      }
+      if (this.#adjCount + 2 * links.length > this.#adj.length) {
+        this.#adj = grown(this.#adj, (n) => new Uint16Array(n), Math.max(this.#adj.length * 2, this.#adjCount + 2 * links.length));
+      }
+      this.#adjCount = appendAdjacency(kinds.length, l0, l0 + links.length, this.#linkA, this.#linkB, this.#adjOff, n0, this.#adj, this.#adjCount);
+    }
     this.#nodeCount = n0 + kinds.length;
     this.#linkCount = l0 + links.length;
     this.#nodeOff[local + 1] = this.#nodeCount;
@@ -283,10 +302,18 @@ export class CorpusBuilder {
     linkB.set(this.#linkB.subarray(0, this.#linkCount));
     const pairBloom = alloc(Uint32Array, count * 2, s);
     pairBloom.set(this.#bloom.subarray(0, count * 2));
-    this.#chunks.push({ first: this.#shapeCount - count, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom });
+    const first = this.#shapeCount - count;
+    if (this.#adjacency) {
+      const adjOff = alloc(Uint32Array, this.#nodeCount + 1, s);
+      adjOff.set(this.#adjOff.subarray(0, this.#nodeCount + 1));
+      const adj = alloc(Uint16Array, this.#adjCount, s);
+      adj.set(this.#adj.subarray(0, this.#adjCount));
+      this.#chunks.push({ first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom, adjOff, adj });
+    } else this.#chunks.push({ first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom });
     this.#chunkShapes = 0;
     this.#nodeCount = 0;
     this.#linkCount = 0;
+    this.#adjCount = 0;
   }
 
   finish(): Corpus {

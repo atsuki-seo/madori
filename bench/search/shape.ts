@@ -120,6 +120,20 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       const hi = chunk.pairBloom[2 * local + 1] as number;
       if (((lo & cs.maskLo) | (hi & cs.maskHi)) === 0) return true;
       const { from, to } = cs;
+      const ao = chunk.adjOff;
+      const ad = chunk.adj;
+      if (ao !== undefined && ad !== undefined) {
+        for (let i = 0; i < m; i++) {
+          if (from[kinds[n0 + i] as number] !== 1) continue;
+          ticker.tick();
+          const end = ao[n0 + i + 1] as number;
+          for (let e = ao[n0 + i] as number; e < end; e++) {
+            ticker.tick();
+            if (to[kinds[n0 + (ad[e] as number)] as number] === 1) return false;
+          }
+        }
+        return true;
+      }
       for (let l = l0; l < l1; l++) {
         ticker.tick();
         const ka = kinds[n0 + (linkA[l] as number)] as number;
@@ -134,8 +148,20 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       for (let i = 0; i < m; i++) if (targets[kinds[n0 + i] as number] === 1) want++;
       if (want === 0) return false;
       growNodes(m);
-      growLinks(l1 - l0);
-      buildAdjacency(chunk, m, l0, l1);
+      let offs: Uint32Array;
+      let list: Uint16Array;
+      let ob: number;
+      if (chunk.adjOff !== undefined && chunk.adj !== undefined) {
+        offs = chunk.adjOff;
+        list = chunk.adj;
+        ob = n0;
+      } else {
+        growLinks(l1 - l0);
+        buildAdjacency(chunk.linkA, chunk.linkB, m, l0, l1);
+        offs = adjOff;
+        list = adj;
+        ob = 0;
+      }
       state.fill(0, 0, m);
       let hits = 0;
       if (targets[kinds[n0] as number] === 1) {
@@ -149,10 +175,10 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
       queue[tail++] = 0;
       while (head < tail) {
         const v = queue[head++] as number;
-        const end = adjOff[v + 1] as number;
-        for (let e = adjOff[v] as number; e < end; e++) {
+        const end = offs[ob + v + 1] as number;
+        for (let e = offs[ob + v] as number; e < end; e++) {
           ticker.tick();
-          const w = adj[e] as number;
+          const w = list[e] as number;
           const kw = kinds[n0 + w] as number;
           const sw = state[w] as number;
           if (targets[kw] === 1) {
@@ -170,6 +196,7 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
     }
     case "cycle": {
       growNodes(m);
+      if (chunk.adjOff !== undefined && chunk.adj !== undefined) return hasCycle(chunk.adjOff, chunk.adj, n0, m, ticker);
       growLinks(l1 - l0);
       let k = 0;
       for (let l = l0; l < l1; l++) {
@@ -200,21 +227,92 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
   }
 }
 
-function buildAdjacency(chunk: ShapeChunk, m: number, l0: number, l1: number): void {
+function buildAdjacency(linkA: Uint16Array, linkB: Uint16Array, m: number, l0: number, l1: number): void {
   adjOff.fill(0, 0, m + 1);
   for (let l = l0; l < l1; l++) {
-    adjOff[(chunk.linkA[l] as number) + 1]!++;
-    adjOff[(chunk.linkB[l] as number) + 1]!++;
+    adjOff[(linkA[l] as number) + 1]!++;
+    adjOff[(linkB[l] as number) + 1]!++;
   }
   for (let i = 0; i < m; i++) adjOff[i + 1]! += adjOff[i] as number;
   for (let l = l0; l < l1; l++) {
-    const a = chunk.linkA[l] as number;
-    const b = chunk.linkB[l] as number;
+    const a = linkA[l] as number;
+    const b = linkB[l] as number;
     adj[adjOff[a]!++] = b;
     adj[adjOff[b]!++] = a;
   }
   for (let i = m; i > 0; i--) adjOff[i] = adjOff[i - 1] as number;
   adjOff[0] = 0;
+}
+
+export function appendAdjacency(
+  m: number,
+  l0: number,
+  l1: number,
+  linkA: Uint16Array,
+  linkB: Uint16Array,
+  offOut: Uint32Array,
+  n0: number,
+  adjOut: Uint16Array,
+  a0: number,
+): number {
+  growNodes(m);
+  growLinks(l1 - l0);
+  buildAdjacency(linkA, linkB, m, l0, l1);
+  let w = a0;
+  for (let i = 0; i < m; i++) {
+    offOut[n0 + i] = w;
+    const s = adjOff[i] as number;
+    const e = adjOff[i + 1] as number;
+    if (e - s > 16) adj.subarray(s, e).sort();
+    else {
+      for (let x = s + 1; x < e; x++) {
+        const v = adj[x] as number;
+        let j = x - 1;
+        while (j >= s && (adj[j] as number) > v) {
+          adj[j + 1] = adj[j] as number;
+          j--;
+        }
+        adj[j + 1] = v;
+      }
+    }
+    let prev = -1;
+    for (let x = s; x < e; x++) {
+      const v = adj[x] as number;
+      if (v === prev) continue;
+      prev = v;
+      adjOut[w++] = v;
+    }
+  }
+  offOut[n0 + m] = w;
+  return w;
+}
+
+function hasCycle(offs: Uint32Array, list: Uint16Array, n0: number, m: number, ticker: Ticker): boolean {
+  state.fill(0, 0, m);
+  for (let s = 1; s < m; s++) {
+    if (state[s] === 1) continue;
+    state[s] = 1;
+    parent[s] = 0;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = s;
+    while (head < tail) {
+      const v = queue[head++] as number;
+      const end = offs[n0 + v + 1] as number;
+      for (let e = offs[n0 + v] as number; e < end; e++) {
+        ticker.tick();
+        const w = list[e] as number;
+        if (w === 0) continue;
+        if (w === v) return true;
+        if (w === parent[v]) continue;
+        if (state[w] === 1) return true;
+        state[w] = 1;
+        parent[w] = v;
+        queue[tail++] = w;
+      }
+    }
+  }
+  return false;
 }
 
 function sortKeys(k: number): void {
@@ -266,12 +364,27 @@ function hasClique(
   if (cliqueRows.length < k * wd) cliqueRows = new Uint32Array(k * wd * 2);
   if (cliqueLevels.length < (size + 1) * wd) cliqueLevels = new Uint32Array((size + 1) * wd * 2);
   cliqueRows.fill(0, 0, k * wd);
-  for (let l = l0; l < l1; l++) {
-    const a = cliqueMap[chunk.linkA[l] as number] as number;
-    const b = cliqueMap[chunk.linkB[l] as number] as number;
-    if (a < 0 || b < 0 || a === b) continue;
-    cliqueRows[a * wd + (b >>> 5)]! |= 1 << (b & 31);
-    cliqueRows[b * wd + (a >>> 5)]! |= 1 << (a & 31);
+  const ao = chunk.adjOff;
+  const ad = chunk.adj;
+  if (ao !== undefined && ad !== undefined) {
+    for (let a = 0; a < k; a++) {
+      const v = n0 + (cliqueCand[a] as number);
+      const end = ao[v + 1] as number;
+      for (let e = ao[v] as number; e < end; e++) {
+        ticker.tick();
+        const b = cliqueMap[ad[e] as number] as number;
+        if (b < 0 || a === b) continue;
+        cliqueRows[a * wd + (b >>> 5)]! |= 1 << (b & 31);
+      }
+    }
+  } else {
+    for (let l = l0; l < l1; l++) {
+      const a = cliqueMap[chunk.linkA[l] as number] as number;
+      const b = cliqueMap[chunk.linkB[l] as number] as number;
+      if (a < 0 || b < 0 || a === b) continue;
+      cliqueRows[a * wd + (b >>> 5)]! |= 1 << (b & 31);
+      cliqueRows[b * wd + (a >>> 5)]! |= 1 << (a & 31);
+    }
   }
   cliqueLevels.fill(0, 0, wd);
   for (let i = 0; i < k; i++) cliqueLevels[i >>> 5]! |= 1 << (i & 31);

@@ -209,7 +209,7 @@ describe("runQuery equals runOracle", () => {
   it("shared corpus lives on shared memory", () => {
     const corpus = build(records.slice(0, 50), { shared: true, shapesPerChunk: 20 });
     expect(corpus.rentYen.buffer).toBeInstanceOf(SharedArrayBuffer);
-    for (const chunk of corpus.shapes.chunks()) expect(chunk.linkA.buffer).toBeInstanceOf(SharedArrayBuffer);
+    for (const chunk of corpus.shapes.chunks()) expect(chunk.nodeKind.buffer).toBeInstanceOf(SharedArrayBuffer);
   });
 
   it("file-backed shape store", () => {
@@ -239,6 +239,7 @@ describe("runQuery equals runOracle", () => {
         const want = expectedChunks[i++]!;
         expect(chunk.first).toBe(want.first);
         expect(chunk.count).toBe(want.count);
+        if (chunk.form !== "links" || want.form !== "links") throw new Error("expected link chunks");
         for (const key of ["nodeOff", "nodeKind", "linkOff", "linkA", "linkB", "pairBloom"] as const) {
           expect(Array.from(chunk[key])).toEqual(Array.from(want[key]));
         }

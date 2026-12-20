@@ -29,12 +29,12 @@ interface Built {
 async function build(k: SynthKnobs, adjacency: boolean, opts: { threads: number; dir?: string }, log: (s: string) => void): Promise<Built> {
   const t0 = performance.now();
   if (opts.dir === undefined) {
-    const b = await buildCorpusParallel(k, { threads: opts.threads, shared: true, adjacency });
+    const b = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form: adjacency ? "adjacency" : "links" });
     log(`built n=${k.n} adjacency=${adjacency} in memory in ${((performance.now() - t0) / 1000).toFixed(1)} s, shapes ${(b.shapeBytes / 2 ** 20).toFixed(0)} MiB`);
     return { corpus: b.corpus, close: () => b.close() };
   }
   const parts = path.join(opts.dir, `parts-${adjacency}`);
-  const b: BuiltCorpus = await buildCorpusParallel(k, { threads: opts.threads, shared: true, adjacency, shapeFile: parts });
+  const b: BuiltCorpus = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form: adjacency ? "adjacency" : "links", shapeFile: parts });
   const file = path.join(opts.dir, `shapes-${adjacency}.bin`);
   writeShapeStore(b.corpus.shapes, file);
   b.close();

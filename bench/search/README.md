@@ -70,7 +70,12 @@ The columnar form of a record stream. `CorpusBuilder` builds it, and nothing cha
 Unknown values use sentinels: `UNKNOWN_U8`, `UNKNOWN_U32`, `UNKNOWN_I16`, and `TRI_UNKNOWN` for the two booleans.
 Feature bit `i` of `featLo` is `FEATURES[i]`, and bit `i` of `featHi` is `FEATURES[32 + i]`.
 
-Shapes live in a `ShapeStore` of `ShapeChunk`s in CSR form, so a store larger than memory can stream from disk.
+Shapes live in a `ShapeStore` of `ShapeChunk`s in CSR form. The builder option `form` picks one of three forms:
+
+- `links` (the default): a `LinkChunk` holds the link table `linkA` and `linkB`. It can stream from disk (`shape-file.ts`).
+- `adjacency`: a `LinkChunk` with the link table and a precomputed adjacency table (below).
+- `compact`: a `CompactChunk` holds no link table, only the adjacency. It lives in memory only.
+
 Each chunk carries a 64-bit Bloom mask per shape, two words at `2*i` and `2*i + 1`.
 The mask holds `pairBit(kindA, kindB)` for every link's unordered kind pair.
 A clear bit proves that a pair is absent. A set bit proves nothing.
@@ -107,12 +112,17 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 - `range` limits the query to rows `start` to `end - 1`. `start` is a multiple of 65,536. `count`, `ids` and `hitHash` then cover only those rows, so a caller that splits the rows merges the parts: it adds the counts, combines the digests with `combineHitHashes`, and merges the pages.
 - `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
 
-A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `adjacency` is set.
+Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
+
+A `LinkChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `form` is `adjacency`.
 `adjOff` has one entry per node of the chunk plus one, indexed like `nodeKind`, and the neighbours of node `j` are `adj[adjOff[j]]` to `adj[adjOff[j + 1] - 1]`: local node indices, sorted and without repeats.
 A self-link lists the node once in its own list.
 Shape patterns must give the same results with and without the table.
 
-Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
+A `CompactChunk` stores per node its kind (`nodeKind`) and its count of distinct neighbours (`degree`), both u8, and per shape the start of its neighbour lists (`adjStart`).
+A shape with fewer than `WIDE_NODES` (256) nodes keeps its neighbour lists in `adj` as u8 local indices, node by node, sorted and without repeats.
+A larger shape keeps them in `wide` as u16 instead: its node degrees from `adjStart`, then its neighbour lists. Its `degree` entries are 0.
+A compact shape has at most 65,535 nodes. `decode` refuses a compact store, because the store does not keep repeated links.
 
 ### Budget
 

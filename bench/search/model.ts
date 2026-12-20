@@ -150,7 +150,10 @@ export interface Corpus {
   readonly shapes: ShapeStore;
 }
 
-export interface ShapeChunk {
+export type ShapeForm = "links" | "adjacency" | "compact";
+
+export interface LinkChunk {
+  readonly form: "links";
   readonly first: number;
   readonly count: number;
   readonly nodeOff: Uint32Array;
@@ -162,6 +165,23 @@ export interface ShapeChunk {
   readonly adjOff?: Uint32Array;
   readonly adj?: Uint16Array;
 }
+
+export const WIDE_NODES = 256;
+
+export interface CompactChunk {
+  readonly form: "compact";
+  readonly first: number;
+  readonly count: number;
+  readonly nodeOff: Uint32Array;
+  readonly nodeKind: Uint8Array;
+  readonly degree: Uint8Array;
+  readonly adjStart: Uint32Array;
+  readonly adj: Uint8Array;
+  readonly wide: Uint16Array;
+  readonly pairBloom: Uint32Array;
+}
+
+export type ShapeChunk = LinkChunk | CompactChunk;
 
 export interface ShapeStore {
   readonly count: number;

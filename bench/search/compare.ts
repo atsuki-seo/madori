@@ -5,68 +5,85 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { buildBitmaps, bitmapBytes } from "./bitmaps.ts";
 import { runQuery } from "./columnar.ts";
-import { BudgetExceeded, type Corpus, type Query, type QueryResult, type ValueBitmaps } from "./model.ts";
+import { factBytes, noFacts, withFact } from "./facts.ts";
+import { BudgetExceeded, type Corpus, type Pred, type Query, type QueryResult, type ShapeFact, type ShapeForm, type ShapePattern, type ValueBitmaps } from "./model.ts";
 import { QueryPool } from "./parallel.ts";
 import { percentile } from "./report.ts";
-import { attributeQueries, CALIBRATION_IDS, calibrate, SCENARIOS, shapeQueries, type SynthKnobs } from "./scenarios.ts";
+import { adversarialShapeQueries, attributeQueries, CALIBRATION_IDS, calibrate, SCENARIOS, shapeQueries, type SynthKnobs } from "./scenarios.ts";
+import { factKey } from "./shape.ts";
 import { openShapeStore, writeShapeStore } from "./shape-file.ts";
 import { buildCorpusParallel, synthesize, type BuiltCorpus } from "./synth.ts";
 
-export const VARIANTS = ["base", "bitmaps", "adjacency", "parallel", "all"] as const;
+export const VARIANTS = ["base", "bitmaps", "adjacency", "parallel", "all", "compact", "compact+cache"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
+const FORM: Readonly<Record<Variant, ShapeForm>> = {
+  base: "links",
+  bitmaps: "links",
+  parallel: "links",
+  adjacency: "adjacency",
+  all: "adjacency",
+  compact: "compact",
+  "compact+cache": "compact",
+};
+
 interface Engines {
+  readonly shapeBytes: ReadonlyMap<ShapeForm, number>;
   run(v: Variant, q: Query, budgetMs: number): Promise<QueryResult | null>;
+  promote(p: ShapePattern, budgetMs: number): Promise<ShapeFact>;
   close(): Promise<void>;
 }
 
 interface Built {
   readonly corpus: Corpus;
+  readonly shapeBytes: number;
   readonly file?: string;
   close(): void;
 }
 
-async function build(k: SynthKnobs, adjacency: boolean, opts: { threads: number; dir?: string }, log: (s: string) => void): Promise<Built> {
+async function build(k: SynthKnobs, form: ShapeForm, opts: { threads: number; dir?: string }, log: (s: string) => void): Promise<Built> {
   const t0 = performance.now();
-  if (opts.dir === undefined) {
-    const b = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form: adjacency ? "adjacency" : "links" });
-    log(`built n=${k.n} adjacency=${adjacency} in memory in ${((performance.now() - t0) / 1000).toFixed(1)} s, shapes ${(b.shapeBytes / 2 ** 20).toFixed(0)} MiB`);
-    return { corpus: b.corpus, close: () => b.close() };
+  if (opts.dir === undefined || form === "compact") {
+    const b = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form });
+    log(`built n=${k.n} shapes=${form} in memory in ${((performance.now() - t0) / 1000).toFixed(1)} s, shapes ${(b.shapeBytes / 2 ** 20).toFixed(0)} MiB`);
+    return { corpus: b.corpus, shapeBytes: b.shapeBytes, close: () => b.close() };
   }
-  const parts = path.join(opts.dir, `parts-${adjacency}`);
-  const b: BuiltCorpus = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form: adjacency ? "adjacency" : "links", shapeFile: parts });
-  const file = path.join(opts.dir, `shapes-${adjacency}.bin`);
+  const parts = path.join(opts.dir, `parts-${form}`);
+  const b: BuiltCorpus = await buildCorpusParallel(k, { threads: opts.threads, shared: true, form, shapeFile: parts });
+  const file = path.join(opts.dir, `shapes-${form}.bin`);
   writeShapeStore(b.corpus.shapes, file);
   b.close();
-  for (const f of fs.readdirSync(opts.dir)) if (f.startsWith(`parts-${adjacency}`)) fs.rmSync(path.join(opts.dir, f));
+  for (const f of fs.readdirSync(opts.dir)) if (f.startsWith(`parts-${form}`)) fs.rmSync(path.join(opts.dir, f));
   const store = openShapeStore(file);
-  log(`built n=${k.n} adjacency=${adjacency} on disk in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(fs.statSync(file).size / 2 ** 20).toFixed(0)} MiB`);
-  return { corpus: { ...b.corpus, shapes: store }, file, close: () => store.close() };
+  const bytes = fs.statSync(file).size;
+  log(`built n=${k.n} shapes=${form} on disk in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(bytes / 2 ** 20).toFixed(0)} MiB`);
+  return { corpus: { ...b.corpus, shapes: store }, shapeBytes: bytes, file, close: () => store.close() };
 }
 
 async function engines(variants: readonly Variant[], k: SynthKnobs, opts: { threads: number; synthThreads: number; dir?: string }, log: (s: string) => void): Promise<Engines> {
-  const needPlain = variants.some((v) => v === "base" || v === "bitmaps" || v === "parallel");
-  const needAdj = variants.some((v) => v === "adjacency" || v === "all");
-  const plain = needPlain ? await build(k, false, { threads: opts.synthThreads, ...(opts.dir === undefined ? {} : { dir: opts.dir }) }, log) : null;
-  const adj = needAdj ? await build(k, true, { threads: opts.synthThreads, ...(opts.dir === undefined ? {} : { dir: opts.dir }) }, log) : null;
-  const wantBitmaps = variants.includes("bitmaps") || variants.includes("all");
-  const bitmapsOf = (b: Built | null): ValueBitmaps | undefined => {
-    if (!wantBitmaps || b === null) return undefined;
+  const builds = new Map<ShapeForm, Built>();
+  for (const form of new Set(variants.map((v) => FORM[v]))) {
+    builds.set(form, await build(k, form, { threads: opts.synthThreads, ...(opts.dir === undefined ? {} : { dir: opts.dir }) }, log));
+  }
+  const corpusOf = (form: ShapeForm): Built => builds.get(form) as Built;
+  const bitmapsOf = (b: Built): ValueBitmaps => {
     const t0 = performance.now();
     const bm = buildBitmaps(b.corpus, { shared: true });
     log(`bitmaps in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(bitmapBytes(bm) / 2 ** 20).toFixed(0)} MiB`);
     return bm;
   };
-  const plainBitmaps = variants.includes("bitmaps") ? bitmapsOf(plain) : undefined;
-  const adjBitmaps = variants.includes("all") ? bitmapsOf(adj) : undefined;
+  const has = (...vs: Variant[]) => vs.some((v) => variants.includes(v));
+  const plainBitmaps = has("bitmaps") ? bitmapsOf(corpusOf("links")) : undefined;
   const poolFor = (b: Built, bitmaps: ValueBitmaps | undefined) =>
     QueryPool.create(b.corpus, {
       threads: opts.threads,
       ...(b.file === undefined ? {} : { shapeFile: b.file }),
       ...(bitmaps === undefined ? {} : { bitmaps }),
     });
-  const parallel = variants.includes("parallel") && plain !== null ? await poolFor(plain, undefined) : null;
-  const all = variants.includes("all") && adj !== null ? await poolFor(adj, adjBitmaps) : null;
+  const parallel = has("parallel") ? await poolFor(corpusOf("links"), undefined) : null;
+  const all = has("all") ? await poolFor(corpusOf("adjacency"), bitmapsOf(corpusOf("adjacency"))) : null;
+  const compact = has("compact", "compact+cache") ? await poolFor(corpusOf("compact"), bitmapsOf(corpusOf("compact"))) : null;
+  let facts = compact === null ? null : noFacts(corpusOf("compact").corpus);
   const guard = async (f: () => QueryResult | Promise<QueryResult>): Promise<QueryResult | null> => {
     try {
       return await f();
@@ -76,28 +93,61 @@ async function engines(variants: readonly Variant[], k: SynthKnobs, opts: { thre
     }
   };
   return {
+    shapeBytes: new Map([...builds].map(([form, b]) => [form, b.shapeBytes])),
     run: (v, q, budgetMs) => {
       const budget = { deadline: performance.now() + budgetMs };
       switch (v) {
         case "base":
-          return guard(() => runQuery(plain!.corpus, q, budget));
+          return guard(() => runQuery(corpusOf("links").corpus, q, budget));
         case "bitmaps":
-          return guard(() => runQuery(plain!.corpus, q, budget, { bitmaps: plainBitmaps! }));
+          return guard(() => runQuery(corpusOf("links").corpus, q, budget, { bitmaps: plainBitmaps! }));
         case "adjacency":
-          return guard(() => runQuery(adj!.corpus, q, budget));
+          return guard(() => runQuery(corpusOf("adjacency").corpus, q, budget));
         case "parallel":
           return guard(() => parallel!.run(q, budget));
         case "all":
           return guard(() => all!.run(q, budget));
+        case "compact":
+          return guard(() => compact!.run(q, budget));
+        case "compact+cache":
+          return guard(() => compact!.run(q, budget, facts!));
       }
+    },
+    promote: async (p, budgetMs) => {
+      if (compact === null || facts === null) throw new Error("promotion needs a compact variant");
+      const fact = await compact.promote(p, { deadline: performance.now() + budgetMs });
+      facts = withFact(facts, p, fact);
+      return fact;
     },
     close: async () => {
       await parallel?.close();
       await all?.close();
-      plain?.close();
-      adj?.close();
+      await compact?.close();
+      for (const b of builds.values()) b.close();
     },
   };
+}
+
+function shapeLeaves(p: Pred): ShapePattern[] {
+  switch (p.op) {
+    case "and":
+    case "or":
+      return p.of.flatMap(shapeLeaves);
+    case "not":
+      return shapeLeaves(p.of);
+    case "shape":
+      return [p.pattern];
+    default:
+      return [];
+  }
+}
+
+interface PromoteRow {
+  readonly n: number;
+  readonly pattern: string;
+  readonly queries: readonly string[];
+  readonly timesMs: readonly number[];
+  readonly factBytes: number;
 }
 
 interface Row {
@@ -121,24 +171,60 @@ export async function compare(opts: {
   readonly synthThreads: number;
   readonly budgetMs: number;
   readonly disk: boolean;
+  readonly poolSize?: number;
   readonly queries?: readonly string[];
   readonly outDir: string;
   readonly log: (s: string) => void;
-}): Promise<{ rows: Row[]; mismatches: number }> {
+}): Promise<{ rows: Row[]; promotions: PromoteRow[]; shapeBytes: ShapeBytesRow[]; mismatches: number }> {
   const sc = SCENARIOS.find((s) => s.id === "realistic-query");
   if (sc === undefined || sc.kind !== "query") throw new Error("realistic-query is missing");
-  const cal = calibrate(synthesize({ ...sc.data, n: Math.max(sc.data.n, CALIBRATION_IDS) }, { first: 0, count: CALIBRATION_IDS }));
+  const data: SynthKnobs = opts.poolSize === undefined ? sc.data : { ...sc.data, uniqueShapes: false, poolSize: opts.poolSize };
+  const cal = calibrate(synthesize({ ...data, n: Math.max(data.n, CALIBRATION_IDS) }, { first: 0, count: CALIBRATION_IDS }));
   fs.mkdirSync(opts.outDir, { recursive: true });
   const jsonl = path.join(opts.outDir, "compare.jsonl");
   fs.writeFileSync(jsonl, "");
   const rows: Row[] = [];
+  const promotions: PromoteRow[] = [];
+  const shapeBytes: ShapeBytesRow[] = [];
   const startLoad = os.loadavg();
   for (const n of opts.ns) {
-    const k: SynthKnobs = { ...sc.data, n };
+    const k: SynthKnobs = { ...data, n };
     const dir = opts.disk ? fs.mkdtempSync(path.join(os.tmpdir(), "madori-compare-")) : undefined;
     const e = await engines(opts.variants, k, { threads: opts.threads, synthThreads: opts.synthThreads, ...(dir === undefined ? {} : { dir }) }, opts.log);
     try {
-      for (const q of [...attributeQueries(n, cal), ...shapeQueries(cal)].filter((x) => opts.queries === undefined || opts.queries.includes(x.id))) {
+      for (const [form, bytes] of e.shapeBytes) {
+        const row: ShapeBytesRow = { n, form, bytes, shapes: opts.poolSize ?? n };
+        shapeBytes.push(row);
+        fs.appendFileSync(jsonl, `${JSON.stringify({ shapeBytes: row })}\n`);
+      }
+      const queries = [...attributeQueries(n, cal), ...shapeQueries(cal), ...adversarialShapeQueries()].filter((x) => opts.queries === undefined || opts.queries.includes(x.id));
+      if (opts.variants.includes("compact+cache")) {
+        const byKey = new Map<string, { pattern: ShapePattern; queries: string[] }>();
+        for (const q of queries) {
+          for (const p of shapeLeaves(q.where)) {
+            const key = factKey(p);
+            const entry = byKey.get(key) ?? { pattern: p, queries: [] };
+            entry.queries.push(q.id);
+            byKey.set(key, entry);
+          }
+        }
+        for (const [key, { pattern, queries: ids }] of byKey) {
+          const timesMs: number[] = [];
+          let bytes = 0;
+          for (let r = 0; r < opts.warmup + opts.runs; r++) {
+            const t0 = performance.now();
+            const fact = await e.promote(pattern, opts.budgetMs);
+            const ms = performance.now() - t0;
+            bytes = factBytes(fact);
+            if (r >= opts.warmup) timesMs.push(ms);
+          }
+          const row: PromoteRow = { n, pattern: key, queries: ids, timesMs, factBytes: bytes };
+          promotions.push(row);
+          fs.appendFileSync(jsonl, `${JSON.stringify({ promote: row })}\n`);
+          opts.log(`n=${n} promote ${ids.join(",")}: p50 ${percentile([...timesMs].sort((a, b) => a - b), 50).toFixed(1)} ms, ${(bytes / 2 ** 20).toFixed(1)} MiB`);
+        }
+      }
+      for (const q of queries) {
         const times = new Map<Variant, number[]>(opts.variants.map((v) => [v, []]));
         const mism = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
         const over = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
@@ -178,11 +264,25 @@ export async function compare(opts: {
       if (dir !== undefined) fs.rmSync(dir, { recursive: true, force: true });
     }
   }
-  fs.writeFileSync(path.join(opts.outDir, "summary.md"), summary(rows, opts, startLoad, os.loadavg()));
-  return { rows, mismatches: rows.reduce((s, r) => s + r.mismatches, 0) };
+  fs.writeFileSync(path.join(opts.outDir, "summary.md"), summary(rows, promotions, shapeBytes, opts, startLoad, os.loadavg()));
+  return { rows, promotions, shapeBytes, mismatches: rows.reduce((s, r) => s + r.mismatches, 0) };
 }
 
-function summary(rows: readonly Row[], opts: { variants: readonly Variant[]; runs: number; warmup: number; threads: number; disk: boolean }, startLoad: number[], endLoad: number[]): string {
+interface ShapeBytesRow {
+  readonly n: number;
+  readonly form: ShapeForm;
+  readonly bytes: number;
+  readonly shapes: number;
+}
+
+function summary(
+  rows: readonly Row[],
+  promotions: readonly PromoteRow[],
+  shapeBytes: readonly ShapeBytesRow[],
+  opts: { variants: readonly Variant[]; runs: number; warmup: number; threads: number; disk: boolean; poolSize?: number },
+  startLoad: number[],
+  endLoad: number[],
+): string {
   const stat = (xs: readonly number[]) => {
     const s = [...xs].sort((a, b) => a - b);
     return { p50: percentile(s, 50), min: s[0] ?? Number.NaN, max: s[s.length - 1] ?? Number.NaN };
@@ -192,7 +292,8 @@ function summary(rows: readonly Row[], opts: { variants: readonly Variant[]; run
     "# Optimization comparison",
     "",
     `- node ${process.version}, ${os.cpus()[0]?.model ?? "unknown CPU"}, ${os.availableParallelism()} cores, ${(os.totalmem() / 2 ** 30).toFixed(0)} GiB RAM`,
-    `- variants ${opts.variants.join(", ")}; pool threads ${opts.threads}; ${opts.warmup} warmup and ${opts.runs} measured rounds, engine order rotated per round; shapes ${opts.disk ? "on disk" : "in memory"}`,
+    `- variants ${opts.variants.join(", ")}; pool threads ${opts.threads}; ${opts.warmup} warmup and ${opts.runs} measured rounds, engine order rotated per round; shapes ${opts.disk ? "on disk, compact ones in memory" : "in memory"}`,
+    `- data: ${opts.poolSize === undefined ? "a unique shape per row" : `rows draw from a pool of ${opts.poolSize} shapes`}`,
     `- load average at start ${startLoad.map((x) => x.toFixed(2)).join(" ")}, at end ${endLoad.map((x) => x.toFixed(2)).join(" ")}`,
     "",
     `| n | query | count | ${opts.variants.map((v) => `${v} p50 ms (min-max)`).join(" | ")} | ${opts.variants.slice(1).map((v) => `${v} speedup`).join(" | ")} | mismatches | overruns |`,
@@ -216,6 +317,15 @@ function summary(rows: readonly Row[], opts: { variants: readonly Variant[]; run
         .join(" | ")} | ${group.reduce((s, r) => s + r.mismatches, 0)} | ${group.reduce((s, r) => s + r.overruns, 0)} |`,
     );
   }
+  lines.push("", "| n | shape form | bytes | MiB | bytes per shape |", "| --- | --- | --- | --- | --- |");
+  for (const b of shapeBytes) lines.push(`| ${b.n} | ${b.form} | ${b.bytes} | ${(b.bytes / 2 ** 20).toFixed(1)} | ${(b.bytes / b.shapes).toFixed(1)} |`);
+  if (promotions.length > 0) {
+    lines.push("", "| n | promoted pattern | queries | p50 ms (min-max) | fact bytes |", "| --- | --- | --- | --- | --- |");
+    for (const p of promotions) {
+      const s = stat(p.timesMs);
+      lines.push(`| ${p.n} | \`${p.pattern}\` | ${p.queries.join(", ")} | ${fmt(s.p50)} (${fmt(s.min)}-${fmt(s.max)}) | ${p.factBytes} |`);
+    }
+  }
   lines.push("");
   return lines.join("\n");
 }
@@ -232,6 +342,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       "synth-threads": { type: "string" },
       "budget-ms": { type: "string", default: "300000" },
       disk: { type: "boolean", default: false },
+      "pool-size": { type: "string" },
       queries: { type: "string" },
       out: { type: "string" },
     },
@@ -252,6 +363,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     synthThreads: values["synth-threads"] === undefined ? cores : Number(values["synth-threads"]),
     budgetMs: Number(values["budget-ms"]),
     disk: values.disk,
+    ...(values["pool-size"] === undefined ? {} : { poolSize: Number(values["pool-size"]) }),
     ...(values.queries === undefined ? {} : { queries: values.queries.split(",") }),
     outDir: values.out ?? path.join(import.meta.dirname, "results", `compare-${new Date().toISOString().replace(/[:.]/g, "-")}`),
     log: (s) => console.log(s),

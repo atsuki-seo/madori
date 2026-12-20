@@ -41,9 +41,25 @@ The exit code is 1 when any query result differs from the oracle.
 
 ```sh
 node --experimental-transform-types bench/search/compare.ts --n 16000000 --variants base,bitmaps,adjacency,parallel,all
+node --experimental-transform-types bench/search/compare.ts --n 4000000 --variants all,compact,compact+cache
 ```
 
-`compare.ts` builds the realistic scenario's data once per variant family, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's. `--disk` keeps the shapes in a file instead of memory.
+`compare.ts` builds the realistic scenario's data once per shape form, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's.
+
+| Variant | Shape form | Bitmaps | Threads | Shape facts |
+| --- | --- | --- | --- | --- |
+| `base` | `links` | no | 1 | no |
+| `bitmaps` | `links` | yes | 1 | no |
+| `adjacency` | `adjacency` | no | 1 | no |
+| `parallel` | `links` | no | pool | no |
+| `all` | `adjacency` | yes | pool | no |
+| `compact` | `compact` | yes | pool | no |
+| `compact+cache` | `compact` | yes | pool | every shape leaf of the chosen queries |
+
+Before the queries run, `compact+cache` promotes each distinct shape leaf once per warmup and measured round, and the summary reports the time of each promotion: the cost of adding a new shape fact.
+The summary also reports the bytes of each shape store.
+`--disk` keeps the `links` and `adjacency` shapes in a file instead of memory. Compact shapes always stay in memory.
+`--pool-size <k>` draws every row's shape from a pool of `k` shapes (`uniqueShapes: false`) instead of giving each row its own.
 
 The script runs under plain `node --experimental-transform-types`, not tsx.
 tsx keeps function names by wrapping closures, and the wrapper took about 13% of the self time in a profile.

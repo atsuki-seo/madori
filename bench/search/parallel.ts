@@ -30,6 +30,9 @@ export interface PoolOptions {
   readonly bitmaps?: ValueBitmaps;
 }
 
+// Merging deep pages from every part ran the main thread out of V8 heap at 65M rows, so a deep page runs on one worker.
+export const DEEP_PAGE = 65_536;
+
 const WORKER_URL = new URL("./parallel-worker.ts", import.meta.url);
 
 type Part = Exclude<PartReply, { type: "ready" }>;
@@ -130,9 +133,10 @@ export class QueryPool {
   async #runNow(q: Query, budget: Budget): Promise<QueryResult> {
     const offset = Math.max(0, q.offset);
     const limit = Math.max(0, q.limit);
-    const query: Query = { ...q, offset: 0, limit: limit === 0 ? 0 : offset + limit };
     // performance.now() counts from each thread's own start, so a deadline cannot cross threads; the remaining time can.
     const budgetMs = budget.deadline - performance.now();
+    if (offset + limit > DEEP_PAGE) return this.#runWhole(q, budgetMs);
+    const query: Query = { ...q, offset: 0, limit: limit === 0 ? 0 : offset + limit };
     const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
     const parts = await Promise.allSettled(
       ranges.map((range, i) => (this.#lanes[i] as Lane).run({ type: "run", query, range, budgetMs })),
@@ -151,6 +155,13 @@ export class QueryPool {
       ids: this.#page(q, done, offset, limit),
       hitHash: combineHitHashes(done.map((r) => r.hitHash)),
     };
+  }
+
+  async #runWhole(q: Query, budgetMs: number): Promise<QueryResult> {
+    const part = await (this.#lanes[0] as Lane).run({ type: "run", query: q, range: { start: 0, end: this.#corpus.n }, budgetMs });
+    if (part.type === "failed") throw new Error(part.message);
+    if (part.type === "budget") throw new BudgetExceeded(q.id);
+    return part.result;
   }
 
   #page(q: Query, parts: readonly QueryResult[], offset: number, limit: number): number[] {

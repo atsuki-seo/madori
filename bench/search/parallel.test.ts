@@ -7,7 +7,7 @@ import { BudgetExceeded, DIR8, FEATURES, HitHasher, Rng, SPACE_KINDS } from "./m
 import type { Budget, Corpus, NullableField, NumField, Pred, Query, ShapePattern, UnitRecord } from "./model.ts";
 import { runOracle } from "./oracle.ts";
 import { buildBitmaps } from "./bitmaps.ts";
-import { QueryPool } from "./parallel.ts";
+import { DEEP_PAGE, QueryPool } from "./parallel.ts";
 import { openShapeStore, writeShapeStore } from "./shape-file.ts";
 
 const FOREVER: Budget = { deadline: Infinity };
@@ -231,6 +231,20 @@ describe("QueryPool equals runQuery", () => {
     const pool = await QueryPool.create(big, { threads: 4, bitmaps: buildBitmaps(big, { shared: true }) });
     try {
       await expectPoolMatches(pool, bigQueries, bigExpected);
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it("pages deeper than DEEP_PAGE, run on one worker over every row", async () => {
+    const deep: Query[] = [
+      { id: "deep-asc", where: { op: "and", of: [] }, orderBy: { field: "rentYen", dir: "asc" }, offset: DEEP_PAGE + 1_000, limit: 25 },
+      { id: "deep-desc", where: { op: "not", of: { op: "is", field: "corner", value: true } }, orderBy: { field: "floorAreaMm2", dir: "desc" }, offset: 40_000, limit: DEEP_PAGE },
+      { id: "deep-none", where: { op: "range", field: "walkMin", max: 20 }, offset: BIG - 10, limit: 100 },
+    ];
+    const pool = await QueryPool.create(big, { threads: 4 });
+    try {
+      await expectPoolMatches(pool, deep, deep.map((q) => runQuery(big, q, FOREVER)));
     } finally {
       await pool.close();
     }

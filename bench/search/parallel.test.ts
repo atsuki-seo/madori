@@ -6,6 +6,7 @@ import { BLOCK, CorpusBuilder, runQuery } from "./columnar.ts";
 import { BudgetExceeded, DIR8, FEATURES, HitHasher, Rng, SPACE_KINDS } from "./model.ts";
 import type { Budget, Corpus, NullableField, NumField, Pred, Query, ShapePattern, UnitRecord } from "./model.ts";
 import { runOracle } from "./oracle.ts";
+import { buildBitmaps } from "./bitmaps.ts";
 import { QueryPool } from "./parallel.ts";
 import { openShapeStore, writeShapeStore } from "./shape-file.ts";
 
@@ -225,6 +226,15 @@ describe("QueryPool equals runQuery", () => {
       }
     });
   }
+
+  it("4 threads with value bitmaps shared with the workers", async () => {
+    const pool = await QueryPool.create(big, { threads: 4, bitmaps: buildBitmaps(big, { shared: true }) });
+    try {
+      await expectPoolMatches(pool, bigQueries, bigExpected);
+    } finally {
+      await pool.close();
+    }
+  });
 
   it("3 threads over a corpus smaller than one block", async () => {
     const pool = await QueryPool.create(small, { threads: 3 });

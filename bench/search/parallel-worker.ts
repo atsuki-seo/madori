@@ -28,7 +28,7 @@ port.on("message", (m: PartRequest | { type: "close" }) => {
     return;
   }
   try {
-    reply({ type: "part", result: runQuery(corpus, m.query, { deadline: performance.now() + m.budgetMs }, { range: m.range }) });
+    reply({ type: "part", result: runQuery(corpus, m.query, { deadline: performance.now() + m.budgetMs }, { range: m.range, ...(task.bitmaps === undefined ? {} : { bitmaps: task.bitmaps }) }) });
   } catch (e) {
     reply(e instanceof BudgetExceeded ? { type: "budget", queryId: e.queryId } : { type: "failed", message: e instanceof Error ? (e.stack ?? e.message) : String(e) });
   }

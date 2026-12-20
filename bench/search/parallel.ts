@@ -1,13 +1,14 @@
 import { Worker } from "node:worker_threads";
 import { BLOCK, sortKey } from "./columnar.ts";
 import { BudgetExceeded, combineHitHashes } from "./model.ts";
-import type { Budget, Corpus, Query, QueryResult, ShapeChunk } from "./model.ts";
+import type { Budget, Corpus, Query, QueryResult, ShapeChunk, ValueBitmaps } from "./model.ts";
 import { WORKER_EXEC_ARGV } from "./synth.ts";
 
 export interface PoolTask {
   readonly corpus: Omit<Corpus, "shapes">;
   readonly shapeCount: number;
   readonly shapes: { readonly file: string } | { readonly chunks: readonly ShapeChunk[] };
+  readonly bitmaps?: ValueBitmaps;
 }
 
 export interface PartRequest {
@@ -26,6 +27,7 @@ export type PartReply =
 export interface PoolOptions {
   readonly threads: number;
   readonly shapeFile?: string;
+  readonly bitmaps?: ValueBitmaps;
 }
 
 const WORKER_URL = new URL("./parallel-worker.ts", import.meta.url);
@@ -107,6 +109,7 @@ export class QueryPool {
       corpus: fields,
       shapeCount: shapes.count,
       shapes: opts.shapeFile === undefined ? { chunks: [...shapes.chunks()] } : { file: opts.shapeFile },
+      ...(opts.bitmaps === undefined ? {} : { bitmaps: opts.bitmaps }),
     };
     const started = await Promise.allSettled(Array.from({ length: opts.threads }, () => Lane.start(task)));
     const lanes = started.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));

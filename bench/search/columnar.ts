@@ -9,7 +9,7 @@ import {
   UNKNOWN_U8,
   pairBit,
 } from "./model.ts";
-import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeStore, UnitRecord } from "./model.ts";
+import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
 import { Ticker, compileShape, evalShape } from "./shape.ts";
 import type { CompiledShape } from "./shape.ts";
 
@@ -851,7 +851,12 @@ function cmp(ka: number, ia: number, kb: number, ib: number): number {
   return ka < kb ? -1 : ka > kb ? 1 : ia - ib;
 }
 
-export function runQuery(c: Corpus, q: Query, budget: Budget): QueryResult {
+export interface RunOptions {
+  readonly range?: { readonly start: number; readonly end: number };
+  readonly bitmaps?: ValueBitmaps;
+}
+
+export function runQuery(c: Corpus, q: Query, budget: Budget, _opts: RunOptions = {}): QueryResult {
   const ticker = new Ticker(q.id, budget.deadline);
   const root = compile(q.where, c);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };

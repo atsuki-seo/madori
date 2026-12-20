@@ -85,6 +85,26 @@ export class BudgetExceeded extends Error {
   }
 }
 
+export function combineHitHashes(digests: readonly string[]): string {
+  let lo = 0;
+  let hi = 0;
+  for (const d of digests) {
+    const sum = lo + Number.parseInt(d.slice(8), 16);
+    lo = sum >>> 0;
+    hi = (hi + Number.parseInt(d.slice(0, 8), 16) + (sum > 0xffffffff ? 1 : 0)) >>> 0;
+  }
+  return hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
+}
+
+export interface ValueBitmaps {
+  readonly layout: readonly Uint32Array[];
+  readonly dir8: readonly Uint32Array[];
+  readonly corner: readonly Uint32Array[];
+  readonly topFloor: readonly Uint32Array[];
+  readonly features: readonly Uint32Array[];
+  readonly known: Readonly<Record<"floor" | "rentYen" | "walkMin", Uint32Array>>;
+}
+
 export class HitHasher {
   #lo = 0;
   #hi = 0;
@@ -138,6 +158,8 @@ export interface ShapeChunk {
   readonly linkA: Uint16Array;
   readonly linkB: Uint16Array;
   readonly pairBloom: Uint32Array;
+  readonly adjOff?: Uint32Array;
+  readonly adj?: Uint16Array;
 }
 
 export interface ShapeStore {

@@ -500,11 +500,12 @@ export async function main(argv: readonly string[]): Promise<number> {
       out: { type: "string" },
       keep: { type: "boolean", default: false },
       profile: { type: "string" },
+      "budget-ms": { type: "string" },
     },
   });
   const sc = SCENARIOS.find((s) => s.id === values.scenario);
   if (sc === undefined) {
-    console.error(`usage: harness.ts --scenario <${SCENARIOS.map((s) => s.id).join("|")}> [--n <n[,n...]>] [--runs 7] [--warmup 2] [--oracle full|sample|off] [--threads <n>] [--out <dir>] [--keep] [--profile <queryId>]`);
+    console.error(`usage: harness.ts --scenario <${SCENARIOS.map((s) => s.id).join("|")}> [--n <n[,n...]>] [--runs 7] [--warmup 2] [--oracle full|sample|off] [--threads <n>] [--out <dir>] [--keep] [--profile <queryId>] [--budget-ms <ms>]`);
     return 2;
   }
   if (values.oracle !== undefined && !["full", "sample", "off"].includes(values.oracle)) {
@@ -513,7 +514,9 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const ns = values.n?.split(",").map(Number);
-  const result = await runScenario(sc, {
+  const budgetMs = values["budget-ms"] === undefined ? undefined : Number(values["budget-ms"]);
+  const scenario = budgetMs !== undefined && "budgetMs" in sc ? { ...sc, budgetMs } : sc;
+  const result = await runScenario(scenario, {
     ...(ns === undefined ? {} : { ns }),
     runs: Number(values.runs),
     warmup: Number(values.warmup),

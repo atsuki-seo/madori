@@ -30,7 +30,8 @@ npm run bench:search -- --scenario realistic-query --n 2000000 --oracle sample
 
 `--scenario` takes an id from `SCENARIOS`.
 `--n` replaces the scenario's sizes with a comma-separated list.
-The other options are `--runs`, `--warmup`, `--oracle full|sample|off`, `--threads`, `--out`, `--keep`, and `--profile <queryId>`.
+The other options are `--runs`, `--warmup`, `--oracle full|sample|off`, `--threads`, `--out`, `--keep`, `--profile <queryId>`, and `--budget-ms`, which replaces the scenario's budget.
+Shape files go under `os.tmpdir()`. Set `TMPDIR` to a disk path when `/tmp` is in memory.
 Each run writes `summary.md` and one JSONL file to `bench/search/results/<timestamp>/`, which git ignores.
 The exit code is 1 when any query result differs from the oracle.
 
@@ -89,6 +90,15 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 - `reachAvoiding`: every node whose kind is in `targets` is reachable from node 0 by a path whose inner nodes all have kinds outside `avoid` and outside `targets`. It is false when the unit has no target node.
 - `cycle`: the links that do not touch node 0 contain a cycle. A repeated pair counts once.
 - `clique`: `size` distinct nodes of kind `of` are pairwise linked. Its cost is exponential in the worst case, on purpose.
+
+### Run options
+
+`runQuery` takes `RunOptions` as a fourth argument.
+
+- `range` limits the query to rows `start` to `end - 1`. `start` is a multiple of 65,536. `count`, `ids` and `hitHash` then cover only those rows, so a caller that splits the rows merges the parts: it adds the counts, combines the digests with `combineHitHashes`, and merges the pages.
+- `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
+
+A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node. Shape patterns must give the same results with and without it.
 
 ### Budget
 

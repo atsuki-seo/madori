@@ -1,8 +1,23 @@
 import { Worker } from "node:worker_threads";
 import { BLOCK, matchWords, pageFromBits, sortKey, walkSteps } from "./columnar.ts";
-import type { Evaluation } from "./columnar.ts";
+import type { Evaluation, MatchBits } from "./columnar.ts";
 import { BudgetExceeded, combineHitHashes } from "./model.ts";
-import type { BlockSummaries, Budget, Corpus, NumField, Query, QueryResult, ShapeChunk, SortIndex, SortIndexes, ValueBitmaps } from "./model.ts";
+import type {
+  BlockSummaries,
+  Budget,
+  Corpus,
+  NumField,
+  Query,
+  QueryResult,
+  ShapeChunk,
+  ShapeFact,
+  ShapeFacts,
+  ShapePattern,
+  SortIndex,
+  SortIndexes,
+  ValueBitmaps,
+} from "./model.ts";
+import { newFact } from "./facts.ts";
 import { Ticker } from "./shape.ts";
 import { logicalParts, walkParts } from "./sorted.ts";
 import type { Part } from "./sorted.ts";
@@ -15,14 +30,22 @@ export interface PoolTask {
   readonly bitmaps?: ValueBitmaps;
   readonly summaries?: BlockSummaries;
   readonly sorts?: SortIndexes;
-  readonly bits?: Uint32Array;
 }
 
 type RowRange = { readonly start: number; readonly end: number };
 
 export type PartRequest =
-  | { readonly type: "run" | "bits"; readonly query: Query; readonly range: RowRange; readonly budgetMs: number; readonly hitHash: boolean }
-  | { readonly type: "count"; readonly queryId: string; readonly field: NumField; readonly parts: readonly Part[]; readonly budgetMs: number };
+  | { readonly type: "run"; readonly query: Query; readonly range: RowRange; readonly budgetMs: number; readonly hitHash: boolean; readonly facts?: ShapeFacts }
+  | {
+      readonly type: "evaluate";
+      readonly query: Pick<Query, "id" | "where">;
+      readonly range: RowRange;
+      readonly budgetMs: number;
+      readonly hitHash: boolean;
+      readonly facts?: ShapeFacts;
+      readonly out: MatchBits;
+    }
+  | { readonly type: "count"; readonly queryId: string; readonly field: NumField; readonly parts: readonly Part[]; readonly budgetMs: number; readonly bits: Uint32Array };
 
 export type PartReply =
   | { readonly type: "ready" }
@@ -42,6 +65,7 @@ export interface PoolOptions {
 
 export interface PoolRunOptions {
   readonly hitHash?: boolean;
+  readonly facts?: ShapeFacts;
 }
 
 // Merging deep pages from every part ran the main thread out of V8 heap at 65M rows, so a deep page runs on one worker.
@@ -138,7 +162,7 @@ export class QueryPool {
       shapes: opts.shapeFile === undefined ? { chunks: [...shapes.chunks()] } : { file: opts.shapeFile },
       ...(opts.bitmaps === undefined ? {} : { bitmaps: opts.bitmaps }),
       ...(opts.summaries === undefined ? {} : { summaries: opts.summaries }),
-      ...(planned === null ? {} : { sorts: planned.sorts, bits: planned.bits }),
+      ...(planned === null ? {} : { sorts: planned.sorts }),
     };
     const started = await Promise.allSettled(Array.from({ length: opts.threads }, () => Lane.start(task)));
     const lanes = started.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
@@ -151,8 +175,16 @@ export class QueryPool {
   }
 
   run(q: Query, budget: Budget, opts: PoolRunOptions = {}): Promise<QueryResult> {
-    const hitHash = opts.hitHash ?? true;
-    const result = this.#tail.then(() => (this.#planned === null ? this.#runNow(q, budget, hitHash) : this.#runPlanned(q, budget, hitHash, this.#planned)));
+    const planned = this.#planned;
+    return this.#queue(() => (planned === null ? this.#runNow(q, budget, opts) : this.#runPlanned(q, budget, opts, planned)));
+  }
+
+  promote(pattern: ShapePattern, budget: Budget): Promise<ShapeFact> {
+    return this.#queue(() => this.#promoteNow(pattern, budget));
+  }
+
+  #queue<T>(job: () => Promise<T>): Promise<T> {
+    const result = this.#tail.then(job);
     this.#tail = result.catch(() => {});
     return result;
   }
@@ -176,17 +208,36 @@ export class QueryPool {
     return done;
   }
 
-  async #runNow(q: Query, budget: Budget, hitHash: boolean): Promise<QueryResult> {
+  async #evaluate(query: Pick<Query, "id" | "where">, budget: Budget, opts: PoolRunOptions, out: MatchBits): Promise<Evaluation[]> {
+    const budgetMs = this.#remaining(budget);
+    const hitHash = opts.hitHash ?? true;
+    const withFacts = opts.facts === undefined ? {} : { facts: opts.facts };
+    const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
+    const replies = await this.#fanOut(query.id, ranges.map((range) => ({ type: "evaluate", query, range, budgetMs, hitHash, ...withFacts, out })));
+    return replies.map((r) => (r as Reply & { type: "evaluated" }).evaluation);
+  }
+
+  async #promoteNow(pattern: ShapePattern, budget: Budget): Promise<ShapeFact> {
+    const out = newFact(this.#corpus.n, true);
+    await this.#evaluate({ id: "promote", where: { op: "shape", pattern } }, budget, { hitHash: false }, out);
+    return out;
+  }
+
+  async #runNow(q: Query, budget: Budget, opts: PoolRunOptions): Promise<QueryResult> {
     const offset = Math.max(0, q.offset);
     const limit = Math.max(0, q.limit);
     const budgetMs = this.#remaining(budget);
+    const hitHash = opts.hitHash ?? true;
+    const withFacts = opts.facts === undefined ? {} : { facts: opts.facts };
     if (offset + limit > DEEP_PAGE) {
-      const [whole] = await this.#fanOut(q.id, [{ type: "run", query: q, range: { start: 0, end: this.#corpus.n }, budgetMs, hitHash }]);
+      const [whole] = await this.#fanOut(q.id, [{ type: "run", query: q, range: { start: 0, end: this.#corpus.n }, budgetMs, hitHash, ...withFacts }]);
       return (whole as Reply & { type: "part" }).result;
     }
     const query: Query = { ...q, offset: 0, limit: limit === 0 ? 0 : offset + limit };
     const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
-    const done = (await this.#fanOut(q.id, ranges.map((range) => ({ type: "run", query, range, budgetMs, hitHash })))).map((r) => (r as Reply & { type: "part" }).result);
+    const done = (await this.#fanOut(q.id, ranges.map((range) => ({ type: "run", query, range, budgetMs, hitHash, ...withFacts })))).map(
+      (r) => (r as Reply & { type: "part" }).result,
+    );
     return this.#merged(done, this.#page(q, done, offset, limit));
   }
 
@@ -196,12 +247,8 @@ export class QueryPool {
     return digests.length === parts.length ? { count, ids, hitHash: combineHitHashes(digests) } : { count, ids };
   }
 
-  async #runPlanned(q: Query, budget: Budget, hitHash: boolean, planned: Planned): Promise<QueryResult> {
-    const budgetMs = this.#remaining(budget);
-    const ranges = splitRanges(this.#corpus.n, this.#lanes.length);
-    const parts = (await this.#fanOut(q.id, ranges.map((range) => ({ type: "bits", query: q, range, budgetMs, hitHash })))).map(
-      (r) => (r as Reply & { type: "evaluated" }).evaluation,
-    );
+  async #runPlanned(q: Query, budget: Budget, opts: PoolRunOptions, planned: Planned): Promise<QueryResult> {
+    const parts = await this.#evaluate(q, budget, opts, { T: planned.bits });
     const count = parts.reduce((s, r) => s + r.count, 0);
     const ticker = new Ticker(q.id, budget.deadline);
     const page = pageFromBits(this.#corpus, q, planned.bits, count, planned.sorts, ticker);
@@ -221,7 +268,7 @@ export class QueryPool {
     const budgetMs = this.#remaining(budget);
     const replies = await this.#fanOut(
       q.id,
-      this.#lanes.map((_, i) => ({ type: "count", queryId: q.id, field: s.field, parts: parts.filter((_, j) => j % threads === i), budgetMs })),
+      this.#lanes.map((_, i) => ({ type: "count", queryId: q.id, field: s.field, parts: parts.filter((_, j) => j % threads === i), budgetMs, bits })),
     );
     const counts: number[] = [];
     replies.forEach((r, i) => (r as Reply & { type: "counts" }).counts.forEach((k, j) => (counts[i + j * threads] = k)));

@@ -96,6 +96,17 @@ export function combineHitHashes(digests: readonly string[]): string {
   return hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
 }
 
+export interface ShapeFact {
+  readonly T: Uint32Array;
+  readonly U: Uint32Array;
+}
+
+export interface ShapeFacts {
+  readonly generation: string;
+  readonly n: number;
+  readonly byKey: ReadonlyMap<string, ShapeFact>;
+}
+
 export interface ValueBitmaps {
   readonly layoutDict: readonly (string | null)[];
   readonly layout: readonly Uint32Array[];
@@ -134,6 +145,7 @@ export const TRI_UNKNOWN = 2;
 
 export interface Corpus {
   readonly n: number;
+  readonly generation: string;
   readonly layoutDict: readonly (string | null)[];
   readonly layoutCode: Uint16Array;
   readonly habitable: Uint8Array;
@@ -181,7 +193,10 @@ export interface ColumnSummary {
 
 export type BlockSummaries = Readonly<Record<NumField, ColumnSummary>>;
 
-export interface ShapeChunk {
+export type ShapeForm = "links" | "adjacency" | "compact";
+
+export interface LinkChunk {
+  readonly form: "links";
   readonly first: number;
   readonly count: number;
   readonly nodeOff: Uint32Array;
@@ -193,6 +208,23 @@ export interface ShapeChunk {
   readonly adjOff?: Uint32Array;
   readonly adj?: Uint16Array;
 }
+
+export const WIDE_NODES = 256;
+
+export interface CompactChunk {
+  readonly form: "compact";
+  readonly first: number;
+  readonly count: number;
+  readonly nodeOff: Uint32Array;
+  readonly nodeKind: Uint8Array;
+  readonly degree: Uint8Array;
+  readonly adjStart: Uint32Array;
+  readonly adj: Uint8Array;
+  readonly wide: Uint16Array;
+  readonly pairBloom: Uint32Array;
+}
+
+export type ShapeChunk = LinkChunk | CompactChunk;
 
 export interface ShapeStore {
   readonly count: number;

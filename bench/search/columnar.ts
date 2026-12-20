@@ -9,6 +9,7 @@ import {
   UNKNOWN_I16,
   UNKNOWN_U32,
   UNKNOWN_U8,
+  WIDE_NODES,
   numColumn,
   pairBit,
 } from "./model.ts";
@@ -22,13 +23,15 @@ import type {
   Query,
   QueryResult,
   ShapeChunk,
+  ShapeFacts,
+  ShapeForm,
   ShapeStore,
   SortIndex,
   SortIndexes,
   UnitRecord,
   ValueBitmaps,
 } from "./model.ts";
-import { Ticker, appendAdjacency, compileShape, evalShape } from "./shape.ts";
+import { Ticker, appendAdjacency, compileShape, evalShape, factKey } from "./shape.ts";
 import { logicalParts, walkParts } from "./sorted.ts";
 import type { CompiledShape } from "./shape.ts";
 
@@ -114,14 +117,14 @@ export interface BuilderOptions {
   readonly shared?: boolean;
   readonly dedupeShapes?: boolean;
   readonly shapesPerChunk?: number;
-  readonly adjacency?: boolean;
+  readonly form?: ShapeForm;
 }
 
 export class CorpusBuilder {
   readonly #shared: boolean;
   readonly #dedupe: Map<string, number> | null;
   readonly #perChunk: number;
-  readonly #adjacency: boolean;
+  readonly #form: ShapeForm;
   #n = 0;
   #cap = 0;
   #finished = false;
@@ -156,12 +159,18 @@ export class CorpusBuilder {
   #adjCount = 0;
   #adjOff = new Uint32Array(0);
   #adj = new Uint16Array(0);
+  #degree = new Uint8Array(0);
+  #adjStart = new Uint32Array(0);
+  #narrowCount = 0;
+  #narrow = new Uint8Array(0);
+  #wideCount = 0;
+  #wide = new Uint16Array(0);
 
   constructor(opts: BuilderOptions = {}) {
     this.#shared = opts.shared ?? false;
     this.#dedupe = opts.dedupeShapes ? new Map() : null;
     this.#perChunk = opts.shapesPerChunk ?? 65536;
-    this.#adjacency = opts.adjacency ?? false;
+    this.#form = opts.form ?? "links";
     if (!Number.isInteger(this.#perChunk) || this.#perChunk < 1) throw new Error("shapesPerChunk must be a positive integer");
     this.#nodeOff = new Uint32Array(this.#perChunk + 1);
     this.#linkOff = new Uint32Array(this.#perChunk + 1);
@@ -169,9 +178,14 @@ export class CorpusBuilder {
     this.#nodeKind = new Uint8Array(1024);
     this.#linkA = new Uint16Array(1024);
     this.#linkB = new Uint16Array(1024);
-    if (this.#adjacency) {
+    if (this.#form !== "links") {
       this.#adjOff = new Uint32Array(1025);
       this.#adj = new Uint16Array(2048);
+    }
+    if (this.#form === "compact") {
+      this.#degree = new Uint8Array(1024);
+      this.#adjStart = new Uint32Array(this.#perChunk);
+      this.#narrow = new Uint8Array(2048);
     }
     this.#growRows(1024);
   }
@@ -246,10 +260,12 @@ export class CorpusBuilder {
       if (seen !== undefined) return seen;
     }
     if (kinds.length > 65536) throw new Error("a shape has more than 65536 nodes");
+    const compact = this.#form === "compact";
+    if (compact && kinds.length > 65535) throw new Error("a compact shape has more than 65535 nodes");
     const sid = this.#shapeCount;
     const local = this.#chunkShapes;
     const n0 = this.#nodeCount;
-    const l0 = this.#linkCount;
+    const l0 = compact ? 0 : this.#linkCount;
     if (n0 + kinds.length > this.#nodeKind.length) {
       this.#nodeKind = grown(this.#nodeKind, (n) => new Uint8Array(n), Math.max(this.#nodeKind.length * 2, n0 + kinds.length));
     }
@@ -282,7 +298,8 @@ export class CorpusBuilder {
     }
     this.#bloom[2 * local] = bloomLo;
     this.#bloom[2 * local + 1] = bloomHi;
-    if (this.#adjacency) {
+    if (compact) this.#appendCompact(local, n0, kinds.length, links.length);
+    else if (this.#form === "adjacency") {
       if (n0 + kinds.length + 1 > this.#adjOff.length) {
         this.#adjOff = grown(this.#adjOff, (n) => new Uint32Array(n), Math.max(this.#adjOff.length * 2, n0 + kinds.length + 1));
       }
@@ -292,7 +309,7 @@ export class CorpusBuilder {
       this.#adjCount = appendAdjacency(kinds.length, l0, l0 + links.length, this.#linkA, this.#linkB, this.#adjOff, n0, this.#adj, this.#adjCount);
     }
     this.#nodeCount = n0 + kinds.length;
-    this.#linkCount = l0 + links.length;
+    if (!compact) this.#linkCount = l0 + links.length;
     this.#nodeOff[local + 1] = this.#nodeCount;
     this.#linkOff[local + 1] = this.#linkCount;
     this.#chunkShapes++;
@@ -302,31 +319,73 @@ export class CorpusBuilder {
     return sid;
   }
 
+  #appendCompact(local: number, n0: number, m: number, linkCount: number): void {
+    if (m + 1 > this.#adjOff.length) this.#adjOff = new Uint32Array(Math.max(this.#adjOff.length * 2, m + 1));
+    if (2 * linkCount > this.#adj.length) this.#adj = new Uint16Array(Math.max(this.#adj.length * 2, 2 * linkCount));
+    if (n0 + m > this.#degree.length) this.#degree = grown(this.#degree, (n) => new Uint8Array(n), Math.max(this.#degree.length * 2, n0 + m));
+    const off = this.#adjOff;
+    const total = appendAdjacency(m, 0, linkCount, this.#linkA, this.#linkB, off, 0, this.#adj, 0);
+    const list = this.#adj.subarray(0, total);
+    if (m < WIDE_NODES) {
+      const at = this.#narrowCount;
+      if (at + total > this.#narrow.length) this.#narrow = grown(this.#narrow, (n) => new Uint8Array(n), Math.max(this.#narrow.length * 2, at + total));
+      for (let i = 0; i < m; i++) this.#degree[n0 + i] = (off[i + 1] as number) - (off[i] as number);
+      this.#narrow.set(list, at);
+      this.#adjStart[local] = at;
+      this.#narrowCount = at + total;
+      return;
+    }
+    const at = this.#wideCount;
+    if (at + m + total > this.#wide.length) this.#wide = grown(this.#wide, (n) => new Uint16Array(n), Math.max(this.#wide.length * 2, at + m + total));
+    for (let i = 0; i < m; i++) {
+      this.#degree[n0 + i] = 0;
+      this.#wide[at + i] = (off[i + 1] as number) - (off[i] as number);
+    }
+    this.#wide.set(list, at + m);
+    this.#adjStart[local] = at;
+    this.#wideCount = at + m + total;
+  }
+
   #sealChunk(): void {
     const count = this.#chunkShapes;
     if (count === 0) return;
     const s = this.#shared;
     const nodeOff = alloc(Uint32Array, count + 1, s);
     nodeOff.set(this.#nodeOff.subarray(0, count + 1));
-    const linkOff = alloc(Uint32Array, count + 1, s);
-    linkOff.set(this.#linkOff.subarray(0, count + 1));
     const nodeKind = alloc(Uint8Array, this.#nodeCount, s);
     nodeKind.set(this.#nodeKind.subarray(0, this.#nodeCount));
+    const pairBloom = alloc(Uint32Array, count * 2, s);
+    pairBloom.set(this.#bloom.subarray(0, count * 2));
+    const first = this.#shapeCount - count;
+    this.#chunkShapes = 0;
+    if (this.#form === "compact") {
+      const degree = alloc(Uint8Array, this.#nodeCount, s);
+      degree.set(this.#degree.subarray(0, this.#nodeCount));
+      const adjStart = alloc(Uint32Array, count, s);
+      adjStart.set(this.#adjStart.subarray(0, count));
+      const adj = alloc(Uint8Array, this.#narrowCount, s);
+      adj.set(this.#narrow.subarray(0, this.#narrowCount));
+      const wide = alloc(Uint16Array, this.#wideCount, s);
+      wide.set(this.#wide.subarray(0, this.#wideCount));
+      this.#chunks.push({ form: "compact", first, count, nodeOff, nodeKind, degree, adjStart, adj, wide, pairBloom });
+      this.#nodeCount = 0;
+      this.#narrowCount = 0;
+      this.#wideCount = 0;
+      return;
+    }
+    const linkOff = alloc(Uint32Array, count + 1, s);
+    linkOff.set(this.#linkOff.subarray(0, count + 1));
     const linkA = alloc(Uint16Array, this.#linkCount, s);
     linkA.set(this.#linkA.subarray(0, this.#linkCount));
     const linkB = alloc(Uint16Array, this.#linkCount, s);
     linkB.set(this.#linkB.subarray(0, this.#linkCount));
-    const pairBloom = alloc(Uint32Array, count * 2, s);
-    pairBloom.set(this.#bloom.subarray(0, count * 2));
-    const first = this.#shapeCount - count;
-    if (this.#adjacency) {
+    if (this.#form === "adjacency") {
       const adjOff = alloc(Uint32Array, this.#nodeCount + 1, s);
       adjOff.set(this.#adjOff.subarray(0, this.#nodeCount + 1));
       const adj = alloc(Uint16Array, this.#adjCount, s);
       adj.set(this.#adj.subarray(0, this.#adjCount));
-      this.#chunks.push({ first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom, adjOff, adj });
-    } else this.#chunks.push({ first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom });
-    this.#chunkShapes = 0;
+      this.#chunks.push({ form: "links", first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom, adjOff, adj });
+    } else this.#chunks.push({ form: "links", first, count, nodeOff, nodeKind, linkOff, linkA, linkB, pairBloom });
     this.#nodeCount = 0;
     this.#linkCount = 0;
     this.#adjCount = 0;
@@ -345,6 +404,7 @@ export class CorpusBuilder {
     };
     return {
       n,
+      generation: crypto.randomUUID(),
       layoutDict: this.#layoutDict,
       layoutCode: trim(this.#layoutCode, Uint16Array),
       habitable: trim(this.#habitable, Uint8Array),
@@ -390,6 +450,7 @@ export function decode(c: Corpus, row: number): UnitRecord {
   }
   const sid = c.shapeOf[row] as number;
   const chunk = chunkLookup(c.shapes)(sid);
+  if (chunk.form === "compact") throw new Error("a compact shape store keeps no links to decode");
   const local = sid - chunk.first;
   const n0 = chunk.nodeOff[local] as number;
   const n1 = chunk.nodeOff[local + 1] as number;
@@ -487,6 +548,7 @@ function bits(out: Out, mode: "or" | "and" | "not", sets: readonly Uint32Array[]
 interface Sources {
   readonly bm: ValueBitmaps | undefined;
   readonly sums: BlockSummaries | undefined;
+  readonly facts: ShapeFacts | undefined;
 }
 
 function compile(p: Pred, c: Corpus, src: Sources, needU: boolean): Node {
@@ -605,6 +667,8 @@ function compile(p: Pred, c: Corpus, src: Sources, needU: boolean): Node {
       return { ...out, op: "feat", all: p.op === "hasAll", lo, hi, shapeCost: 0 };
     }
     case "shape": {
+      const fact = src.facts?.byKey.get(factKey(p.pattern));
+      if (fact !== undefined) return bits(out, "or", [fact.T], fact.U);
       const memo = c.shapes.count < c.n ? new Uint8Array(c.shapes.count) : null;
       return { ...out, op: "shape", cs: compileShape(p.pattern), memo, shapeCost: 1 };
     }
@@ -1011,12 +1075,18 @@ export interface RunOptions {
   readonly bitmaps?: ValueBitmaps;
   readonly summaries?: BlockSummaries;
   readonly sorts?: SortIndexes;
+  readonly facts?: ShapeFacts;
   readonly hitHash?: boolean;
 }
 
 export interface Evaluation {
   readonly count: number;
   readonly hitHash?: string;
+}
+
+export interface MatchBits {
+  readonly T: Uint32Array;
+  readonly U?: Uint32Array;
 }
 
 function rowSpan(c: Corpus, opts: RunOptions): { first: number; last: number } {
@@ -1035,10 +1105,12 @@ function popcount(x: number): number {
   return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
 }
 
-function scan(c: Corpus, where: Pred, ticker: Ticker, opts: RunOptions, bits: Uint32Array | null, collector: Collector | null): Evaluation {
+function scan(c: Corpus, where: Pred, ticker: Ticker, opts: RunOptions, out: MatchBits | null, collector: Collector | null): Evaluation {
   const { first, last } = rowSpan(c, opts);
   if (opts.bitmaps !== undefined && !sameDict(opts.bitmaps.layoutDict, c.layoutDict)) throw new Error("the bitmaps were built from a corpus with another layout dictionary");
-  const root = compile(where, c, { bm: opts.bitmaps, sums: opts.summaries }, false);
+  if (opts.facts !== undefined && (opts.facts.generation !== c.generation || opts.facts.n !== c.n)) throw new Error("the shape facts were built from another corpus generation");
+  const outU = out?.U ?? null;
+  const root = compile(where, c, { bm: opts.bitmaps, sums: opts.summaries, facts: opts.facts }, outU !== null);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
   const hasher = opts.hitHash === false ? null : new HitHasher();
   const full = new Uint32Array(WORDS);
@@ -1057,7 +1129,8 @@ function scan(c: Corpus, where: Pred, ticker: Ticker, opts: RunOptions, bits: Ui
     const g = start >>> 5;
     for (let w = 0; w < nw; w++) {
       let m = (T[w] as number) & (full[w] as number);
-      if (bits !== null) bits[g + w] = m;
+      if (out !== null) out.T[g + w] = m;
+      if (outU !== null) outU[g + w] = (root.U[w] as number) & (full[w] as number);
       count += popcount(m);
       if (hasher === null && collector === null) continue;
       while (m !== 0) {
@@ -1071,8 +1144,8 @@ function scan(c: Corpus, where: Pred, ticker: Ticker, opts: RunOptions, bits: Ui
   return hasher === null ? { count } : { count, hitHash: hasher.digest() };
 }
 
-export function evaluateInto(c: Corpus, q: Query, budget: Budget, opts: RunOptions, bits: Uint32Array): Evaluation {
-  return scan(c, q.where, new Ticker(q.id, budget.deadline), opts, bits, null);
+export function evaluateInto(c: Corpus, q: Pick<Query, "id" | "where">, budget: Budget, out: MatchBits, opts: RunOptions = {}): Evaluation {
+  return scan(c, q.where, new Ticker(q.id, budget.deadline), opts, out, null);
 }
 
 function bitsPage(bits: Uint32Array, first: number, last: number, offset: number, limit: number): number[] {
@@ -1140,7 +1213,7 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions =
   }
   const { first, last } = rowSpan(c, opts);
   const bits = new Uint32Array(matchWords(c.n));
-  const e = scan(c, q.where, ticker, opts, bits, null);
+  const e = scan(c, q.where, ticker, opts, { T: bits }, null);
   const page = pageFromBits(c, q, bits, e.count, opts.sorts, ticker, first, last);
   if ("ids" in page) return { ...e, ids: page.ids };
   const dir = (q.orderBy as NonNullable<Query["orderBy"]>).dir;

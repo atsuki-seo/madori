@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CorpusBuilder, runQuery } from "./columnar.ts";
 import type { BuilderOptions } from "./columnar.ts";
 import { Rng, SPACE_KINDS } from "./model.ts";
-import type { Budget, Corpus, Query, QueryResult, ShapeChunk, ShapePattern, UnitRecord } from "./model.ts";
+import type { Budget, Corpus, LinkChunk, Query, QueryResult, ShapeChunk, ShapePattern, UnitRecord } from "./model.ts";
 import { runOracle } from "./oracle.ts";
 import { shapeQueries, CALIBRATION_IDS, calibrate } from "./scenarios.ts";
 import type { SynthKnobs } from "./scenarios.ts";
@@ -84,7 +84,12 @@ function build(records: readonly UnitRecord[], opts: BuilderOptions): Corpus {
   return b.finish();
 }
 
-function neighbours(chunk: ShapeChunk, node: number): number[] {
+function linkChunk(chunk: ShapeChunk): LinkChunk {
+  if (chunk.form !== "links") throw new Error(`expected a link chunk, got ${chunk.form}`);
+  return chunk;
+}
+
+function neighbours(chunk: LinkChunk, node: number): number[] {
   return Array.from((chunk.adj as Uint16Array).subarray(chunk.adjOff![node] as number, chunk.adjOff![node + 1] as number));
 }
 
@@ -105,9 +110,9 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe("adjacency tables", () => {
   it("hold the sorted distinct neighbours of every node, self-links once", () => {
-    const corpus = build(records, { adjacency: true, shapesPerChunk: 500 });
+    const corpus = build(records, { form: "adjacency", shapesPerChunk: 500 });
     let shape = 0;
-    for (const chunk of corpus.shapes.chunks()) {
+    for (const chunk of [...corpus.shapes.chunks()].map(linkChunk)) {
       expect(chunk.adjOff).toBeDefined();
       for (let local = 0; local < chunk.count; local++, shape++) {
         const n0 = chunk.nodeOff[local] as number;
@@ -127,7 +132,7 @@ describe("adjacency tables", () => {
   });
 
   it("are absent unless asked for", () => {
-    for (const chunk of build(records.slice(0, 50), {}).shapes.chunks()) {
+    for (const chunk of [...build(records.slice(0, 50), {}).shapes.chunks()].map(linkChunk)) {
       expect(chunk.adjOff).toBeUndefined();
       expect(chunk.adj).toBeUndefined();
     }
@@ -141,25 +146,25 @@ describe("shape patterns with adjacency equal the oracle and the plain engine", 
   });
 
   const configs: [string, BuilderOptions][] = [
-    ["in memory", { adjacency: true, shapesPerChunk: 700 }],
-    ["in memory, one chunk", { adjacency: true }],
-    ["in memory, shared and deduplicated", { adjacency: true, shared: true, dedupeShapes: true, shapesPerChunk: 400 }],
+    ["in memory", { form: "adjacency", shapesPerChunk: 700 }],
+    ["in memory, one chunk", { form: "adjacency" }],
+    ["in memory, shared and deduplicated", { form: "adjacency", shared: true, dedupeShapes: true, shapesPerChunk: 400 }],
   ];
   for (const [name, opts] of configs) {
     it(name, () => {
-      const plain = resultsOf(build(records, { ...opts, adjacency: false }), queries);
+      const plain = resultsOf(build(records, { ...opts, form: "links" }), queries);
       expect(plain).toEqual(want);
       expect(resultsOf(build(records, opts), queries)).toEqual(want);
     });
   }
 
   it("file-backed", () => {
-    const corpus = build(records, { adjacency: true, shapesPerChunk: 700 });
+    const corpus = build(records, { form: "adjacency", shapesPerChunk: 700 });
     const file = path.join(tmp, "adj.shapes");
     writeShapeStore(corpus.shapes, file);
     const store = openShapeStore(file);
     try {
-      const first = [...store.chunks()][0] as ShapeChunk;
+      const first = linkChunk([...store.chunks()][0]!);
       expect(first.adjOff).toBeDefined();
       expect(resultsOf({ ...corpus, shapes: store }, queries)).toEqual(want);
     } finally {
@@ -168,14 +173,15 @@ describe("shape patterns with adjacency equal the oracle and the plain engine", 
   });
 
   it("file store streams the adjacency it was given", () => {
-    const corpus = build(records.slice(0, 1500), { adjacency: true, shapesPerChunk: 400 });
+    const corpus = build(records.slice(0, 1500), { form: "adjacency", shapesPerChunk: 400 });
     const file = path.join(tmp, "stream.shapes");
     writeShapeStore(corpus.shapes, file);
     const store = openShapeStore(file);
     try {
-      const given = [...corpus.shapes.chunks()];
+      const given = [...corpus.shapes.chunks()].map(linkChunk);
       let i = 0;
-      for (const chunk of store.chunks()) {
+      for (const streamed of store.chunks()) {
+        const chunk = linkChunk(streamed);
         const g = given[i++]!;
         expect(Array.from(chunk.adjOff!)).toEqual(Array.from(g.adjOff!));
         expect(Array.from(chunk.adj!)).toEqual(Array.from(g.adj!));
@@ -192,7 +198,7 @@ describe("shape patterns with adjacency equal the oracle and the plain engine", 
     writeShapeStore(corpus.shapes, file);
     const store = openShapeStore(file);
     try {
-      expect(([...store.chunks()][0] as ShapeChunk).adj).toBeUndefined();
+      expect(linkChunk([...store.chunks()][0]!).adj).toBeUndefined();
       expect(resultsOf({ ...corpus, shapes: store }, queries)).toEqual(want);
     } finally {
       store.close();
@@ -215,25 +221,25 @@ describe("synthetic builds with adjacency", () => {
   }, 60_000);
 
   it("serial, in memory", () => {
-    const built = buildCorpusSerial(knobs, { adjacency: true });
+    const built = buildCorpusSerial(knobs, { form: "adjacency" });
     expect(resultsOf(built.corpus, all)).toEqual(expected);
     expect(resultsOf(buildCorpusSerial(knobs).corpus, all)).toEqual(expected);
   });
 
   it("serial, file-backed", () => {
-    const built = buildCorpusSerial(knobs, { adjacency: true, shapeFile: path.join(tmp, "serial.shapes") });
+    const built = buildCorpusSerial(knobs, { form: "adjacency", shapeFile: path.join(tmp, "serial.shapes") });
     expect(resultsOf(built.corpus, all)).toEqual(expected);
     built.close();
   });
 
   it("parallel, in memory", async () => {
-    const built = await buildCorpusParallel(knobs, { threads: 2, shared: false, adjacency: true });
+    const built = await buildCorpusParallel(knobs, { threads: 2, shared: false, form: "adjacency" });
     expect(resultsOf(built.corpus, all)).toEqual(expected);
     built.close();
   }, 30_000);
 
   it("parallel, shared and file-backed", async () => {
-    const built = await buildCorpusParallel(knobs, { threads: 2, shared: true, adjacency: true, shapeFile: path.join(tmp, "par.shapes") });
+    const built = await buildCorpusParallel(knobs, { threads: 2, shared: true, form: "adjacency", shapeFile: path.join(tmp, "par.shapes") });
     expect(resultsOf(built.corpus, all)).toEqual(expected);
     built.close();
   }, 30_000);
@@ -241,7 +247,7 @@ describe("synthetic builds with adjacency", () => {
   it("parallel with a shape pool", async () => {
     const pooled: SynthKnobs = { ...knobs, n: 20_000, uniqueShapes: false, poolSize: 50 };
     const plain = buildCorpusSerial(pooled);
-    const built = await buildCorpusParallel(pooled, { threads: 2, shared: false, adjacency: true });
+    const built = await buildCorpusParallel(pooled, { threads: 2, shared: false, form: "adjacency" });
     expect(resultsOf(built.corpus, all)).toEqual(resultsOf(plain.corpus, all));
     built.close();
   }, 30_000);

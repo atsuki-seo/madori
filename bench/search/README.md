@@ -12,7 +12,8 @@ It is a prototype for a madori-specific store. It is not part of the conformant 
 | `gen-doc.ts` | `generateDocument`: a resolved madori document built from one layout. It passes `validate` with no error. |
 | `ingest.ts` | Turning a resolved document into `UnitRecord`s through the core `build`. |
 | `columnar.ts` | `CorpusBuilder`, `decode`, and the columnar query engine. |
-| `shape.ts` | The shape-pattern engine over `ShapeChunk`s. |
+| `shape.ts` | The shape-pattern engine over `ShapeChunk`s, and `factKey`, the canonical key of a pattern. |
+| `facts.ts` | Shape facts: one pattern evaluated over every row, kept as bitsets. |
 | `shape-file.ts` | A shape store on disk that streams chunk by chunk. |
 | `oracle.ts` | A naive query engine over `UnitRecord`s. It imports only `model.ts`. |
 | `synth.ts` | Large synthetic `UnitRecord` streams from knobs and a seed, built in worker threads. |
@@ -42,20 +43,32 @@ The exit code is 1 when any query result differs from the oracle.
 
 ```sh
 node --experimental-transform-types bench/search/compare.ts --n 16000000 --variants base,bitmaps,adjacency,parallel,all
+node --experimental-transform-types bench/search/compare.ts --n 4000000 --variants all,compact,compact+cache
+node --experimental-transform-types bench/search/compare.ts --n 1000000 --variants all,plan-all,compact+cache,full
 ```
 
-`compare.ts` builds the realistic scenario's data once per variant family, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's. `--disk` keeps the shapes in a file instead of memory.
+`compare.ts` builds the realistic scenario's data once per shape form, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's.
 
-| Variant | Engine |
-| --- | --- |
-| `base` | The plain engine on one thread. |
-| `bitmaps`, `adjacency` | The plain engine with value bitmaps, or with adjacency tables. |
-| `parallel`, `all` | `QueryPool`, plain or with bitmaps and adjacency. |
-| `popcount` | `base` without the digest in measured runs. |
-| `blocks` | `base` with block summaries. |
-| `sorted` | `base` with sort permutations. |
-| `plan` | `base` with sort permutations, block summaries, and no digest in measured runs. |
-| `plan-all` | `all` with sort permutations, block summaries, and no digest in measured runs. |
+| Variant | Shape form | Bitmaps | Threads | Block summaries and sort permutations | Shape facts | Digest in measured runs |
+| --- | --- | --- | --- | --- | --- | --- |
+| `base` | `links` | no | 1 | no | no | yes |
+| `bitmaps` | `links` | yes | 1 | no | no | yes |
+| `adjacency` | `adjacency` | no | 1 | no | no | yes |
+| `parallel` | `links` | no | pool | no | no | yes |
+| `all` | `adjacency` | yes | pool | no | no | yes |
+| `popcount` | `links` | no | 1 | no | no | no |
+| `blocks` | `links` | no | 1 | summaries only | no | yes |
+| `sorted` | `links` | no | 1 | permutations only | no | yes |
+| `plan` | `links` | no | 1 | both | no | no |
+| `plan-all` | `adjacency` | yes | pool | both | no | no |
+| `compact` | `compact` | yes | pool | no | no | yes |
+| `compact+cache` | `compact` | yes | pool | no | every shape leaf of the chosen queries | yes |
+| `full` | `compact` | yes | pool | both | every shape leaf of the chosen queries | no |
+
+Before the queries run, `compact+cache` and `full` promote each distinct shape leaf once per warmup and measured round, and the summary reports the time of each promotion: the cost of adding a new shape fact. Both use the same facts.
+The summary also reports the bytes of each shape store.
+`--disk` keeps the `links` and `adjacency` shapes in a file instead of memory. Compact shapes always stay in memory.
+`--pool-size <k>` draws every row's shape from a pool of `k` shapes (`uniqueShapes: false`) instead of giving each row its own.
 
 Before the measured rounds, each query runs once on every variant with the digest, and that run is checked against the first variant's in full.
 Measured runs are checked on the count and the page, and on the digest when both carry one.
@@ -87,7 +100,14 @@ The columnar form of a record stream. `CorpusBuilder` builds it, and nothing cha
 Unknown values use sentinels: `UNKNOWN_U8`, `UNKNOWN_U32`, `UNKNOWN_I16`, and `TRI_UNKNOWN` for the two booleans.
 Feature bit `i` of `featLo` is `FEATURES[i]`, and bit `i` of `featHi` is `FEATURES[32 + i]`.
 
-Shapes live in a `ShapeStore` of `ShapeChunk`s in CSR form, so a store larger than memory can stream from disk.
+`Corpus.generation` names one build. Two builds of the same records get different generations.
+
+Shapes live in a `ShapeStore` of `ShapeChunk`s in CSR form. The builder option `form` picks one of three forms:
+
+- `links` (the default): a `LinkChunk` holds the link table `linkA` and `linkB`. It can stream from disk (`shape-file.ts`).
+- `adjacency`: a `LinkChunk` with the link table and a precomputed adjacency table (below).
+- `compact`: a `CompactChunk` holds no link table, only the adjacency. It lives in memory only.
+
 Each chunk carries a 64-bit Bloom mask per shape, two words at `2*i` and `2*i + 1`.
 The mask holds `pairBit(kindA, kindB)` for every link's unordered kind pair.
 A clear bit proves that a pair is absent. A set bit proves nothing.
@@ -126,6 +146,7 @@ The result has the total `count`, the `ids` of rows `offset` to `offset + limit 
 - `bitmaps` passes `ValueBitmaps`, one bitset over all rows per value: per layout code, per `DIR8` index with index 8 for unknown, per `TRI_*` value of `corner` and `topFloor`, per feature, and one known-bitset for each of `floor`, `rentYen` and `walkMin`. Word `i` covers rows `32i` to `32i + 31`. Results must equal the results without bitmaps.
 - `summaries` passes `BlockSummaries`. A `range` leaf answers a block at once when every known value of the block is outside the range or inside it, and reads the rows otherwise. The minimum and maximum cover known values only.
 - `sorts` passes `SortIndexes` and switches to the planned path: the query writes its matches into one bitset over all rows, counts them by popcount, and takes the page from the bitset. With `orderBy`, it either gathers the matches and sorts them, or reads the field's permutation in sort order until the page is full, whichever it estimates as fewer steps.
+- `facts` passes `ShapeFacts` (below).
 - `hitHash: false` skips the digest.
 
 A `SortIndex` holds `perm`, every row id ordered by the field's value with ties by id, and the rows with an unknown value after them in id order. `known` is the number of rows with a known value.
@@ -134,12 +155,26 @@ A descending read takes runs of equal values from the last to the first and read
 A `QueryPool` created with `sorts` runs every query on the planned path. Each worker writes its rows' matches into a bitset shared by the pool.
 A page that reading the permutation from the start would reach slowly is found instead by splitting the permutation into parts, counting each part's matches on the workers, and reading only the part that holds `offset`.
 
-A `ShapeChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `adjacency` is set.
+Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
+
+A `LinkChunk` may carry `adjOff` and `adj`, a precomputed adjacency table per node, built when the builder option `form` is `adjacency`.
 `adjOff` has one entry per node of the chunk plus one, indexed like `nodeKind`, and the neighbours of node `j` are `adj[adjOff[j]]` to `adj[adjOff[j + 1] - 1]`: local node indices, sorted and without repeats.
 A self-link lists the node once in its own list.
 Shape patterns must give the same results with and without the table.
 
-Bitmaps belong to the corpus they were built from. A parallel build numbers layout codes in the order its blocks arrive, so two builds of the same records can disagree, and `runQuery` refuses bitmaps whose layout dictionary differs from the corpus's.
+A `CompactChunk` stores per node its kind (`nodeKind`) and its count of distinct neighbours (`degree`), both u8, and per shape the start of its neighbour lists (`adjStart`).
+A shape with fewer than `WIDE_NODES` (256) nodes keeps its neighbour lists in `adj` as u8 local indices, node by node, sorted and without repeats.
+A larger shape keeps them in `wide` as u16 instead: its node degrees from `adjStart`, then its neighbour lists. Its `degree` entries are 0.
+A compact shape has at most 65,535 nodes. `decode` refuses a compact store, because the store does not keep repeated links.
+
+### Shape facts
+
+A `ShapeFact` is one shape pattern evaluated over every row: `T` and `U`, one bit per row each, word `i` covering rows `32i` to `32i + 31`, with no bit set past `n`.
+A row is true when its `T` bit is set and unknown when its `U` bit is set. Today the matcher never answers unknown, so promoted facts have an empty `U`.
+`ShapeFacts` holds facts by `factKey(pattern)` for one corpus generation. `factKey` sorts and deduplicates kind lists, and orders the two sides of `noLink`, which is symmetric.
+`RunOptions.facts` replaces each `shape` leaf whose key it holds by a bitset leaf, so the leaf obeys the Kleene table above, under `not` too.
+`runQuery` refuses facts of another generation or another row count.
+`promote` builds a fact on one thread, and `QueryPool.promote` builds it on every worker, each writing the words of its own rows into shared memory.
 
 ### Budget
 

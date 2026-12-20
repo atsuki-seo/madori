@@ -196,6 +196,23 @@ export function evalShape(chunk: ShapeChunk, local: number, cs: CompiledShape, t
         }
         return true;
       }
+      if (chunk.form === "compact" && m < WIDE_NODES) {
+        const deg = chunk.degree;
+        const list = chunk.adj;
+        let p = chunk.adjStart[local] as number;
+        for (let i = 0; i < m; i++) {
+          const end = p + (deg[n0 + i] as number);
+          if (from[kinds[n0 + i] as number] === 1) {
+            ticker.tick();
+            for (let e = p; e < end; e++) {
+              ticker.tick();
+              if (to[kinds[n0 + (list[e] as number)] as number] === 1) return false;
+            }
+          }
+          p = end;
+        }
+        return true;
+      }
       const { offs, list, ob } = neighboursOf(chunk, local, n0, m);
       for (let i = 0; i < m; i++) {
         if (from[kinds[n0 + i] as number] !== 1) continue;

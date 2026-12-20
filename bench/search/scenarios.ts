@@ -99,6 +99,13 @@ const broad = (cal: Calibration): Pred =>
     { op: "range", field: "rentYen", max: cal.rentYen(0.5) },
     { op: "range", field: "walkMin", max: 10 },
   );
+export const orHeavy = (cal: Calibration): Pred =>
+  or(
+    and({ op: "in", field: "layout", values: cal.layouts.slice(1, 3) }, { op: "range", field: "walkMin", max: 5 }),
+    and({ op: "hasAny", values: ["floor_heating", "dishwasher"] }, { op: "in", field: "dir8", values: ["S"] }),
+    and({ op: "is", field: "topFloor", value: true }, { op: "range", field: "floorAreaMm2", min: cal.floorAreaMm2(0.9) }),
+    not({ op: "known", field: "walkMin" }),
+  );
 const TOILET_OFF_LIVING = shape({ kind: "noLink", from: ["toilet"], to: [...HABITABLE, ...KITCHEN] });
 
 export const attributeQueries = (n: number, cal: Calibration): Query[] => [
@@ -114,19 +121,16 @@ export const attributeQueries = (n: number, cal: Calibration): Query[] => [
   page("A3-all-match", and()),
   page("A4-no-match", { op: "range", field: "rentYen", max: -1 }),
   page("A5-half", { op: "range", field: "rentYen", max: cal.rentYen(0.714) }),
-  page(
-    "A6-or-heavy",
-    or(
-      and({ op: "in", field: "layout", values: cal.layouts.slice(1, 3) }, { op: "range", field: "walkMin", max: 5 }),
-      and({ op: "hasAny", values: ["floor_heating", "dishwasher"] }, { op: "in", field: "dir8", values: ["S"] }),
-      and({ op: "is", field: "topFloor", value: true }, { op: "range", field: "floorAreaMm2", min: cal.floorAreaMm2(0.9) }),
-      not({ op: "known", field: "walkMin" }),
-    ),
-  ),
+  page("A6-or-heavy", orHeavy(cal)),
   page("A7a-not-corner", not({ op: "is", field: "corner", value: true })),
   page("A7b-not-corner-or-unknown", or(not({ op: "is", field: "corner", value: true }), not({ op: "known", field: "corner" }))),
   page("A8-deep-page", and(), { orderBy: { field: "floorAreaMm2", dir: "desc" }, offset: Math.floor(n / 2) }),
 ];
+
+export const FILTERED_DEEP_PAGE = "A9-or-heavy-deep-page";
+
+export const filteredDeepPage = (cal: Calibration, matches: number): Query =>
+  page(FILTERED_DEEP_PAGE, orHeavy(cal), { orderBy: { field: "rentYen", dir: "desc" }, offset: Math.floor(matches / 2) });
 
 export const shapeQueries = (cal: Calibration): Query[] => [
   page("S1-toilet-off-living", TOILET_OFF_LIVING),

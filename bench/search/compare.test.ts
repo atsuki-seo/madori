@@ -28,6 +28,7 @@ describe("compare", () => {
       expect(new Set(rows.map((r) => r.variant))).toEqual(new Set(VARIANTS));
       expect(rows.some((r) => (r.count ?? 0) > 0)).toBe(true);
       expect(fs.readFileSync(path.join(out, "summary.md"), "utf8")).toContain("| 140000 | S2-rooms-without-kitchen |");
+      expect(rows.find((r) => r.query === "A9-or-heavy-deep-page")?.count).toBeGreaterThan(0);
     }, 120_000);
   }
 });

@@ -4,19 +4,24 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { buildBitmaps, bitmapBytes } from "./bitmaps.ts";
-import { runQuery } from "./columnar.ts";
-import { BudgetExceeded, type Corpus, type Query, type QueryResult, type ValueBitmaps } from "./model.ts";
+import { runQuery, type RunOptions } from "./columnar.ts";
+import { BudgetExceeded, type BlockSummaries, type Corpus, type Query, type QueryResult, type SortIndexes, type ValueBitmaps } from "./model.ts";
 import { QueryPool } from "./parallel.ts";
 import { percentile } from "./report.ts";
-import { attributeQueries, CALIBRATION_IDS, calibrate, SCENARIOS, shapeQueries, type SynthKnobs } from "./scenarios.ts";
+import { attributeQueries, CALIBRATION_IDS, calibrate, FILTERED_DEEP_PAGE, filteredDeepPage, orHeavy, SCENARIOS, shapeQueries, type SynthKnobs } from "./scenarios.ts";
 import { openShapeStore, writeShapeStore } from "./shape-file.ts";
+import { buildSortIndexes, sortIndexBytes } from "./sorted.ts";
+import { buildBlockSummaries, summaryBytes } from "./summaries.ts";
 import { buildCorpusParallel, synthesize, type BuiltCorpus } from "./synth.ts";
 
-export const VARIANTS = ["base", "bitmaps", "adjacency", "parallel", "all"] as const;
+export const VARIANTS = ["base", "bitmaps", "adjacency", "parallel", "all", "popcount", "blocks", "sorted", "plan", "plan-all"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
+const PLAIN: readonly Variant[] = ["base", "bitmaps", "parallel", "popcount", "blocks", "sorted", "plan"];
+const NO_DIGEST: readonly Variant[] = ["popcount", "plan", "plan-all"];
+
 interface Engines {
-  run(v: Variant, q: Query, budgetMs: number): Promise<QueryResult | null>;
+  run(v: Variant, q: Query, budgetMs: number, check: boolean): Promise<QueryResult | null>;
   close(): Promise<void>;
 }
 
@@ -45,11 +50,11 @@ async function build(k: SynthKnobs, adjacency: boolean, opts: { threads: number;
 }
 
 async function engines(variants: readonly Variant[], k: SynthKnobs, opts: { threads: number; synthThreads: number; dir?: string }, log: (s: string) => void): Promise<Engines> {
-  const needPlain = variants.some((v) => v === "base" || v === "bitmaps" || v === "parallel");
-  const needAdj = variants.some((v) => v === "adjacency" || v === "all");
+  const needPlain = variants.some((v) => PLAIN.includes(v));
+  const needAdj = variants.some((v) => v === "adjacency" || v === "all" || v === "plan-all");
   const plain = needPlain ? await build(k, false, { threads: opts.synthThreads, ...(opts.dir === undefined ? {} : { dir: opts.dir }) }, log) : null;
   const adj = needAdj ? await build(k, true, { threads: opts.synthThreads, ...(opts.dir === undefined ? {} : { dir: opts.dir }) }, log) : null;
-  const wantBitmaps = variants.includes("bitmaps") || variants.includes("all");
+  const wantBitmaps = variants.includes("bitmaps") || variants.includes("all") || variants.includes("plan-all");
   const bitmapsOf = (b: Built | null): ValueBitmaps | undefined => {
     if (!wantBitmaps || b === null) return undefined;
     const t0 = performance.now();
@@ -58,15 +63,30 @@ async function engines(variants: readonly Variant[], k: SynthKnobs, opts: { thre
     return bm;
   };
   const plainBitmaps = variants.includes("bitmaps") ? bitmapsOf(plain) : undefined;
-  const adjBitmaps = variants.includes("all") ? bitmapsOf(adj) : undefined;
-  const poolFor = (b: Built, bitmaps: ValueBitmaps | undefined) =>
+  const adjBitmaps = variants.includes("all") || variants.includes("plan-all") ? bitmapsOf(adj) : undefined;
+  const planOf = (b: Built | null, wanted: boolean): { sorts: SortIndexes; summaries: BlockSummaries } | null => {
+    if (!wanted || b === null) return null;
+    const t0 = performance.now();
+    const sorts = buildSortIndexes(b.corpus, { shared: true });
+    const t1 = performance.now();
+    const summaries = buildBlockSummaries(b.corpus);
+    log(
+      `sort permutations in ${((t1 - t0) / 1000).toFixed(2)} s, ${(sortIndexBytes(sorts) / 2 ** 20).toFixed(0)} MiB; block summaries in ${((performance.now() - t1) / 1000).toFixed(2)} s, ${(summaryBytes(summaries) / 2 ** 10).toFixed(0)} KiB`,
+    );
+    return { sorts, summaries };
+  };
+  const plainPlan = planOf(plain, variants.some((v) => v === "blocks" || v === "sorted" || v === "plan"));
+  const adjPlan = planOf(adj, variants.includes("plan-all"));
+  const poolFor = (b: Built, bitmaps: ValueBitmaps | undefined, plan: { sorts: SortIndexes; summaries: BlockSummaries } | null) =>
     QueryPool.create(b.corpus, {
       threads: opts.threads,
       ...(b.file === undefined ? {} : { shapeFile: b.file }),
       ...(bitmaps === undefined ? {} : { bitmaps }),
+      ...(plan === null ? {} : plan),
     });
-  const parallel = variants.includes("parallel") && plain !== null ? await poolFor(plain, undefined) : null;
-  const all = variants.includes("all") && adj !== null ? await poolFor(adj, adjBitmaps) : null;
+  const parallel = variants.includes("parallel") && plain !== null ? await poolFor(plain, undefined, null) : null;
+  const all = variants.includes("all") && adj !== null ? await poolFor(adj, adjBitmaps, null) : null;
+  const planAll = variants.includes("plan-all") && adj !== null ? await poolFor(adj, adjBitmaps, adjPlan) : null;
   const guard = async (f: () => QueryResult | Promise<QueryResult>): Promise<QueryResult | null> => {
     try {
       return await f();
@@ -76,24 +96,37 @@ async function engines(variants: readonly Variant[], k: SynthKnobs, opts: { thre
     }
   };
   return {
-    run: (v, q, budgetMs) => {
+    run: (v, q, budgetMs, check) => {
       const budget = { deadline: performance.now() + budgetMs };
+      const hitHash = check || !NO_DIGEST.includes(v);
+      const plainRun = (o: RunOptions) => guard(() => runQuery(plain!.corpus, q, budget, { ...o, hitHash }));
       switch (v) {
         case "base":
-          return guard(() => runQuery(plain!.corpus, q, budget));
+          return plainRun({});
         case "bitmaps":
-          return guard(() => runQuery(plain!.corpus, q, budget, { bitmaps: plainBitmaps! }));
+          return plainRun({ bitmaps: plainBitmaps! });
         case "adjacency":
           return guard(() => runQuery(adj!.corpus, q, budget));
         case "parallel":
           return guard(() => parallel!.run(q, budget));
         case "all":
           return guard(() => all!.run(q, budget));
+        case "popcount":
+          return plainRun({});
+        case "blocks":
+          return plainRun({ summaries: plainPlan!.summaries });
+        case "sorted":
+          return plainRun({ sorts: plainPlan!.sorts });
+        case "plan":
+          return plainRun(plainPlan!);
+        case "plan-all":
+          return guard(() => planAll!.run(q, budget, { hitHash }));
       }
     },
     close: async () => {
       await parallel?.close();
       await all?.close();
+      await planAll?.close();
       plain?.close();
       adj?.close();
     },
@@ -110,7 +143,8 @@ interface Row {
   readonly overruns: number;
 }
 
-const same = (a: QueryResult, b: QueryResult) => a.count === b.count && a.hitHash === b.hitHash && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i]);
+const same = (a: QueryResult, b: QueryResult) =>
+  a.count === b.count && (a.hitHash === undefined || b.hitHash === undefined || a.hitHash === b.hitHash) && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i]);
 
 export async function compare(opts: {
   readonly ns: readonly number[];
@@ -138,22 +172,34 @@ export async function compare(opts: {
     const dir = opts.disk ? fs.mkdtempSync(path.join(os.tmpdir(), "madori-compare-")) : undefined;
     const e = await engines(opts.variants, k, { threads: opts.threads, synthThreads: opts.synthThreads, ...(dir === undefined ? {} : { dir }) }, opts.log);
     try {
-      for (const q of [...attributeQueries(n, cal), ...shapeQueries(cal)].filter((x) => opts.queries === undefined || opts.queries.includes(x.id))) {
+      const wanted = (id: string) => opts.queries === undefined || opts.queries.includes(id);
+      const deep: Query[] = [];
+      if (wanted(FILTERED_DEEP_PAGE)) {
+        const matches = await e.run(opts.variants[0]!, { id: "A6-count", where: orHeavy(cal), offset: 0, limit: 0 }, opts.budgetMs, true);
+        deep.push(filteredDeepPage(cal, matches?.count ?? 0));
+      }
+      for (const q of [...attributeQueries(n, cal), ...deep, ...shapeQueries(cal)].filter((x) => wanted(x.id))) {
         const times = new Map<Variant, number[]>(opts.variants.map((v) => [v, []]));
         const mism = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
         const over = new Map<Variant, number>(opts.variants.map((v) => [v, 0]));
         let reference: QueryResult | null = null;
+        for (const v of opts.variants) {
+          const res = await e.run(v, q, opts.budgetMs, true);
+          if (res === null) continue;
+          if (reference === null) reference = res;
+          else if (!same(res, reference)) {
+            mism.set(v, mism.get(v)! + 1);
+            opts.log(`MISMATCH n=${n} ${q.id} ${v} check: count ${res.count} vs ${reference.count}`);
+          }
+        }
         const rounds = opts.warmup + opts.runs;
         for (let r = 0; r < rounds; r++) {
           const order = opts.variants.map((_, i) => opts.variants[(i + r) % opts.variants.length]!);
           for (const v of order) {
             const t0 = performance.now();
-            const res = await e.run(v, q, opts.budgetMs);
+            const res = await e.run(v, q, opts.budgetMs, false);
             const ms = performance.now() - t0;
-            if (r < opts.warmup) {
-              if (res !== null && v === opts.variants[0]) reference ??= res;
-              continue;
-            }
+            if (r < opts.warmup) continue;
             times.get(v)!.push(ms);
             if (res === null) over.set(v, over.get(v)! + 1);
             else if (reference === null) reference = res;

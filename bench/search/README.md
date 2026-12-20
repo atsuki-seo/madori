@@ -46,6 +46,21 @@ node --experimental-transform-types bench/search/compare.ts --n 16000000 --varia
 
 `compare.ts` builds the realistic scenario's data once per variant family, runs every attribute and shape query on each variant in rotating order, and fails when a variant's result differs from the first variant's. `--disk` keeps the shapes in a file instead of memory.
 
+| Variant | Engine |
+| --- | --- |
+| `base` | The plain engine on one thread. |
+| `bitmaps`, `adjacency` | The plain engine with value bitmaps, or with adjacency tables. |
+| `parallel`, `all` | `QueryPool`, plain or with bitmaps and adjacency. |
+| `popcount` | `base` without the digest in measured runs. |
+| `blocks` | `base` with block summaries. |
+| `sorted` | `base` with sort permutations. |
+| `plan` | `base` with sort permutations, block summaries, and no digest in measured runs. |
+| `plan-all` | `all` with sort permutations, block summaries, and no digest in measured runs. |
+
+Before the measured rounds, each query runs once on every variant with the digest, and that run is checked against the first variant's in full.
+Measured runs are checked on the count and the page, and on the digest when both carry one.
+Besides the scenario's queries, compare runs `A9-or-heavy-deep-page`: the A6 condition, sorted by rent descending, at an offset of half its match count.
+
 The script runs under plain `node --experimental-transform-types`, not tsx.
 tsx keeps function names by wrapping closures, and the wrapper took about 13% of the self time in a profile.
 

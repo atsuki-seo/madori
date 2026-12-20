@@ -3,12 +3,15 @@ import {
   FEATURES,
   HitHasher,
   NODE_KINDS,
+  TRI_FALSE,
+  TRI_TRUE,
   TRI_UNKNOWN,
   UNKNOWN_I16,
   UNKNOWN_U32,
   UNKNOWN_U8,
   pairBit,
 } from "./model.ts";
+import { UNKNOWN_DIR8 } from "./bitmaps.ts";
 import type { Budget, Corpus, NumField, Pred, Query, QueryResult, ShapeChunk, ShapeStore, UnitRecord, ValueBitmaps } from "./model.ts";
 import { Ticker, compileShape, evalShape } from "./shape.ts";
 import type { CompiledShape } from "./shape.ts";
@@ -382,6 +385,13 @@ type Node = Out &
     | { readonly op: "lut8"; readonly col: Uint8Array; readonly lut: Uint8Array; readonly shapeCost: number }
     | { readonly op: "lut16"; readonly col: Uint16Array; readonly lut: Uint8Array; readonly shapeCost: number }
     | {
+        readonly op: "bits";
+        readonly mode: "or" | "and" | "not";
+        readonly sets: readonly Uint32Array[];
+        readonly unk: Uint32Array | null;
+        readonly shapeCost: number;
+      }
+    | {
         readonly op: "known";
         readonly col: ArrayLike<number>;
         readonly unk: number;
@@ -432,33 +442,43 @@ const numCols = (c: Corpus): Record<NumField, { col: ArrayLike<number>; unk: num
   walkMin: { col: c.walkMin, unk: UNKNOWN_U8 },
 });
 
-function compile(p: Pred, c: Corpus): Node {
+function bits(out: Out, mode: "or" | "and" | "not", sets: readonly Uint32Array[], unk: Uint32Array | null = null): Node {
+  return { ...out, op: "bits", mode, sets, unk, shapeCost: 0 };
+}
+
+function compile(p: Pred, c: Corpus, bm: ValueBitmaps | undefined): Node {
   const out = newOut();
   switch (p.op) {
     case "and":
     case "or": {
-      const kids = p.of.map((k) => compile(k, c));
+      const kids = p.of.map((k) => compile(k, c, bm));
       kids.sort((a, b) => a.shapeCost - b.shapeCost);
       return { ...out, op: p.op, kids, act: new Uint32Array(WORDS), shapeCost: Math.max(0, ...kids.map((k) => k.shapeCost)) };
     }
     case "not": {
-      const kid = compile(p.of, c);
+      const kid = compile(p.of, c, bm);
       return { ...out, op: "not", kid, shapeCost: kid.shapeCost };
     }
     case "known": {
       switch (p.field) {
         case "layout": {
+          if (bm !== undefined) {
+            const nil = c.layoutDict.indexOf(null);
+            return nil < 0 ? bits(out, "and", []) : bits(out, "not", [bm.layout[nil] as Uint32Array]);
+          }
           const lut = new Uint8Array(c.layoutDict.length);
           c.layoutDict.forEach((v, i) => (lut[i] = v === null ? 0 : 1));
           return { ...out, op: "lut16", col: c.layoutCode, lut, shapeCost: 0 };
         }
         case "dir8": {
+          if (bm !== undefined) return bits(out, "not", [bm.dir8[UNKNOWN_DIR8] as Uint32Array]);
           const lut = new Uint8Array(256).fill(1);
           lut[UNKNOWN_U8] = 0;
           return { ...out, op: "lut8", col: c.dir8, lut, shapeCost: 0 };
         }
         case "corner":
         case "topFloor": {
+          if (bm !== undefined) return bits(out, "not", [bm[p.field][TRI_UNKNOWN] as Uint32Array]);
           const lut = new Uint8Array(256);
           lut[0] = 1;
           lut[1] = 1;
@@ -467,6 +487,7 @@ function compile(p: Pred, c: Corpus): Node {
         case "floor":
         case "rentYen":
         case "walkMin": {
+          if (bm !== undefined) return bits(out, "or", [bm.known[p.field]]);
           const { col, unk } = numCols(c)[p.field];
           return { ...out, op: "known", col, unk, shapeCost: 0 };
         }
@@ -476,9 +497,22 @@ function compile(p: Pred, c: Corpus): Node {
     case "in": {
       if (p.field === "layout") {
         const want = new Set(p.values);
+        if (bm !== undefined) {
+          const nil = c.layoutDict.indexOf(null);
+          const sets = c.layoutDict.flatMap((v, i) => (v !== null && want.has(v) ? [bm.layout[i] as Uint32Array] : []));
+          return bits(out, "or", sets, nil < 0 ? null : (bm.layout[nil] as Uint32Array));
+        }
         const lut = new Uint8Array(c.layoutDict.length);
         c.layoutDict.forEach((v, i) => (lut[i] = v === null ? 2 : want.has(v) ? 1 : 0));
         return { ...out, op: "lut16", col: c.layoutCode, lut, shapeCost: 0 };
+      }
+      if (bm !== undefined) {
+        const wanted = new Set<number>();
+        for (const v of p.values) {
+          const d = DIR8_INDEX.get(v);
+          if (d !== undefined) wanted.add(d);
+        }
+        return bits(out, "or", [...wanted].map((d) => bm.dir8[d] as Uint32Array), bm.dir8[UNKNOWN_DIR8] as Uint32Array);
       }
       const lut = new Uint8Array(256);
       lut[UNKNOWN_U8] = 2;
@@ -493,6 +527,10 @@ function compile(p: Pred, c: Corpus): Node {
       return { ...out, op: "range", col, unk, min: p.min ?? -Infinity, max: p.max ?? Infinity, shapeCost: 0 };
     }
     case "is": {
+      if (bm !== undefined) {
+        const maps = bm[p.field];
+        return bits(out, "or", [maps[p.value ? TRI_TRUE : TRI_FALSE] as Uint32Array], maps[TRI_UNKNOWN] as Uint32Array);
+      }
       const lut = new Uint8Array(256);
       lut[p.value ? 1 : 0] = 1;
       lut[TRI_UNKNOWN] = 2;
@@ -511,6 +549,13 @@ function compile(p: Pred, c: Corpus): Node {
       }
       if (p.op === "hasAll" && missing) return { ...out, op: "const", value: false, shapeCost: 0 };
       if (p.op === "hasAny" && lo === 0 && hi === 0) return { ...out, op: "const", value: false, shapeCost: 0 };
+      if (bm !== undefined) {
+        const sets: Uint32Array[] = [];
+        for (let bit = 0; bit < 64; bit++) {
+          if (((bit < 32 ? lo : hi) >>> bit % 32) & 1) sets.push(bm.features[bit] as Uint32Array);
+        }
+        return bits(out, p.op === "hasAll" ? "and" : "or", sets);
+      }
       return { ...out, op: "feat", all: p.op === "hasAll", lo, hi, shapeCost: 0 };
     }
     case "shape": {
@@ -608,6 +653,9 @@ function evalNode(n: Node, x: Ctx, alive: Uint32Array): void {
     case "lut16":
       lutLeaf16(n.col, n.lut, T, U, x);
       return;
+    case "bits":
+      bitsLeaf(n, x);
+      return;
     case "known": {
       const { col, unk } = n;
       const { start, len } = x;
@@ -663,6 +711,29 @@ function evalNode(n: Node, x: Ctx, alive: Uint32Array): void {
       shapeLeaf(n, x, alive);
       return;
   }
+}
+
+function bitsLeaf(n: Node & { op: "bits" }, x: Ctx): void {
+  const { T, U, sets, unk, mode } = n;
+  const { nw, len } = x;
+  const g = x.start >>> 5;
+  const first = sets[0];
+  if (first === undefined) {
+    if (mode === "and") T.fill(0xffffffff, 0, nw);
+    else T.fill(0, 0, nw);
+  } else if (mode === "not") {
+    for (let w = 0; w < nw; w++) T[w] = ~(first[g + w] as number);
+  } else {
+    T.set(first.subarray(g, g + nw));
+    for (let k = 1; k < sets.length; k++) {
+      const s = sets[k] as Uint32Array;
+      if (mode === "or") for (let w = 0; w < nw; w++) T[w] = (T[w] as number) | (s[g + w] as number);
+      else for (let w = 0; w < nw; w++) T[w] = (T[w] as number) & (s[g + w] as number);
+    }
+  }
+  if ((len & 31) !== 0) T[nw - 1] = (T[nw - 1] as number) & ((1 << (len & 31)) - 1);
+  if (unk === null) U.fill(0, 0, nw);
+  else U.set(unk.subarray(g, g + nw));
 }
 
 function lutLeaf(col: Uint8Array, lut: Uint8Array, T: Uint32Array, U: Uint32Array, x: Ctx): void {
@@ -856,9 +927,9 @@ export interface RunOptions {
   readonly bitmaps?: ValueBitmaps;
 }
 
-export function runQuery(c: Corpus, q: Query, budget: Budget, _opts: RunOptions = {}): QueryResult {
+export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
   const ticker = new Ticker(q.id, budget.deadline);
-  const root = compile(q.where, c);
+  const root = compile(q.where, c, opts.bitmaps);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
   const collector = makeCollector(c, q);
   const hasher = new HitHasher();

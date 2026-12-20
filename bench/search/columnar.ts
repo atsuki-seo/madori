@@ -17,7 +17,7 @@ export interface IndexedShapeStore extends ShapeStore {
   chunkOf(shapeId: number): ShapeChunk;
 }
 
-const BLOCK = 65536;
+export const BLOCK = 65536;
 const WORDS = BLOCK / 32;
 const HEAP_LIMIT = 8192;
 
@@ -735,6 +735,15 @@ interface Collector {
   page(): number[];
 }
 
+export function sortKey(c: Corpus, orderBy: NonNullable<Query["orderBy"]>): (id: number) => number {
+  const { col, unk } = numCols(c)[orderBy.field];
+  const sign = orderBy.dir === "asc" ? 1 : -1;
+  return (id) => {
+    const v = col[id] as number;
+    return v === unk ? Infinity : sign * v;
+  };
+}
+
 function makeCollector(c: Corpus, q: Query): Collector {
   const offset = Math.max(0, q.offset);
   const limit = Math.max(0, q.limit);
@@ -750,12 +759,7 @@ function makeCollector(c: Corpus, q: Query): Collector {
       page: () => ids,
     };
   }
-  const { col, unk } = numCols(c)[q.orderBy.field];
-  const sign = q.orderBy.dir === "asc" ? 1 : -1;
-  const keyOf = (id: number): number => {
-    const v = col[id] as number;
-    return v === unk ? Infinity : sign * v;
-  };
+  const keyOf = sortKey(c, q.orderBy);
   if (limit === 0) return { add() {}, page: () => [] };
   if (end <= HEAP_LIMIT) return new HeapCollector(keyOf, offset, end);
   return new SortCollector(keyOf, offset, end);
@@ -856,7 +860,10 @@ export interface RunOptions {
   readonly bitmaps?: ValueBitmaps;
 }
 
-export function runQuery(c: Corpus, q: Query, budget: Budget, _opts: RunOptions = {}): QueryResult {
+export function runQuery(c: Corpus, q: Query, budget: Budget, opts: RunOptions = {}): QueryResult {
+  const first = opts.range?.start ?? 0;
+  if (!Number.isInteger(first) || first < 0 || first % BLOCK !== 0) throw new RangeError(`range start ${first} is not a multiple of ${BLOCK}`);
+  const last = Math.min(c.n, opts.range?.end ?? c.n);
   const ticker = new Ticker(q.id, budget.deadline);
   const root = compile(q.where, c);
   const x: Ctx = { c, ticker, lookup: chunkLookup(c.shapes), chunk: null, start: 0, len: 0, nw: 0 };
@@ -864,9 +871,9 @@ export function runQuery(c: Corpus, q: Query, budget: Budget, _opts: RunOptions 
   const hasher = new HitHasher();
   const full = new Uint32Array(WORDS);
   let count = 0;
-  for (let start = 0; start < c.n; start += BLOCK) {
+  for (let start = first; start < last; start += BLOCK) {
     ticker.check();
-    const len = Math.min(BLOCK, c.n - start);
+    const len = Math.min(BLOCK, last - start);
     const nw = (len + 31) >>> 5;
     x.start = start;
     x.len = len;

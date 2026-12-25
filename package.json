@@ -15,6 +15,7 @@
     "test": "vitest run",
     "conformance": "tsx scripts/conformance.ts",
     "gates": "bash scripts/gates.sh",
+    "bench:search": "node --experimental-transform-types bench/search/harness.ts",
     "prepare": "bash scripts/install-hooks.sh"
   },
   "dependencies": {
